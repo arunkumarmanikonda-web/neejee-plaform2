@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { monthDay, welcomeFor } from '../../lib/sakhi-profile';
+import { readyToShop } from '../../lib/catalog/ready-to-shop';
+import { buildProductReadModel } from '../../lib/catalog/product-read';
+
+const member={name:'Nidhi Kumar',email:'shopper@example.test',phone:'+919999999999',dateOfBirth:null,anniversaryAt:null};
+test('a known customer is invited to share only unknown details',()=>{
+  assert.deepEqual(welcomeFor(member,undefined).missing,['birthday','anniversary']);
+  const incomplete=welcomeFor({...member,name:'Customer',phone:null,email:'user_919999999999@neejee.local'},undefined);
+  assert.deepEqual(incomplete.missing,['name','email','phone','birthday','anniversary']);
+  const linked=welcomeFor({...member,name:'Guest',email:'user_919999999999@neejee.local',phone:null},undefined,new Date(),
+    {displayName:'Nidhi Kumar',primaryEmail:'member@example.test',primaryPhone:'+919999999990'});
+  assert.equal(linked.name,'Nidhi');assert.deepEqual(linked.missing,['birthday','anniversary']);
+});
+test('wishes respect the India date boundary and combine coincident occasions',()=>{
+  const now=new Date('2026-11-28T18:31:00Z');
+  const data=welcomeFor({...member,dateOfBirth:new Date('1995-11-29T00:00:00Z')},{birthday:null,anniversary:'11-29'},now);
+  assert.equal(data.day,'2026-11-29');assert.match(data.wish,/birthday and happy anniversary, Nidhi/);assert.deepEqual(data.missing,[]);
+  assert.equal(welcomeFor(member,{birthday:'11-29',anniversary:null},new Date('2026-11-28T18:29:59Z')).wish,'');
+});
+test('month/day accepts leap day without storing a year and rejects impossible dates',()=>{
+  for (const v of ['02-29','11-30','12-31']) assert.equal(monthDay(v),v);
+  for (const v of ['02-30','04-31','13-01','00-15','02-00','1990-02-12','2-2',undefined]) assert.equal(monthDay(v),null);
+});
+test('available-first sort respects live inventory, listing mode and remaining edition size',()=>{
+  const ready=(extra:Record<string,unknown>)=>readyToShop(buildProductReadModel({id:'p',name:'Fixture',sellingPrice:12300,variants:[{id:'v',inventory:2}],...extra},'public_api',new Date()));
+  assert.equal(ready({}),true);assert.equal(ready({catalogueCtaMode:'ENQUIRE'}),false);assert.equal(ready({variants:[]}),false);
+  assert.equal(ready({fulfilmentMode:'PREORDER'}),false);
+  assert.equal(ready({fulfilmentMode:'LIMITED_DROP',editionSize:1,editionSold:1}),false);
+});

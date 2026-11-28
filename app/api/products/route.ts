@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { stockGroup, readyToShop } from '@/lib/catalog/ready-to-shop';
 import { resolveCategoryWhere } from '@/lib/category-resolve';
 import {
   asString,
@@ -115,12 +116,13 @@ function buildInclude() {
 }
 
 function buildBaseOrderBy(sort: string) {
-  if (sort === 'name') return [{ name: 'asc' as const }, { updatedAt: 'desc' as const }];
+  if (sort === 'newest') return [{createdAt:'desc' as const},{id:'asc' as const}];
+  if (sort === 'name') return [{ name: 'asc' as const }, { id: 'asc' as const }];
   return [
     { cataloguePinHero: 'desc' as const },
     { catalogueFeatured: 'desc' as const },
     { catalogueBestseller: 'desc' as const },
-    { updatedAt: 'desc' as const },
+    { updatedAt: 'desc' as const }, { id:'asc' as const },
   ];
 }
 
@@ -149,7 +151,9 @@ function compareProducts(sort: string) {
       return b.timestamps.updatedAt.getTime() - a.timestamps.updatedAt.getTime();
     }
     if (sort === 'name') return a.identity.name.localeCompare(b.identity.name, 'en', { sensitivity: 'base' });
+    if (sort==='newest') return b.timestamps.createdAt.getTime()-a.timestamps.createdAt.getTime() || a.identity.id.localeCompare(b.identity.id);
     return [
+      Number(readyToShop(b))-Number(readyToShop(a)),
       Number(b.catalogue.pinHero) - Number(a.catalogue.pinHero),
       Number(b.catalogue.featured) - Number(a.catalogue.featured),
       Number(b.catalogue.bestseller) - Number(a.catalogue.bestseller),
@@ -322,7 +326,7 @@ export async function GET(request: NextRequest) {
   const maxPriceRupees = url.searchParams.get('maxPrice');
   const minPricePaise = parseRupees(minPriceRupees);
   const maxPricePaise = parseRupees(maxPriceRupees);
-  const sort = boundedText(url.searchParams.get('sort'), 32) || 'newest';
+  const sort = boundedText(url.searchParams.get('sort'), 32) || 'recommended';
   const featured = boundedText(url.searchParams.get('featured'), 32);
   const arEligible = truthyParam(url.searchParams.get('arEligible'));
   const mirrorEligible = truthyParam(url.searchParams.get('mirrorEligible'));
@@ -404,13 +408,16 @@ export async function GET(request: NextRequest) {
       // Keep the two public listing reads sequential so a normal PLP request cannot
       // compete with itself for the only available pooled connection under load.
       total = await prisma.product.count({ where });
-      const rows = await prisma.product.findMany({
-        where,
-        orderBy: buildBaseOrderBy(sort),
-        skip: (page - 1) * limit,
-        take: limit,
-        include: buildInclude(),
-      });
+      const offset=(page-1)*limit;
+      const query={orderBy:buildBaseOrderBy(sort),include:buildInclude()};
+      const rows = sort==='recommended' ? await (async()=>{
+        const first={AND:[where,stockGroup(true)]};
+        const count=await prisma.product.count({where:first});
+        const stocked=offset<count ? await prisma.product.findMany({...query,where:first,skip:offset,take:limit}) : [];
+        if (stocked.length===limit || count===total) return stocked;
+        const rest=await prisma.product.findMany({...query,where:{AND:[where,stockGroup(false)]},skip:Math.max(0,offset-count),take:limit-stocked.length});
+        return [...stocked,...rest];
+      })() : await prisma.product.findMany({...query,where,skip:offset,take:limit});
       const reads = (rows as unknown as ProductReadSourceRow[])
         .map((row) => buildProductReadModel(row, 'public_api', now));
       products = reads.map(mapPublicProduct);

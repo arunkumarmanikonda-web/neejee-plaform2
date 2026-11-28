@@ -7,6 +7,7 @@ import { editLead, homeEditPieces } from '@/lib/shop-edit-catalog';
 import { shopEdits } from '@/lib/shop-edits';
 import { HomePrint, homeStudyIds } from '@/components/home/HomePrint';
 
+import { SakhiInvitation } from './SakhiInvitation';
 import { StockFeature } from './StockFeature';
 import { HouseCampaign } from '@/components/home/HouseCampaign';
 import { StudyShelf } from '@/components/shop/StudyShelf';
@@ -15,6 +16,7 @@ import { getPublicContact } from '@/lib/public-contact';
 import { StudioDoors } from '@/components/home/StudioDoors';
 import { studioHref } from '@/lib/studio';
 import { HeroCarousel } from '@/components/home/HeroCarousel';
+import { stockGroup } from '@/lib/catalog/ready-to-shop';
 import { resolveMedia } from '@/lib/catalog/media-read';
 import { buildPricing } from '@/lib/catalog/pricing-read';
 import { isSoldOut } from '@/lib/fulfilment';
@@ -29,6 +31,7 @@ function publicProductWhere(): Prisma.ProductWhereInput {
     status: 'ACTIVE',
     takedownAt: null,
     catalogueExclude: false,
+    category: {active:true,hidden:false},
     OR: [
       { catalogueStockVisibility: { in: ['SHOW_ALL', 'SHOW_EXACT', 'HIDE_STOCK'] } },
       {
@@ -55,7 +58,7 @@ async function getHomeData() {
     const lead = await prisma.product.findFirst({
       where: { AND: [
         publicWhere,
-        { category:{active:true,hidden:false}, OR:[{catalogueCtaMode:'SHOP_NOW'},{catalogueCtaMode:null}], catalogueImageApproved: true, sellingPrice: { gt: 0 }, variants: { some: { inventory: { gt: 0 } } } },
+        stockGroup(true), {catalogueImageApproved:true},
         { OR: [
           { cataloguePreferredImage: { not: '' } }, { images: { isEmpty: false } },
           { variants: { some: { images: { isEmpty: false } } } },
@@ -210,22 +213,39 @@ async function getHomeData() {
 export async function FashionStorefront({review=false}:{review?:boolean}) {
   const data = await getHomeData();
   const fashion = await homeEditPieces(shopEdits[3]).catch(() => []);
-  const moreFashion = fashion.filter(p=>p.slug!==data.saree?.slug).slice(0,4) || [];
+  const moreFashion = fashion.filter(p=>p.slug!==data.saree?.slug && p.slug!==data.spotlight?.slug).slice(0,4) || [];
   const {email} = await getPublicContact();
   return (
     <>
       <Header shop/>
       <main className="house-front">
-        {!data.saree && data.spotlightCard && <StockFeature piece={data.spotlightCard} home={data.homeLead}/>}
-        <HouseCampaign review={review} lead={data.saree} preview={previewPricingEnabled()} email={email}/>
+        {data.spotlightCard?.buyable && <StockFeature piece={data.spotlightCard} home={data.homeLead} roomHref={data.spotlight?.roomHref} mirrorHref={data.spotlight?.mirrorHref}/>}
+        <SakhiInvitation/>
+        {(!data.spotlightCard?.buyable || data.saree?.slug!==data.spotlightCard.slug) && <HouseCampaign review={review} lead={data.saree} preview={previewPricingEnabled()} email={email}/>}
         {(!fashion.length || moreFashion.length>0) && <div className="nj-market house-shelf" style={{paddingBottom:'1rem'}}>
           {fashion.length ? <section className="nj-shelf"><div className="nj-shelf-head"><h2>Sarees <em>&amp; suit sets</em></h2><Link className="nj-text-link" href="/edits/clothing">Shop the collection</Link></div><CatalogueGrid textiles products={moreFashion.map(p=>({...p,images:p.cover?[p.cover,...p.images.filter(i=>i!==p.cover)]:p.images}))}/></section> :
             <StudyShelf review={review} home ids={homeStudyIds} preview={previewPricingEnabled()} email={email}/>}
         </div>}
-        <StudioDoors roomPiece={data.spotlight?.roomHref ? data.spotlight.slug : undefined} wearable={data.saree?.mirror ? data.saree.slug : data.suit?.mirror ? data.suit.slug : undefined}/>
-        {(data.heroBanners.length>0) && <HeroCarousel banners={data.heroBanners} spotlight={data.saree && data.saree.slug!==data.spotlight?.slug ? data.spotlight : null}/>}
+        {data.newArrivals.length > 0 && (
+          <section className="bg-beige py-20">
+            <div className="max-w-8xl mx-auto px-6 lg:px-12">
+              <div className="flex items-baseline justify-between mb-10">
+                <div>
+                    <h2 className="font-display text-4xl text-kohl mt-2">Just arrived</h2>
+                </div>
+                <Link href="/products?sort=newest" className="font-ui text-xs tracking-widest text-madder">SHOP ALL PIECES</Link>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 lg:gap-8">
+                {data.newArrivals.slice(0, 4).map((p) => <ProductCard key={p.id} product={p} />)}
+              </div>
+            </div>
+          </section>
+        )}
 
-        {(data.founder.length > 0 || (data.saree && data.spotlight && !data.heroBanners.length)) && (
+        <StudioDoors roomPiece={data.spotlight?.roomHref ? data.spotlight.slug : undefined} wearable={data.saree?.mirror ? data.saree.slug : data.suit?.mirror ? data.suit.slug : undefined}/>
+        {(data.heroBanners.length>0) && <HeroCarousel banners={data.heroBanners} spotlight={null}/>}
+
+        {data.founder.length > 0 && (
           <section className="max-w-8xl mx-auto px-6 lg:px-12 py-20">
             <div className="flex items-baseline justify-between mb-10">
               <div>
@@ -234,7 +254,6 @@ export async function FashionStorefront({review=false}:{review?:boolean}) {
               <Link href="/products" className="font-ui text-xs tracking-widest text-madder">SHOP ALL PIECES</Link>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 lg:gap-8">
-              {data.saree && data.spotlight && !data.heroBanners.length && data.spotlightCard && <ProductCard product={data.spotlightCard}/>}
               {data.founder.slice(0, 4).map((p) => <ProductCard key={p.id} product={p} />)}
             </div>
           </section>
@@ -284,22 +303,6 @@ export async function FashionStorefront({review=false}:{review?:boolean}) {
 
 
         </div></div>
-
-        {data.newArrivals.length > 0 && (
-          <section className="bg-beige py-20">
-            <div className="max-w-8xl mx-auto px-6 lg:px-12">
-              <div className="flex items-baseline justify-between mb-10">
-                <div>
-                    <h2 className="font-display text-4xl text-kohl mt-2">Just arrived</h2>
-                </div>
-                <Link href="/products?sort=newest" className="font-ui text-xs tracking-widest text-madder">SHOP ALL PIECES</Link>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 lg:gap-8">
-                {data.newArrivals.slice(0, 4).map((p) => <ProductCard key={p.id} product={p} />)}
-              </div>
-            </div>
-          </section>
-        )}
 
         {data.journalEntries.length > 0 && (
           <section className="bg-beige py-20">

@@ -54,14 +54,19 @@ export function Header({ shop = false }: { shop?: boolean } = {}) {
   }, [open]);
 
   useEffect(() => {
-    fetch('/api/me', { credentials: 'include', cache: 'no-store' })
-      .then(async r => {
-        if (r.ok) return r.json();
-        if (r.status === 401) setMe(null);
-        return null;
-      })
-      .then(d => setMe(d?.email ? d : null))
-      .catch(() => setMe(null));
+    let active=true, sequence=0;
+    const refresh=async()=>{
+      if (document.visibilityState==='hidden') return;
+      const request=++sequence;
+      try {
+        const res=await fetch('/api/me',{credentials:'include',cache:'no-store'});
+        const account=res.ok ? await res.json() : null;
+        if (active && request===sequence) setMe(account?.email?account:null);
+      } catch {if(active && request===sequence)setMe(null);}
+    };
+    void refresh();
+    document.addEventListener('visibilitychange',refresh);
+    return ()=>{active=false;document.removeEventListener('visibilitychange',refresh);};
   }, []);
 
   const logout = async () => {
@@ -149,7 +154,7 @@ export function Header({ shop = false }: { shop?: boolean } = {}) {
           </div>
         </div>
         <MegaMenuNav onNavigate={()=>setOpen(false)}/>
-        <Pitari identity={me === undefined ? undefined : me?.id || null} showLauncher={false}/>
+        <Pitari identity={me === undefined ? undefined : me?.id || null}/>
 
         {open && (
           <div id="neejee-shop-menu" className={styles.drawer + " border-t border-beige bg-ivory overflow-y-auto"}>

@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
 import { buildPricing } from '@/lib/catalog/pricing-read';
 import { notesPageType, notesSlug, notesTemplate, pieceFields, readPieceFacts, requestedPieceField } from '@/lib/catalog/piece-notes';
+import { stockGroup } from '@/lib/catalog/ready-to-shop';
+import { converse } from '@/lib/sakhi-conversation';
 import { shopHelp } from '@/lib/sakhi-help';
 import { getPublicContact } from '@/lib/public-contact';
 import { getSession } from '@/lib/auth';
@@ -38,7 +40,7 @@ function reply(body: PitariReply, status = 200) {
 }
 export async function POST(req: Request) {
   let body;
-  if (Number(req.headers.get('content-length')) > 4096) return reply({text:'Please ask a shorter question.',links:[]},413);
+  if (Number(req.headers.get('content-length')) > 12000) return reply({text:'Please ask a shorter question.',links:[]},413);
   try { body=await req.json(); } catch { return reply({text:'Please enter a question.',links:[]},400); }
   if (typeof body?.message!=='string'||!body.message.trim()||body.message.length>320) return reply({text:'Ask a question of up to 320 characters.',links:[]},400);
   const q=body.message.trim().toLowerCase(), p=parsePitari(q);
@@ -53,6 +55,10 @@ export async function POST(req: Request) {
       })));
     } catch { return reply({text:'I couldn’t retrieve your order just now. You can open order tracking or contact the team.',links:[...serviceReplies.track.links,...contact]},503); }
   }
+  const history = Array.isArray(body.history) ? body.history.slice(-4) : [];
+  const currentPiece=typeof body.piece==='string' && /^[\w-]{1,160}$/.test(body.piece) ? body.piece : undefined;
+  const chat = async (fallback:PitariReply) => reply(await converse(body.message,history,fallback,req,currentPiece).catch(()=>fallback));
+  if (/^(?:thanks|thank you|shukriya|dhanyavaad|धन्यवाद)[!. ]*$/i.test(q)) return reply({text:'You’re very welcome. I’m here if you want a second opinion on a piece.',links:[]});
   const help=shopHelp(q);
   if (help) return reply(help);
   if (p.service==='contact' || /phone number|email address|whatsapp|customer care/i.test(q)) {
@@ -60,10 +66,12 @@ export async function POST(req: Request) {
     return reply({text:'You can reach our team at '+team.email+(team.phone?' or '+team.phone:'')+'. If you’re asking about a purchase, include the order number.',links:contact});
   }
   if (p.service) return reply(serviceReplies[p.service]);
-  const prior=typeof body.piece==='string' && /^[\w-]{1,160}$/.test(body.piece) ? body.piece : undefined;
+  const prior=currentPiece;
   const variantId=typeof body.variant === 'string' && /^[\w-]{1,110}$/.test(body.variant) ? body.variant : undefined;
   const field=requestedPieceField(q), styling=wantsStyling(q), priceQuestion=/how much|what.*(?:cost|price)|price of|कीमत/.test(q);
   const genericAaina=/\baaina\b|आईना|how does mirror|how to (try on|use mirror)|fitting room/.test(q);
+  if (history.length && !field && !p.detail && !priceQuestion && !genericAaina && !p.service)
+    return chat({text:'Tell me which part you’d like to explore next and I’ll help you narrow it down.',links:[shop,...contact]});
   const brief=styleBrief(q);
   if (brief && (!prior || !/this (?:piece|saree)|style (?:it|this)|my own/i.test(q))) {
     const advice=aiTextConfigured() ? await advise(brief).catch(()=>undefined) : undefined;
@@ -105,8 +113,8 @@ export async function POST(req: Request) {
     const hints=shoppingHints(q);
     const keywords=[...p.terms,...p.words.filter(w=>!hints.ignored.has(w))].slice(0,5);
     if(!keywords.length&&!p.detail&&!p.browse&&!p.gift&&p.maxPaise===undefined&&!hints.colours.length&&!hints.occasion)
-      return reply({text:'Tell me a colour, craft or budget, or ask about a piece you have open.',links:[shop]});
-    const filters: Prisma.ProductWhereInput[]=[base];
+      return chat({text:'What brought you to Neejee today? I can help with a gift, a look or something for your home.',links:[shop]});
+    const filters: Prisma.ProductWhereInput[]=[base,stockGroup(true)];
     for(const word of keywords) filters.push({OR:(groups[word]||[word]).flatMap(term=>{
       const value={contains:term,mode:'insensitive' as const};
       return [{name:value},{shortName:value},{craft:value},{region:value},{material:value},{category:{name:value}},{category:{path:value}}];
@@ -130,7 +138,7 @@ export async function POST(req: Request) {
       if(price<=0||(p.maxPaise!==undefined&&price>p.maxPaise))return [];
       return [{...row,material:v.material||row.material,color:v.color,link:{label:row.name+' · '+formatINR(price),href:'/products/'+encodeURIComponent(row.slug)+'?variant='+encodeURIComponent(v.id)}}];
     });
-    if(!matches.length)return reply({text:'I couldn’t find an available piece matching that combination. A different colour or a wider budget may turn up another piece.',links:[shop]});
+    if(!matches.length)return chat({text:'I couldn’t confirm a match in the available collection. I can help you explore a different colour or ask the team about a particular piece.',links:[shop,...contact]});
     if(p.detail&&matches.length===1){const r=matches[0],fact=r[detailKeys[p.detail]];return reply({text:fact?r.name+' · '+fact:'That detail is not recorded for '+r.name+'. Our team can check.',links:fact?[r.link]:[r.link,...contact],piece:r.slug});}
     if(p.detail)return reply({text:'Which piece did you have in mind? Open its page and I can check its details.',links:matches.slice(0,4).map(r=>r.link)});
     const order=hints.occasion && matches.length>1 && aiTextConfigured()

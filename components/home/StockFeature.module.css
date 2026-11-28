@@ -3,9 +3,14 @@
 .photo img{display:block;width:100%;height:clamp(220px,24vw,345px);object-fit:contain}
 .copy{display:flex;align-items:flex-start;justify-content:center;flex-direction:column;padding:clamp(1.25rem,3vw,3rem);gap:1rem;color:#39251f}
 .copy>span{color:#854b36;text-transform:uppercase;font-size:.73rem;letter-spacing:.18em}
-.copy h2{font-family:var(--font-display),Georgia,serif;font-size:clamp(1.8rem,3vw,3rem);line-height:1.02}
+.copy h1{font-family:var(--font-display),Georgia,serif;font-size:clamp(1.8rem,3vw,3rem);line-height:1.02}
 .copy strong{font-size:1.25rem}.copy>a{color:#5e3428;font-size:.91rem}.copy p{max-width:38ch}
-@media(max-width:700px){.feature{grid-template-columns:1fr}.photo img{height:min(34svh,275px)}.copy{gap:.65rem}.copy h2{font-size:2.35rem}}
+@media(max-width:700px){.feature{grid-template-columns:1fr}.photo img{height:min(34svh,275px)}.copy{gap:.65rem}.copy h1{font-size:2.35rem}}
 
 .photo :global(.nj-gallery){position:relative;width:100%;height:clamp(225px,32vw,425px);overflow:hidden;aspect-ratio:auto}.photo :global(.nj-image-open){display:block;height:100%;width:100%}.photo :global(.nj-image-open) img{height:100%;width:100%;object-fit:contain}.feature:first-child{margin-top:0}.copy :global(.nj-purchase-buttons){gap:.65rem}.copy :global(.nj-buy-immediate){order:-1;min-width:8rem}
 @media(max-width:700px){.photo :global(.nj-gallery){height:clamp(195px,31svh,280px)}}
+
+.feature{max-width:90rem;margin:0 auto;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);background:#f6ecdc}
+.copy{padding:clamp(1.5rem,4vw,5rem);border-left:1px solid #d8c6ac}.copy h1{font-size:clamp(2.25rem,4.2vw,4.65rem);line-height:1.03;text-wrap:balance}
+.photo :global(.nj-gallery){height:clamp(280px,34vw,490px)}.links{display:flex;gap:1rem;flex-wrap:wrap;font:500 .9rem/1.5 var(--font-ui),sans-serif}.copy>span{font:600 .83rem var(--font-ui),sans-serif;letter-spacing:.1em}
+@media(max-width:700px){.feature{grid-template-columns:1fr}.copy{border:0;padding:1.1rem 1.3rem 1.5rem}.copy h1{font-size:clamp(2rem,8vw,2.7rem)}.photo :global(.nj-gallery){height:clamp(190px,30svh,280px)}}
