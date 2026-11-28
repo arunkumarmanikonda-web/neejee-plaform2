@@ -56,6 +56,8 @@ export default function PrivacyPage() {
           Retention depends on why the information is held. Order, tax, accounting, fraud-prevention, security and dispute records can require different retention periods from optional marketing or feature data. We aim to keep personal data no longer than reasonably necessary for the applicable purpose and legal obligations.
         </p>
 
+        <p>If you introduce yourself to Sakhi, Neejee saves the name, email and mobile number you submit for that conversation. You can skip the introduction. Signed-in customers may share a birthday or anniversary month and day for a personal greeting in the shop. Sakhi suggestions use shopping questions and public shop information. Profile forms and private order records are handled separately. Saving these details does not subscribe you to marketing.</p>
+
         <h2 className="font-display text-2xl text-kohl mt-8">Your choices and requests</h2>
         <p className="mt-3">
           Subject to applicable law and the nature of the record, you may ask to access or correct personal data, request deletion where available, withdraw a consent you previously gave, or raise a privacy grievance. Some records may need to be retained where law, accounting, security, fraud-prevention or an active dispute requires it.

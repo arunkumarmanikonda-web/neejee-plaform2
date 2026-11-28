@@ -233,7 +233,7 @@ function PLPInner() {
       badge: params.get('badge') || '',
       minPrice: params.get('minPrice') || '',
       maxPrice: params.get('maxPrice') || '',
-      sort: params.get('sort') || 'newest',
+      sort: params.get('sort') || 'recommended',
       q: params.get('q') || '',
       featured: params.get('featured') || '',
     };
@@ -402,6 +402,7 @@ function PLPInner() {
                 onChange={(e) => setParam('sort', e.target.value)}
                 className="appearance-none border border-kohl/20 px-3 py-1.5 pr-9 text-sm bg-ivory focus:outline-none focus:border-kohl"
               >
+                <option value="recommended">Available first</option>
                 <option value="newest">Newest</option>
                 <option value="price_asc">Price: Low to High</option>
                 <option value="price_desc">Price: High to Low</option>
