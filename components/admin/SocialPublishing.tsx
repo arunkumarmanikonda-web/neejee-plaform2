@@ -15,6 +15,7 @@ export default function SocialPublishing({ revision }: { revision: number }) {
   const [frame, setFrame] = useState('surkh-portrait');
   const [target, setTarget] = useState('');
   const [caption, setCaption] = useState('');
+  const [format, setFormat] = useState<'image' | 'video'>('video');
   const [prompt, setPrompt] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -51,9 +52,9 @@ export default function SocialPublishing({ revision }: { revision: number }) {
     finally { setBusy(false); }
   }
   function generate() {
-    const signature = JSON.stringify([frame,prompt]);
+    const signature = JSON.stringify([format,frame,prompt]);
     if (generation.current?.signature !== signature) generation.current = { signature, id: crypto.randomUUID() };
-    return act({ action:'generate', frame, prompt, requestId:generation.current.id });
+    return act({ action:'generate', format, frame, prompt, requestId:generation.current.id });
   }
   const creative = studio?.creatives.find(c => c.id === creativeId);
   return <section className="rounded-lg border border-kohl/15 bg-white p-5 space-y-4" aria-label="Social publishing">
@@ -80,13 +81,14 @@ export default function SocialPublishing({ revision }: { revision: number }) {
         </div>
       </div>
       <details className="rounded border border-kohl/15 p-3">
-        <summary className="cursor-pointer font-medium">Generate a reel with Runway</summary>
+        <summary className="cursor-pointer font-medium">Generate with Runway</summary>
         <div className="space-y-3 mt-3">
-          <label className="block text-sm">Starting frame<select className={field} value={frame} onChange={e => setFrame(e.target.value)}>
+          <label className="block text-sm">Format<select className={field} value={format} onChange={e => setFormat(e.target.value === 'image' ? 'image' : 'video')}><option value="video">Vertical reel · 5 seconds</option><option value="image">Square feed image</option></select></label>
+          <label className="block text-sm">Reference image<select className={field} value={frame} onChange={e => setFrame(e.target.value)}>
             {studio.creatives.filter(c => c.contentType.startsWith('image/')).map(c => <option key={c.id} value={c.id}>{c.filename || c.id}</option>)}</select></label>
-          <label className="block text-sm">Describe the movement<textarea rows={2} className={field} maxLength={1000} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="The camera follows the pallu as she turns towards the courtyard light." /></label>
-          {!studio.runwayReady && <p className="text-sm">The server needs a Runway developer API key and configured media storage to generate new reels here.</p>}
-          <button className={button} disabled={busy || !studio.runwayReady || prompt.trim().length < 8} onClick={generate}>Generate 5-second reel · uses Runway credits</button>
+          <label className="block text-sm">{format === 'video' ? 'Describe the movement' : 'Describe the image'}<textarea rows={2} className={field} maxLength={1000} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="The camera follows the pallu as she turns towards the courtyard light." /></label>
+          {!studio.runwayReady && <p className="text-sm">The server needs a Runway developer API key and configured media storage to generate new creatives here.</p>}
+          <button className={button} disabled={busy || !studio.runwayReady || prompt.trim().length < 8} onClick={generate}>{format === 'video' ? 'Generate reel' : 'Generate image'} · uses Runway credits</button>
         </div>
       </details>
       {studio.jobs.length > 0 && <div aria-live="polite"><h3 className="font-medium mb-2">Recent activity</h3>

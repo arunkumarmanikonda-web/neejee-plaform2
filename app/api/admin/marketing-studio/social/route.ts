@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AdminAiTask } from '@prisma/client';
 import { z } from 'zod';
+import sharp from 'sharp';
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { canBypassMarketing, canDraftMarketing } from '@/lib/marketing/roles';
@@ -18,7 +19,7 @@ const receipt = ({ id, action, title, status, output, error }: AdminAiTask) => (
 const config = () => Boolean(process.env.RUNWAYML_API_SECRET?.trim() && storageConfigured());
 const uuid = z.string().uuid();
 const input = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('generate'), frame: z.string().min(1).max(150), prompt: z.string().trim().min(8).max(1000), requestId: uuid }),
+  z.object({ action: z.literal('generate'), format: z.enum(['image','video']).default('video'), frame: z.string().min(1).max(150), prompt: z.string().trim().min(8).max(1000), requestId: uuid }),
   z.object({ action: z.literal('publish'), creative: z.string().min(1).max(150), target: z.string().regex(/^(facebook|instagram)\/\d+$/), caption: z.string().trim().min(1).max(2200) }),
   z.object({ action: z.literal('retry'), id: z.string().regex(/^social_[0-9a-f]{64}$/) }),
   z.object({ action: z.literal('refresh'), id: z.string().regex(/^social_[0-9a-f]{64}$/) }),
@@ -54,12 +55,16 @@ async function refreshRunway(job: AdminAiTask) {
   const source = new URL(result.output[0]);
   if (source.protocol !== 'https:' || source.username || source.password) throw Error('Runway returned an invalid media URL.');
   // Asset ID and object path are stable across concurrent refreshes, including partial saves.
-  const bytes = await readMedia(source.href, 70*1024*1024);
-  if (bytes.subarray(4,8).toString() !== 'ftyp') throw Error('Runway returned an unsupported video.');
-  const media = await uploadFile('marketing-studio/runway/' + job.id + '.mp4', bytes, 'video/mp4');
+  const image = out.format === 'image';
+  const raw = await readMedia(source.href, (image ? 24 : 70)*1024*1024);
+  if (!image && raw.subarray(4,8).toString() !== 'ftyp') throw Error('Runway returned an unsupported video.');
+  const bytes = image ? await sharp(raw).rotate().jpeg({ quality: 93 }).toBuffer() : raw;
+  const extension = image ? '.jpg' : '.mp4';
+  const contentType = image ? 'image/jpeg' : 'video/mp4';
+  const media = await uploadFile('marketing-studio/runway/' + job.id + extension, bytes, contentType);
   const asset = await prisma.asset.upsert({ where: { id: job.id }, update: {}, create: {
-    id: job.id, url: media.url, filename: 'Runway ' + job.createdAt.toISOString().slice(0,16) + '.mp4', size: bytes.length,
-    contentType: 'video/mp4', folder: 'marketing-studio', tags: ['runway'], uploadedBy: job.createdByUserId } });
+    id: job.id, url: media.url, filename: 'Runway ' + job.createdAt.toISOString().slice(0,16) + extension, size: bytes.length,
+    contentType, folder: 'marketing-studio', tags: ['runway'], uploadedBy: job.createdByUserId } });
   return put(job.id, 'READY', { ...out, assetId: asset.id });
 }
 async function refreshPost(job: AdminAiTask, target: Destination) {
@@ -124,11 +129,13 @@ export async function POST(req: Request) {
       const frame = await getCreative(body.frame);
       if (!frame.contentType?.startsWith('image/')) return api('Select a still image as the starting frame.',400);
       const id = key('runway',user.id,body.requestId);
-      if (await start(id,'RUNWAY','Runway · ' + body.prompt.slice(0,70),user.id,{ prompt:body.prompt,frame:body.frame })) {
+      if (await start(id,'RUNWAY','Runway · ' + body.prompt.slice(0,70),user.id,{ prompt:body.prompt,frame:body.frame,format:body.format })) {
         try {
-          const result = await runway('image_to_video',{ model:'gen4_turbo',promptImage:frame.url,promptText:body.prompt,ratio:'720:1280',duration:5 });
+          const result = body.format === 'image'
+            ? await runway('text_to_image',{ model:'gen4_image',promptText:'@neejee ' + body.prompt,referenceImages:[{uri:frame.url,tag:'neejee'}],ratio:'1080:1080' })
+            : await runway('image_to_video',{ model:'gen4_turbo',promptImage:frame.url,promptText:body.prompt,ratio:'720:1280',duration:5 });
           const taskId = uuid.parse(result.id);
-          await put(id,'GENERATING',{ taskId });
+          await put(id,'GENERATING',{ taskId,format:body.format });
         } catch (e) {
           await put(id,e instanceof ProviderRejection ? 'FAILED' : 'CHECK_RUNWAY',{},e instanceof Error ? e.message : 'Check the Runway workspace.');
         }
