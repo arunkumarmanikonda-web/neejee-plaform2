@@ -27,6 +27,7 @@ export const PRIVATE_AI_STORAGE_BUCKET =
 export const PRIVATE_SELLER_STORAGE_BUCKET =
   normalizeEnvValue(process.env.SUPABASE_PRIVATE_SELLER_DOCS_BUCKET) || 'neejee-private-seller-docs';
 const PRIVATE_MARKER = 'private-ai:';
+export const PRIVATE_FINANCE_BUCKET = 'neejee-private-finance';
 const PRIVATE_SELLER_ROUTE_PREFIX = '/api/admin/seller-documents/';
 
 export function getStorageOrigin() { return SUPABASE_URL; }
@@ -122,6 +123,15 @@ export async function uploadPrivateAiFile(
 ): Promise<{ path: string }> {
   await uploadToBucket(PRIVATE_AI_STORAGE_BUCKET, filePath, data, contentType);
   return { path: filePath };
+}
+
+export async function uploadFinanceFile(path: string, data: Buffer, contentType: string) {
+  await uploadToBucket(PRIVATE_FINANCE_BUCKET, path, data, contentType, false);
+  return { path, url: '/api/admin/finance/files/' + path };
+}
+
+export async function deletePrivateFinanceFile(path: string) {
+  await deleteStoredObject(PRIVATE_FINANCE_BUCKET, path);
 }
 
 /** Upload sensitive seller KYC material into the dedicated private bucket. */
@@ -301,12 +311,20 @@ export async function fetchPrivateAiObject(filePath: string): Promise<Response> 
 
 /** Fetch one private seller KYC object server-side using the service role. */
 export async function fetchPrivateSellerDocument(filePath: string): Promise<Response> {
+  return fetchPrivateDocument(PRIVATE_SELLER_STORAGE_BUCKET, filePath);
+}
+
+export async function fetchPrivateFinanceFile(filePath: string): Promise<Response> {
+  return fetchPrivateDocument(PRIVATE_FINANCE_BUCKET, filePath);
+}
+
+async function fetchPrivateDocument(bucket: string, filePath: string): Promise<Response> {
   if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) throw new Error('Supabase storage not configured');
   const safePath = safeObjectPath(filePath);
   if (!safePath) throw new Error('Invalid seller document storage path');
 
   return fetch(
-    `${SUPABASE_URL}/storage/v1/object/authenticated/${encodeURIComponent(PRIVATE_SELLER_STORAGE_BUCKET)}/${safePath}`,
+    `${SUPABASE_URL}/storage/v1/object/authenticated/${encodeURIComponent(bucket)}/${safePath}`,
     {
       headers: { Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` },
       cache: 'no-store',
