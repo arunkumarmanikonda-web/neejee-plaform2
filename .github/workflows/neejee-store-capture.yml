@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           set -eu
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "platforms;android-36" "build-tools;36.0.0" "system-images;android-35;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "platforms;android-36" "build-tools;36.0.0" "system-images;android-35;default;x86_64"
           bash mobile/android/build-bundle.sh
           gradle -p mobile/android/distribution -PneejeeApplicationId=com.neejee.mobile -PneejeeBuildNumber=1 -PneejeeVersion=1.0 assembleRelease
           keytool -genkeypair -keystore "$RUNNER_TEMP/emulator.p12" -storepass android-emulator -keypass android-emulator -alias emulator -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable emulator"
@@ -35,10 +35,22 @@ jobs:
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           sudo chmod 666 /dev/kvm
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name neejee-test --package "system-images;android-35;google_apis;x86_64"
-          "$ANDROID_HOME/emulator/emulator" -avd neejee-test -no-snapshot -no-window -noaudio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emu.log" 2>&1 &
-          timeout 360 adb wait-for-device
-          timeout 360 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/neejee-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --device pixel_2 --name neejee-test --package "system-images;android-35;default;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          df -h "$ANDROID_AVD_HOME"
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd neejee-test -port 5554 -no-metrics -no-snapshot -no-window -no-audio -no-boot-anim -gpu software -memory 2048 -cores 2 -partition-size 1024 > "$RUNNER_TEMP/emu.log" 2>&1 &
+          emu_pid=$!
+          trap 'tail -n 100 "$RUNNER_TEMP/emu.log"' ERR
+          for attempt in $(seq 1 150); do
+            if ! kill -0 "$emu_pid" 2>/dev/null; then cat "$RUNNER_TEMP/emu.log"; exit 1; fi
+            if [[ "$(timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          [[ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
           adb shell input keyevent 82
           adb shell settings put system accelerometer_rotation 0
           adb shell settings put system user_rotation 0
