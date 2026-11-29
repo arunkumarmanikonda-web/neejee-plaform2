@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import { Loader2, Sparkles, Camera, RefreshCw, Check, X } from 'lucide-react';
+import { estimatedStudioCost } from '@/lib/ai-photo-studio/model';
 
 export type AiPhotoStudioProps = {
   productId: string;            // required: we need a saved product to attach images to
@@ -143,7 +144,7 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
       alert('Upload at least one raw phone shot first.');
       return;
     }
-    if (!confirm(`Generate ${variantCount} AI photo variants? Costs ~$0.04 per variant (~$${(variantCount * 0.04).toFixed(2)} total). Takes 2–3 minutes.`)) {
+    if (!confirm(`Generate ${variantCount} AI photo variants for an estimated ${estimatedStudioCost(variantCount)} at fal.ai’s standard rate?`)) {
       return;
     }
     setRunning(true);
@@ -388,9 +389,7 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
               onChange={e => setVariantCount(Number(e.target.value))}
               className="w-full mt-1 p-2 border border-mitti/20 text-sm normal-case bg-beige"
             >
-              <option value={3}>3 (~$0.12)</option>
-              <option value={4}>4 (~$0.16)</option>
-              <option value={6}>6 (~$0.24) — recommended</option>
+              {[3, 4, 6].map(count => <option key={count} value={count}>{count} (about {estimatedStudioCost(count)})</option>)}
             </select>
           </label>
           <label className="text-xs flex items-center gap-2 md:col-span-3">
@@ -538,7 +537,7 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
                 />
                 <div className="flex justify-between items-center mt-2">
                   <span className="text-[10px] text-amber-700">
-                    Costs another ~${(variantCount * 0.04).toFixed(2)}. Same source images, same strategy, with your feedback added to the prompt.
+                    Estimated cost for this regeneration is {estimatedStudioCost(variantCount)}. Your feedback is added to the original photo instructions.
                   </span>
                   <button
                     onClick={async () => {
@@ -546,7 +545,7 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
                         alert('Please describe what to fix.');
                         return;
                       }
-                      if (!confirm(`Regenerate ${variantCount} variants with this feedback?`)) return;
+                      if (!confirm(`Regenerate ${variantCount} variants for an estimated ${estimatedStudioCost(variantCount)}?`)) return;
                       setRegenerating(true);
                       try {
                         const res = await fetch(`/api/admin/ai-photo-studio/jobs/${latestJob.id}/regenerate`, {

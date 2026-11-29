@@ -18,12 +18,11 @@ import { prisma } from '@/lib/prisma';
 import { runCreativeImages } from '@/lib/ai/creative-images';
 import { STRATEGIES, type StrategyKey } from './category-strategies';
 import { buildFullPrompt } from './preserve-prompts';
+import { PHOTO_STUDIO_MODEL } from './model';
 
 // fal-ai/nano-banana-pro/edit supports these aspect ratios:
 //   auto, 21:9, 16:9, 3:2, 4:3, 5:4, 1:1, 4:5, 3:4, 2:3, 9:16
 // Our scene presets are already restricted to this set.
-
-const FAL_ENDPOINT = 'fal-ai/nano-banana-pro/edit';
 
 export type RunJobResult = {
   ok: boolean;
@@ -146,7 +145,7 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
           folder: 'catalogue-photography',
           aspect: scene.aspectRatio,
           objectPath: intake ? 'products/'+job.productId+'/creatives/'+jobId+'-'+index+'.jpg' : undefined,
-          endpoint: FAL_ENDPOINT,
+          endpoint: PHOTO_STUDIO_MODEL,
           input: {
             prompt,
             // Multi-reference: pass ALL source images so the model has full design context

@@ -6,7 +6,11 @@ const SR_BASE = 'https://apiv2.shiprocket.in/v1/external';
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
 export function shiprocketConfigured() {
-  return Boolean(process.env.SHIPROCKET_EMAIL && process.env.SHIPROCKET_PASSWORD);
+  return Boolean(process.env.SHIPROCKET_EMAIL?.trim() && process.env.SHIPROCKET_PASSWORD);
+}
+
+function pickupLocation() {
+  return process.env.SHIPROCKET_PICKUP_LOCATION?.trim() || 'Primary';
 }
 
 async function getToken(): Promise<string | null> {
@@ -20,12 +24,12 @@ async function getToken(): Promise<string | null> {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(9000),
       body: JSON.stringify({
-        email: process.env.SHIPROCKET_EMAIL,
+        email: process.env.SHIPROCKET_EMAIL?.trim(),
         password: process.env.SHIPROCKET_PASSWORD,
       }),
     });
     const data = await res.json();
-    if (!data.token) {
+    if (!res.ok || typeof data.token !== 'string' || !data.token.trim()) {
       console.warn('[shiprocket] authentication was rejected');
       return null;
     }
@@ -34,6 +38,29 @@ async function getToken(): Promise<string | null> {
   } catch (e: any) {
     console.warn('[shiprocket] auth exception', e.message);
     return null;
+  }
+}
+
+/** Checks the same pickup alias used for booking, without creating a shipment. */
+export async function checkShiprocketPickup(): Promise<{service: string; state: string}> {
+  const service = 'Shiprocket';
+  if (!shiprocketConfigured()) return { service, state: 'Enter the Shiprocket API user email and password under Shipping and messaging.' };
+  const token = await getToken();
+  if (!token) return { service, state: 'API login could not be confirmed. Check the Shiprocket API user credentials and try again.' };
+  try {
+    const result = await fetch(SR_BASE + '/settings/company/pickup?isActive=1', {
+      headers: { Authorization: 'Bearer ' + token },
+      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(7000),
+    });
+    if (result.status === 401) cachedToken = null;
+    if (!result.ok) return { service, state: 'Pickup lookup failed (HTTP ' + result.status + '). Check API user access and try again.' };
+    const addresses: unknown = (await result.json())?.data?.shipping_address;
+    if (!Array.isArray(addresses)) return { service, state: 'Shiprocket did not return a usable pickup list. Try again before booking.' };
+    const alias = pickupLocation();
+    const found = addresses.some(address => address?.pickup_location === alias);
+    return { service, state: found ? 'API login and active pickup location verified.' : 'Configured pickup name was not found among active locations. Copy its exact name from Shiprocket.' };
+  } catch {
+    return { service, state: 'Pickup lookup could not be completed. Try again before booking.' };
   }
 }
 
@@ -67,12 +94,10 @@ export async function createShipment(args: CreateShipmentArgs):Promise<Booking> 
     return {ok:false,safeToRetry:true,error:'Carrier login failed before the booking was sent.'};
   }
 
-  const pickupLocation = process.env.SHIPROCKET_PICKUP_LOCATION || 'Primary';
-
   const payload = {
     order_id: args.orderNumber,
     order_date: args.orderDate.toISOString().slice(0, 10),
-    pickup_location: pickupLocation,
+    pickup_location: pickupLocation(),
     billing_customer_name: args.customerName.split(' ')[0],
     billing_last_name: args.customerName.split(' ').slice(1).join(' ') || '.',
     billing_address: args.billing.address,
