@@ -63,6 +63,8 @@ export default function PrivacyPage() {
           Subject to applicable law and the nature of the record, you may ask to access or correct personal data, request deletion where available, withdraw a consent you previously gave, or raise a privacy grievance. Some records may need to be retained where law, accounting, security, fraud-prevention or an active dispute requires it.
         </p>
 
+        <p className="mt-3"><a className="text-madder underline" href="/help/delete-account">Request deletion of your Neejee account and associated personal data</a>.</p>
+
         <h2 className="font-display text-2xl text-kohl mt-8">Security</h2>
         <p className="mt-3">
           We use technical and organisational controls intended to protect accounts and personal data, including access controls and additional assurance for privileged administrative access. No internet service can promise absolute security, so we also monitor and improve these controls over time.
