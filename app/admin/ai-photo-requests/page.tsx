@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { estimatedStudioCost } from '@/lib/ai-photo-studio/model';
 
 type Row = {
   id: string; description: string; proposedCategory: string | null; sourceImageUrls: string[]; status: string;
@@ -35,7 +36,7 @@ export default function AdminAiPhotoRequestsPage() {
   useEffect(() => { void load(); }, [load]);
 
   async function accept(id: string) {
-    if (!confirm('Run AI Photo Studio on these raw shots? This will use ~$0.24 of fal credits and take 2–3 minutes.')) return;
+    if (!confirm(`Generate up to six studio photos for an estimated ${estimatedStudioCost(6)} at fal.ai’s standard rate?`)) return;
     setProcessing(id);
     try {
       const res = await fetch(`/api/admin/ai-photo-requests/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ACCEPT' }) });
