@@ -50,16 +50,18 @@ export async function converse(question:string, rawHistory:unknown, fallback:Pit
   const pick={slug:true,name:true,material:true,poeticLine:true,craft:true,region:true,careInstructions:true,
     sellingPrice:true,mrp:true,salePrice:true,saleStartsAt:true,saleEndsAt:true,fulfilmentMode:true,editionSize:true,editionSold:true,catalogueCtaMode:true,
     variants:{where:{inventory:{gt:0}},select:{sellingPrice:true}}} as const;
-  const rows=await prisma.product.findMany({where:visibility,select:pick,take:8,orderBy:[{cataloguePinHero:'desc'},{catalogueFeatured:'desc'},{createdAt:'desc'}]});
-  if (matches.length || piece) rows.unshift(...await prisma.product.findMany({where:{AND:[visibility,{OR:[...matches,...(piece?[{slug:piece}]:[])]}]},select:pick,take:6}));
-  const unique=Array.from(new Map(rows.map(p=>[p.slug,p])).values());
+  const [featured,matching,journal]=await Promise.all([
+    prisma.product.findMany({where:visibility,select:pick,take:8,orderBy:[{cataloguePinHero:'desc'},{catalogueFeatured:'desc'},{createdAt:'desc'}]}),
+    matches.length || piece ? prisma.product.findMany({where:{AND:[visibility,{OR:[...matches,...(piece?[{slug:piece}]:[])]}]},select:pick,take:6}) : [],
+    prisma.cmsPage.findMany({where:{pageType:'journal',status:'PUBLISHED'},orderBy:[{featured:'desc'},{publishedAt:'desc'}],take:5,select:{title:true,slug:true,excerpt:true}}),
+  ]);
+  const unique=Array.from(new Map([...matching,...featured].map(p=>[p.slug,p])).values());
   const products:Source[]=unique.map(p=>{
     const prices=p.variants.map(v=>v.sellingPrice??buildPricing(p).effectivePrice).filter(n=>n>0);
     const available=prices.length && (!p.catalogueCtaMode||p.catalogueCtaMode==='SHOP_NOW') && p.fulfilmentMode!=='PREORDER' && !isSoldOut(p);
     const label=available?'Available, from '+formatINR(Math.min(...prices))+'.':'See listing for availability.';
     return {label:p.name,href:'/products/'+encodeURIComponent(p.slug),fact:[label,p.poeticLine,p.craft,p.region,p.material,p.careInstructions].filter(Boolean).join(' ').slice(0,600)};
   });
-  const journal=await prisma.cmsPage.findMany({where:{pageType:'journal',status:'PUBLISHED'},orderBy:[{featured:'desc'},{publishedAt:'desc'}],take:5,select:{title:true,slug:true,excerpt:true}});
   const all=[...products,...publicNotes,...journal.map(j=>({label:j.title,href:'/journal/'+encodeURIComponent(j.slug),fact:(j.excerpt || j.title).slice(0,320)}))];
   const rank=(s:Source)=>score(s,terms)*3+score(s,related)+(piece&&s.href==='/products/'+encodeURIComponent(piece)?10:0);
   const ranked=all.sort((a,b)=>rank(b)-rank(a)).slice(0,16);

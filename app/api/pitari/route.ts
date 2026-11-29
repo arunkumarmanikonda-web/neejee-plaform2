@@ -17,8 +17,11 @@ import { parsePitari, serviceReplies, type PitariReply } from '@/lib/pitari';
 import { rankedIndices, rankingBrief, shoppingHints, wantsStyling } from '@/lib/sakhi-match';
 
 import { chatLanguage, socialIntent } from '@/lib/sakhi-language';
-import { companionReply, translateShopReply } from '@/lib/sakhi-voice';
-import { sakhiCompliment, replyToCompliment } from '@/lib/sakhi-compliments';
+import { stylingConsultation } from '@/lib/sakhi-styling-chat';
+import { sakhiQuickReply } from '@/lib/sakhi-quick-reply';
+import { sakhiStreamType } from '@/lib/sakhi-stream';
+import { companionReply, streamCompanion, translateShopReply } from '@/lib/sakhi-voice';
+import { sakhiCompliment } from '@/lib/sakhi-compliments';
 
 export const dynamic = 'force-dynamic';
 const shop = {label:'Browse the collection',href:'/products'};
@@ -47,19 +50,20 @@ export async function POST(req: Request) {
   if (Number(req.headers.get('content-length')) > 12000) return reply({text:'Please ask a shorter question.',links:[]},413);
   try { body=await req.json(); } catch { return reply({text:'Please enter a question.',links:[]},400); }
   if (typeof body?.message!=='string'||!body.message.trim()||body.message.length>320) return reply({text:'Ask a question of up to 320 characters.',links:[]},400);
-  const customer=await getSession();
-  if (!customer && !await getSakhiGuestName()) return NextResponse.json({code:'INTRODUCTION_REQUIRED'}, {
+  let customer,guestName;
+  try {
+    customer=await getSession();
+    if (!customer) guestName=await getSakhiGuestName();
+  } catch {
+    return reply({text:'I couldn’t check your session just now. Please try again.',links:[]},503);
+  }
+  if (!customer && !guestName) return NextResponse.json({code:'INTRODUCTION_REQUIRED'}, {
     status:403, headers:{'Cache-Control':'private, no-store', Vary:'Cookie'},
   });
-  const history = Array.isArray(body.history) ? body.history.slice(-4) : [];
+  const history = Array.isArray(body.history) ? body.history.slice(-5) : [];
   const language=chatLanguage(body.language,body.message,history);
   const publicReply=async (answer:PitariReply,status=200)=>reply(await translateShopReply(answer,language,req).catch(()=>answer),status);
   const praise=sakhiCompliment(body.message);
-  if (praise && !praise.remaining) {
-    const voice=language==='Hinglish'?'hinglish':language==='Hindi'?'hi':'en';
-    const thanks={text:replyToCompliment(voice,history.at(-1)?.answer),links:[]};
-    return ['English','Hinglish','Hindi'].includes(language) ? reply(thanks) : publicReply(thanks);
-  }
   const message=praise?.remaining || body.message;
   const q=message.trim().toLowerCase(), p=parsePitari(q);
   const order = orderQuestion(q,body.order);
@@ -73,6 +77,10 @@ export async function POST(req: Request) {
     } catch { return reply({text:'I couldn’t retrieve your order just now. You can open order tracking or contact the team.',links:[...serviceReplies.track.links,...contact]},503); }
   }
 
+  const stylingChat=stylingConsultation(message,history,language,Boolean(body.piece));
+  if (stylingChat?.instant) return reply(stylingChat.reply);
+  const quick=sakhiQuickReply(body.message,language,customer?.name || guestName,history.at(-1)?.answer,Boolean(body.piece || stylingChat));
+  if (quick) return reply(quick);
   const shopping=/saree|sari|suit|kurta|blouse|jewell|jhumk|lamp|shop|store|price|stock|return|ship|order|payment|deliver|product|collection|founder|fabric|piece|gift|outfit|style|wear|neejee|aaina|ऑर्डर|साड़ी|कीमत/i.test(message);
   let social=socialIntent(message);
   if (!social && !shopping && !p.service && !p.detail && !p.terms.length) {
@@ -82,7 +90,14 @@ export async function POST(req: Request) {
       if (social || parsePitari(turn.question).service) break;
     }
   }
-  if (social) return reply(await companionReply(message,history,language,social,req));
+  if (social || stylingChat) {
+    const intent=stylingChat ? 'styling' : social!;
+    if (req.headers.get('accept')?.includes(sakhiStreamType)) {
+      const stream=streamCompanion((onText,signal)=>companionReply(message,history,language,intent,req,onText,AbortSignal.any([req.signal,signal]),stylingChat?.reply));
+      return new Response(stream,{headers:{'Content-Type':sakhiStreamType+'; charset=utf-8','Cache-Control':'private, no-store, no-transform',Vary:'Accept, Cookie'}});
+    }
+    return reply(await companionReply(message,history,language,intent,req,undefined,req.signal,stylingChat?.reply));
+  }
   const currentPiece=typeof body.piece==='string' && /^[\w-]{1,160}$/.test(body.piece) ? body.piece : undefined;
   const chat = async (fallback:PitariReply) => reply(await converse(message,history,fallback,req,currentPiece,language).catch(()=>fallback));
   if (/^(?:thanks|thank you|shukriya|dhanyavaad|धन्यवाद)[!. ]*$/i.test(q)) return publicReply({text:'You’re very welcome. I’m here if you want a second opinion on a piece.',links:[]});
@@ -97,7 +112,7 @@ export async function POST(req: Request) {
   const variantId=typeof body.variant === 'string' && /^[\w-]{1,110}$/.test(body.variant) ? body.variant : undefined;
   const field=requestedPieceField(q), styling=wantsStyling(q), priceQuestion=/how much|what.*(?:cost|price)|price of|कीमत/.test(q);
   const genericAaina=/\baaina\b|आईना|how does mirror|how to (try on|use mirror)|fitting room/.test(q);
-  if (history.length && !field && !p.detail && !priceQuestion && !genericAaina && !p.service)
+  if (history.length && !p.browse && !p.terms.length && p.maxPaise===undefined && !field && !p.detail && !priceQuestion && !genericAaina && !p.service)
     return chat({text:'Tell me which part you’d like to explore next and I’ll help you narrow it down.',links:[shop,...contact]});
   const brief=styleBrief(q);
   if (brief) brief.language=language;
