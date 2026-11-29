@@ -31,6 +31,16 @@ export function stylingConsultation(message:string,history:History,language:Sakh
   const cousins=/\bcousins?\b/i.test(message);
   const hour=night ? 'night' : day ? 'day' : undefined;
 
+  const garment=message.trim().toLowerCase().replace(/[?!.]+$/,'').trim();
+  const saree=/^(?:saree|sari|saree kaise style karun|help me style a saree|let.s (?:do|go with) (?:a |the )?saree)$/.test(garment);
+  const lehenga=/^(?:leh[ea]nga|leh[ea]nga wali entry|let.s (?:do|go with) (?:a |the )?lehenga)$/.test(garment);
+  if ((saree || lehenga) && ongoing && wedding.test(context) && !specific.test(prior.join(' ')) && (english || hinglish)) {
+    const text=saree
+      ? hinglish?'Saree wali entry pakki! Pallu ki patli pleats ek kandhe par pin karo, baal low bun mein aur lambe jhumke. Shaadi mein dance bhi kar paoge aur baar-baar pallu sambhaalna bhi nahi padega. Tumhari saree plain hai ya border heavy hai?':'Let’s do the saree. Pin narrow pallu pleats over one shoulder, try long earrings and sweep your hair into a low bun. You can dance without holding the drape all evening. Is your saree plain or does it have a heavy border?'
+      : hinglish?'Lehenga it is! Dupatta ek shoulder par pin karo aur doosra end kalai pe halka sa tuck kar lo. Twirl bhi milega aur haath bhi free. Blouse pe kaam heavy hai ya simple?':'Lehenga it is! Pin the dupatta on one shoulder and loop the other end loosely at the wrist for a twirl. Is the blouse heavily embroidered or plain?';
+    return {reply:{text,links:[]},instant:!history.some(t=>t?.answer===text)};
+  }
+
   // Detailed preferences and corrections go to the conversational stylist. Do not guess around constraints.
   if (detailed || (!english && !hinglish)) {
     const text=hinglish?'Apni pasand saath rakhte hain. Ek hi detail highlight karo, jaise earrings ya drape. Sabse pehle kya decide karna hai?'

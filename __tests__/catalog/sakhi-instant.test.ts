@@ -27,6 +27,8 @@ test('a wedding conversation remembers the wearer and their mood, then hands new
   assert.equal(second.instant,true);assert.deepEqual(second.reply.links,[]);
   assert.match(second.reply.text,/cousins/i);assert.match(second.reply.text,/crush/i);assert.match(second.reply.text,/wine saree/);
   history.push({question:next,answer:second.reply.text});
+  const drape=stylingConsultation('Saree kaise style karun?',history,'Hinglish')!;
+  assert.equal(drape.instant,true);assert.match(drape.reply.text,/pallu/i);assert.doesNotMatch(drape.reply.text,/occasion batao/i);
   assert.equal(stylingConsultation('Not a saree, I prefer a black jumpsuit.',history,'English')?.instant,false);
   assert.equal(stylingConsultation('What is the price of this saree?',history,'English'),undefined);
   assert.equal(stylingConsultation('Where is my order?',history,'English'),undefined);

@@ -85,10 +85,10 @@ export function Pitari({ showLauncher = true, identity, name }: { showLauncher?:
     setDetected(replyLanguage);
     setInput('');
     const styling=stylingConsultation(question,publicHistory.current,replyLanguage,Boolean(piece.current));
-    const quick=styling?.instant ? styling.reply : sakhiQuickReply(question,replyLanguage,currentIdentity ? name : guest,turns.at(-1)?.answer.text,Boolean(piece.current));
+    const quick=styling?.instant ? styling.reply : sakhiQuickReply(question,replyLanguage,currentIdentity ? name : guest,turns.at(-1)?.answer.text,Boolean(piece.current || styling));
     if (quick) {
       // Keep the topic for the next turn without sending the shopper's greeting name to the model.
-      const publicText=sakhiQuickReply(question,replyLanguage,undefined,turns.at(-1)?.answer.text)?.text || quick.text;
+      const publicText=styling?.instant ? quick.text : sakhiQuickReply(question,replyLanguage,undefined,turns.at(-1)?.answer.text)?.text || quick.text;
       publicHistory.current=[...publicHistory.current,{question,answer:publicText}].slice(-5);
       setTurns(prev=>[...prev.slice(-15),{question,answer:quick,quick:true}]);
       return;

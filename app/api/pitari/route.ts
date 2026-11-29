@@ -63,8 +63,6 @@ export async function POST(req: Request) {
   const history = Array.isArray(body.history) ? body.history.slice(-5) : [];
   const language=chatLanguage(body.language,body.message,history);
   const publicReply=async (answer:PitariReply,status=200)=>reply(await translateShopReply(answer,language,req).catch(()=>answer),status);
-  const quick=sakhiQuickReply(body.message,language,customer?.name || guestName,history.at(-1)?.answer,Boolean(body.piece));
-  if (quick) return reply(quick);
   const praise=sakhiCompliment(body.message);
   const message=praise?.remaining || body.message;
   const q=message.trim().toLowerCase(), p=parsePitari(q);
@@ -81,6 +79,8 @@ export async function POST(req: Request) {
 
   const stylingChat=stylingConsultation(message,history,language,Boolean(body.piece));
   if (stylingChat?.instant) return reply(stylingChat.reply);
+  const quick=sakhiQuickReply(body.message,language,customer?.name || guestName,history.at(-1)?.answer,Boolean(body.piece || stylingChat));
+  if (quick) return reply(quick);
   const shopping=/saree|sari|suit|kurta|blouse|jewell|jhumk|lamp|shop|store|price|stock|return|ship|order|payment|deliver|product|collection|founder|fabric|piece|gift|outfit|style|wear|neejee|aaina|ऑर्डर|साड़ी|कीमत/i.test(message);
   let social=socialIntent(message);
   if (!social && !shopping && !p.service && !p.detail && !p.terms.length) {
