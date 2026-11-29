@@ -8,13 +8,15 @@ import { stockGroup } from '@/lib/catalog/ready-to-shop';
 import { converse } from '@/lib/sakhi-conversation';
 import { shopHelp } from '@/lib/sakhi-help';
 import { getPublicContact } from '@/lib/public-contact';
-import { getSession } from '@/lib/auth';
+import { getSakhiGuestName, getSession } from '@/lib/auth';
 import { answerOrder, orderQuestion } from '@/lib/sakhi-orders';
 import { styleBrief, styleTip } from '@/lib/sakhi-advice';
 import { formatINR } from '@/lib/money';
 import { aiTextConfigured, openaiChat } from '@/lib/ai';
 import { parsePitari, serviceReplies, type PitariReply } from '@/lib/pitari';
 import { rankedIndices, rankingBrief, shoppingHints, wantsStyling } from '@/lib/sakhi-match';
+
+import { sakhiCompliment, replyToCompliment } from '@/lib/sakhi-compliments';
 
 export const dynamic = 'force-dynamic';
 const shop = {label:'Browse the collection',href:'/products'};
@@ -43,11 +45,18 @@ export async function POST(req: Request) {
   if (Number(req.headers.get('content-length')) > 12000) return reply({text:'Please ask a shorter question.',links:[]},413);
   try { body=await req.json(); } catch { return reply({text:'Please enter a question.',links:[]},400); }
   if (typeof body?.message!=='string'||!body.message.trim()||body.message.length>320) return reply({text:'Ask a question of up to 320 characters.',links:[]},400);
-  const q=body.message.trim().toLowerCase(), p=parsePitari(q);
+  const customer=await getSession();
+  if (!customer && !await getSakhiGuestName()) return NextResponse.json({code:'INTRODUCTION_REQUIRED'}, {
+    status:403, headers:{'Cache-Control':'private, no-store', Vary:'Cookie'},
+  });
+  const history = Array.isArray(body.history) ? body.history.slice(-4) : [];
+  const praise=sakhiCompliment(body.message);
+  if (praise && !praise.remaining) return reply({text:replyToCompliment(praise.language,history.at(-1)?.answer),links:[]});
+  const message=praise?.remaining || body.message;
+  const q=message.trim().toLowerCase(), p=parsePitari(q);
   const order = orderQuestion(q,body.order);
   if (order) {
     try {
-      const customer = await getSession();
       return reply(await answerOrder(customer?.id, order, (userId,orderNumber) => prisma.order.findMany({
         where:{userId,...(orderNumber ? {orderNumber} : {})},orderBy:[{createdAt:'desc'},{id:'desc'}],take:orderNumber?1:3,
         select:{orderNumber:true,status:true,paymentStatus:true,total:true,createdAt:true,shippedAt:true,deliveredAt:true,courier:true,awbNumber:true,
@@ -55,9 +64,8 @@ export async function POST(req: Request) {
       })));
     } catch { return reply({text:'I couldn’t retrieve your order just now. You can open order tracking or contact the team.',links:[...serviceReplies.track.links,...contact]},503); }
   }
-  const history = Array.isArray(body.history) ? body.history.slice(-4) : [];
   const currentPiece=typeof body.piece==='string' && /^[\w-]{1,160}$/.test(body.piece) ? body.piece : undefined;
-  const chat = async (fallback:PitariReply) => reply(await converse(body.message,history,fallback,req,currentPiece).catch(()=>fallback));
+  const chat = async (fallback:PitariReply) => reply(await converse(message,history,fallback,req,currentPiece).catch(()=>fallback));
   if (/^(?:thanks|thank you|shukriya|dhanyavaad|धन्यवाद)[!. ]*$/i.test(q)) return reply({text:'You’re very welcome. I’m here if you want a second opinion on a piece.',links:[]});
   const help=shopHelp(q);
   if (help) return reply(help);

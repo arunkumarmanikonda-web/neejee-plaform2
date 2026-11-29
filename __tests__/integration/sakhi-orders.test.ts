@@ -35,7 +35,11 @@ test('signed-in Sakhi reads the shopper’s order and a guest receives the verif
     assert.equal(mine.order,number);
     assert.match(mine.text,/Fixture courier/);
     assert.match(mine.text,/₹4,321/);
-    const guest=await (await post('/api/pitari',{message:'Where is my order?',order:number})).json();
+    assert.equal((await post('/api/pitari',{message:'Where is my order?',order:number})).status,403);
+    const introduced=await post('/api/pitari/profile',{action:'introduce',requestId:marker,name:'Guest',email,phone:'+919999999990',remember:true});
+    const guestCookie=introduced.headers.getSetCookie().find(value=>value.startsWith('neejee-sakhi-guest='))?.split(';')[0];
+    assert.ok(guestCookie);
+    const guest=await (await post('/api/pitari',{message:'Where is my order?',order:number},guestCookie)).json();
     assert.equal(guest.order,undefined);
     assert.ok(guest.links.some((link:{href:string})=>link.href==='/help/track'));
     const other=await db.user.create({data:{email:'other-'+email}});
@@ -48,6 +52,7 @@ test('signed-in Sakhi reads the shopper’s order and a guest receives the verif
     const customerEmails=[email,'other-'+email];
     await db.order.deleteMany({where:{user:{email:{in:customerEmails}}}});
     await db.user.deleteMany({where:{email:{in:customerEmails}}});
+    await db.$executeRaw`delete from private.sakhi_guest_contacts where request_id=${marker}::uuid`;
     await db.$disconnect();
   }
 });
