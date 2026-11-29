@@ -47,6 +47,16 @@ jobs:
         with:
           name: Neejee-Android-Test
           path: mobile/build/Neejee-Android-Test.apk
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          gradle-version: '8.13'
+      - name: Build the unsigned Play bundle
+        run: bash mobile/android/build-bundle.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Neejee-Android-Unsigned-Bundle
+          path: mobile/build/Neejee-Android-unsigned.aab
+          if-no-files-found: error
   ios:
     runs-on: macos-15
     steps:
@@ -66,3 +76,14 @@ jobs:
         with:
           name: Neejee-iPhone-iPad-Simulator
           path: Neejee-Simulator.zip
+      - name: Archive for physical iPhone and iPad
+        if: github.event_name != 'push'
+        run: |
+          bash mobile/ios/build-archive.sh
+          ditto -c -k --keepParent mobile/build/Neejee.xcarchive Neejee-Device-Archive.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name != 'push'
+        with:
+          name: Neejee-iOS-Unsigned-Device-Archive
+          path: Neejee-Device-Archive.zip
+          if-no-files-found: error

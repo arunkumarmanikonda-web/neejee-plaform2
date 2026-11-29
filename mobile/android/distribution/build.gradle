@@ -1,0 +1,25 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+android {
+    namespace 'com.neejee.mobile'
+    compileSdk 36
+    defaultConfig {
+        applicationId providers.gradleProperty('neejeeApplicationId').get()
+        minSdk 26
+        targetSdk 36
+        versionCode providers.gradleProperty('neejeeBuildNumber').get().toInteger()
+        versionName providers.gradleProperty('neejeeVersion').get()
+    }
+    sourceSets {
+        main {
+            manifest.srcFile '../../build/android-store/input/AndroidManifest.xml'
+            java.srcDirs = ['../src']
+            res.srcDirs = ['../res', '../../build/android-store/input/res']
+            assets.srcDirs = ['../../build/android-store/input/assets']
+        }
+    }
+}
+
+layout.buildDirectory.set(file('../../build/android-store/gradle'))

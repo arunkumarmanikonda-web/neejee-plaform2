@@ -4,3 +4,6 @@
 /ios/Neejee/Assets.xcassets/Wordmark.imageset/wordmark.png
 /ios/Neejee/Assets.xcassets/Surkh.imageset/surkh.jpg
 **/xcuserdata/
+
+/android/distribution/.gradle/
+/android/distribution/local.properties
