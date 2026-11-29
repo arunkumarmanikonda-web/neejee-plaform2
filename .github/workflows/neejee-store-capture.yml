@@ -90,7 +90,7 @@ jobs:
               path.write_bytes(image)
           
           out=Path("neejee-play-screens")
-          for form,size,dpi in [("phone","1080x1920","420"),("tablet7","1200x1920","280"),("tablet10","1600x2560","280")]:
+          for form,size,dpi in [("phone","1080x1920","420"),("tablet7","1152x2048","280"),("tablet10","1440x2560","240")]:
               path=out/form
               path.mkdir(exist_ok=True,parents=True)
               adb("shell","wm","size",size)
