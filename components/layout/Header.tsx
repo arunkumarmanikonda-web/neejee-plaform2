@@ -154,7 +154,7 @@ export function Header({ shop = false }: { shop?: boolean } = {}) {
           </div>
         </div>
         <MegaMenuNav onNavigate={()=>setOpen(false)}/>
-        <Pitari identity={me === undefined ? undefined : me?.id || null}/>
+        <Pitari name={me?.name} identity={me === undefined ? undefined : me?.id || null}/>
 
         {open && (
           <div id="neejee-shop-menu" className={styles.drawer + " border-t border-beige bg-ivory overflow-y-auto"}>

@@ -8,7 +8,7 @@ export function detectLanguage(text: string): SakhiLanguage | undefined {
   if (/[\u0980-\u09ff]/.test(text)) return 'Bengali';
   if (/[\u0b80-\u0bff]/.test(text)) return 'Tamil';
   if (/[\u0c00-\u0c7f]/.test(text)) return 'Telugu';
-  if (/\b(?:yaar|suno|batao|suna[o]?|suniye|mera|meri|mere|mujhe|chahiye|kahan|kaisa|kaise|kaisi|kya|aaj|kal|hai|hain|tum|aap|hoon|bahut|thoda|gupshup|karo|kuch|accha|achha|theek|saree dikhao)\b/i.test(text)) return 'Hinglish';
+  if (/\b(?:yaar|yar|shaadi|shadi|shaam|suno|batao|suna[o]?|suniye|mera|meri|mere|mujhe|chahiye|kahan|kaisa|kaise|kaisi|kya|aaj|kal|hai|hain|tum|aap|hoon|bahut|thoda|gupshup|karo|kuch|accha|achha|theek|saree dikhao)\b/i.test(text)) return 'Hinglish';
 }
 
 export function chatLanguage(choice: unknown, text: string, history: {question?:unknown}[]): SakhiLanguage {

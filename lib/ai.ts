@@ -1,3 +1,4 @@
+import { responseLines } from './sakhi-stream';
 import { falKey } from './ai/fal-key';
 // Centralised AI integrations with safe fallbacks.
 //
@@ -261,9 +262,11 @@ interface ChatArgs {
   temperature?: number;
   jsonMode?: boolean;
   timeoutMs?: number;
+  onText?: (text:string)=>void;
+  signal?: AbortSignal;
 }
 
-export async function openaiChat({ system, messages, model = 'gpt-4o-mini', temperature = 0.7, jsonMode = false, timeoutMs }: ChatArgs): Promise<{ ok: boolean; text?: string; json?: any; error?: string }> {
+export async function openaiChat({ system, messages, model = 'gpt-4o-mini', temperature = 0.7, jsonMode = false, timeoutMs, onText, signal }: ChatArgs): Promise<{ ok: boolean; text?: string; json?: any; error?: string }> {
   const key = process.env.OPENAI_API_KEY;
   if (!key) return { ok: false, error: 'OPENAI_API_KEY not set' };
 
@@ -273,10 +276,11 @@ export async function openaiChat({ system, messages, model = 'gpt-4o-mini', temp
       messages: [{ role: 'system', content: system }, ...messages],
       temperature,
     };
+    if (onText) body.stream=true;
     if (jsonMode) body.response_format = { type: 'json_object' };
 
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
-      ...(timeoutMs && {signal:AbortSignal.timeout(timeoutMs)}),
+      signal:timeoutMs ? AbortSignal.any([AbortSignal.timeout(timeoutMs),...(signal?[signal]:[])]) : signal,
       method: 'POST',
       headers: {
         Authorization: `Bearer ${key}`,
@@ -284,6 +288,19 @@ export async function openaiChat({ system, messages, model = 'gpt-4o-mini', temp
       },
       body: JSON.stringify(body),
     });
+    if (onText && res.ok && res.body) {
+      let text='',complete=false;
+      for await (const line of responseLines(res.body)) {
+        if (!line.startsWith('data:')) continue;
+        const data=line.slice(5).trim();
+        if (data==='[DONE]') break;
+        const choice=JSON.parse(data).choices?.[0];
+        const delta=choice?.delta?.content;
+        if (typeof delta==='string' && delta) {text+=delta;onText(delta);}
+        if (choice?.finish_reason==='stop') complete=true;
+      }
+      return complete && text.trim() ? {ok:true,text} : {ok:false,error:'Reply interrupted'};
+    }
     const data = await res.json();
     if (!res.ok) return { ok: false, error: data.error?.message || 'OpenAI request failed' };
     const text = data.choices?.[0]?.message?.content || '';
