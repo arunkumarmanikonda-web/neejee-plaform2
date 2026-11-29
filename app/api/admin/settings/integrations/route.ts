@@ -5,6 +5,7 @@ import { resolveResendKey, sendResendEmail } from '@/lib/seller-onboarding/trans
 import { fast2smsWebhook } from '@/lib/notifications/fast2sms-webhook';
 import { checkPayoutAccess } from '@/lib/razorpayx';
 import { falKey } from '@/lib/ai/fal-key';
+import { checkShiprocketPickup } from '@/lib/shiprocket';
 import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,7 @@ export async function GET() {
   const sender = senderDomain(senderAddress());
   const active = {socialConnection:{status:'ACTIVE',OR:[{tokenExpiresAt:null},{tokenExpiresAt:{gt:new Date()}}]}};
   const providers = await Promise.all([
+    checkShiprocketPickup(),
     fast2smsWebhook().then(result=>({service:'Fast2SMS',...result})),
     checkPayoutAccess().then(result=>({service:'RazorpayX',...result})),
     read('fal.ai','https://api.fal.ai/v1/models/pricing?endpoint_id=fal-ai/nano-banana-2/edit',fal ? 'Key '+fal : '', d => Array.isArray(d.prices) && d.prices.length ? 'Model pricing available' : 'Model pricing unavailable'),
