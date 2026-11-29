@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import SocialPublishing from '@/components/admin/SocialPublishing';
 import { useEffect, useState } from 'react';
 import {
   Sparkles, Loader2, Package, Layers, Tag, MessageCircle,
@@ -220,6 +221,8 @@ export default function MarketingStudioPage() {
         </Link>
       </div>
       </div>
+
+      <SocialPublishing revision={savedAssets.size} />
 
       {/* Step 1: Flow */}
       <Section step="1" title="What are you posting about?">

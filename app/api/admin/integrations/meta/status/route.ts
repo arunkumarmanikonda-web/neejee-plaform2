@@ -28,5 +28,8 @@ export async function GET() {
     },
   });
 
-  return NextResponse.json({ connections, degraded: false });
+  const safe = connections.map(({ accessTokenEnc, refreshTokenEnc, pages, ...connection }) => ({
+    ...connection, pages: pages.map(({ pageAccessTokenEnc, ...page }) => page),
+  }));
+  return NextResponse.json({ connections: safe, degraded: false });
 }

@@ -29,7 +29,7 @@ export type MetaPage = {
   };
 };
 
-const GRAPH_VERSION = 'v24.0';
+export const GRAPH_VERSION = 'v24.0';
 
 const DEFAULT_SCOPES = [
   'public_profile',
@@ -157,7 +157,7 @@ export function summarizeReadiness(
   instagramAccounts: Array<{ instagramBusinessId: string; linkedPageId: string | null }>,
   scopes: string[],
 ) {
-  const pagePostScopes = scopes.includes('pages_manage_posts') || scopes.includes('pages_manage_engagement');
+  const pagePostScopes = scopes.includes('pages_manage_posts');
   const instagramPublishScopes = scopes.includes('instagram_content_publish');
   const instagramCommentScopes = scopes.includes('instagram_manage_comments');
 
@@ -166,7 +166,7 @@ export function summarizeReadiness(
     totalInstagramAccounts: instagramAccounts.length,
     hasAnyFacebookPage: pages.length > 0,
     hasAnyInstagramProfessional: instagramAccounts.length > 0,
-    canPublishFacebook: pages.length > 0 && pagePostScopes,
+    canPublishFacebook: pagePostScopes && pages.some(p => p.access_token && p.tasks?.some(t => ['CREATE_CONTENT','MANAGE','PROFILE_PLUS_CREATE_CONTENT','PROFILE_PLUS_FULL_CONTROL'].includes(t))),
     canPublishInstagram: instagramAccounts.length > 0 && instagramPublishScopes,
     canModerateInstagramComments: instagramAccounts.length > 0 && instagramCommentScopes,
     grantedScopes: scopes,
