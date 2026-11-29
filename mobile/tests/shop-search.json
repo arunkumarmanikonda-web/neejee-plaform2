@@ -1,0 +1,12 @@
+{
+  "results": [
+    {"name":"Istanbul lamp","slug":"istanbul-lamp","sellingPrice":499900,"inStock":true,"image":"/brand/lamp.jpg"},
+    {"name":"Indigo shawl","slug":"indigo-shawl","sellingPrice":120050,"inStock":false,"image":null},
+    {"name":"Invalid piece","slug":".."}
+  ],
+  "enquiries":[
+    {"name":"Surkh","id":"surkh","group":"sarees","image":"/brand/surkh.webp"},
+    {"name":"Wine kurta","id":"wine-suit","group":"suits"},
+    {"name":"Unknown collection","id":"sample","group":"other"}
+  ]
+}

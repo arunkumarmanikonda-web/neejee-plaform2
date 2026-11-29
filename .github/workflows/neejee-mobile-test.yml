@@ -61,6 +61,10 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Test native catalogue results and navigation
+        run: |
+          swiftc mobile/ios/Neejee/ShopSearch.swift mobile/tests/ShopSearchChecks.swift -o "$RUNNER_TEMP/shop-search-checks"
+          "$RUNNER_TEMP/shop-search-checks" mobile/tests/shop-search.json
       - name: Build the iPhone and iPad simulator app
         env:
           REVIEW_HOST: ${{ inputs.review_host }}

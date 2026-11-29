@@ -30,6 +30,7 @@ struct AppHome: View {
     }()
     @AppStorage("shopOrigin") private var storedOrigin = ""
     @State private var destination: Destination?
+    @State private var searching = false
     @State private var staff = false
     @State private var showReview = false
     @State private var reviewText = ""
@@ -40,9 +41,10 @@ struct AppHome: View {
               parts.user == nil, parts.password == nil, parts.port == nil, let host = parts.host?.lowercased() else { return false }
         return host == "www.neejee.com" || host == "neejee.com" || reviewHosts.contains(host)
     }
+    private var root: URL {
+        URL(string: storedOrigin).flatMap { permitted($0) ? $0 : nil } ?? publicShop
+    }
     private func open(_ path: String) {
-        let saved = URL(string: storedOrigin)
-        let root = saved.flatMap { permitted($0) ? $0 : nil } ?? publicShop
         if let url = URL(string: path, relativeTo: root)?.absoluteURL { destination = Destination(url: url) }
     }
     private func entry(_ title: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
@@ -54,6 +56,18 @@ struct AppHome: View {
         }
     }
     var body: some View {
+        Group {
+            if searching {
+                ShopSearchView(origin: root, open: { destination = Destination(url: $0) }, close: { searching = false })
+                    .tint(wine)
+            } else {
+                home
+            }
+        }.background(paper.ignoresSafeArea())
+         .preferredColorScheme(.light)
+         .sheet(item: $destination) { Browser(destination: $0).ignoresSafeArea() }
+    }
+    private var home: some View {
         ScrollView {
             VStack(spacing: 0) {
                 Image("Wordmark").resizable().scaledToFit().frame(height: 40).padding(.vertical, 15)
@@ -74,9 +88,10 @@ struct AppHome: View {
                         entry("Back to the shop") { staff = false }
                     } else {
                         entry("Shop as a guest", primary: true) { open("/") }
+                        entry("Search the collection") { searching = true }
+                        entry("Ask Sakhi") { open("/?ask=sakhi") }
                         entry("Customer sign-in and orders") { open("/account?tab=orders") }
                         entry("Track a guest order") { open("/help/track") }
-                        entry("Ask Sakhi") { open("/?ask=sakhi") }
                         entry("Try a saree with Aaina") { open("/ai/mirror") }
                         entry("Shopping bag") { open("/cart") }
                         entry("Staff workspace") { staff = true }
@@ -86,10 +101,7 @@ struct AppHome: View {
                     }
                 }.padding(20)
             }.frame(maxWidth: 720).frame(maxWidth: .infinity)
-        }.background(paper.ignoresSafeArea())
-         .preferredColorScheme(.light)
-         .sheet(item: $destination) { Browser(destination: $0).ignoresSafeArea() }
-         .alert("Open a review link", isPresented: $showReview) {
+        }.alert("Open a review link", isPresented: $showReview) {
              TextField("Paste your Neejee review link", text: $reviewText).textInputAutocapitalization(.never).autocorrectionDisabled()
              Button("Open") {
                  let text = reviewText.trimmingCharacters(in: .whitespacesAndNewlines)

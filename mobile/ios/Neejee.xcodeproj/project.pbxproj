@@ -8,9 +8,9 @@
         100000000000000000000002 = { isa = PBXGroup; children = (100000000000000000000005,100000000000000000000003); sourceTree = "<group>"; };
         100000000000000000000003 = { isa = PBXGroup; children = (100000000000000000000006); name = Products; sourceTree = "<group>"; };
         100000000000000000000004 = { isa = PBXNativeTarget; buildConfigurationList = 100000000000000000000013; buildPhases = (100000000000000000000007,100000000000000000000008,100000000000000000000009); buildRules = (); dependencies = (); name = Neejee; productName = Neejee; productReference = 100000000000000000000006; productType = "com.apple.product-type.application"; };
-        100000000000000000000005 = { isa = PBXGroup; children = (10000000000000000000000A,10000000000000000000000B,10000000000000000000000C); path = Neejee; sourceTree = "<group>"; };
+        100000000000000000000005 = { isa = PBXGroup; children = (10000000000000000000000A,100000000000000000000016,100000000000000000000017,10000000000000000000000B,10000000000000000000000C); path = Neejee; sourceTree = "<group>"; };
         100000000000000000000006 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Neejee.app; sourceTree = BUILT_PRODUCTS_DIR; };
-        100000000000000000000007 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (10000000000000000000000D); runOnlyForDeploymentPostprocessing = 0; };
+        100000000000000000000007 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (10000000000000000000000D,100000000000000000000018,100000000000000000000019); runOnlyForDeploymentPostprocessing = 0; };
         100000000000000000000008 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
         100000000000000000000009 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (10000000000000000000000E,10000000000000000000000F); runOnlyForDeploymentPostprocessing = 0; };
         10000000000000000000000A = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeejeeApp.swift; sourceTree = "<group>"; };
@@ -19,6 +19,10 @@
         10000000000000000000000D = { isa = PBXBuildFile; fileRef = 10000000000000000000000A; };
         10000000000000000000000E = { isa = PBXBuildFile; fileRef = 10000000000000000000000B; };
         10000000000000000000000F = { isa = PBXBuildFile; fileRef = 10000000000000000000000C; };
+        100000000000000000000016 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShopSearch.swift; sourceTree = "<group>"; };
+        100000000000000000000017 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShopSearchView.swift; sourceTree = "<group>"; };
+        100000000000000000000018 = { isa = PBXBuildFile; fileRef = 100000000000000000000016; };
+        100000000000000000000019 = { isa = PBXBuildFile; fileRef = 100000000000000000000017; };
         100000000000000000000010 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0; }; };
         100000000000000000000011 = { isa = XCBuildConfiguration; name = Release; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0; }; };
         100000000000000000000012 = { isa = XCConfigurationList; buildConfigurations = (100000000000000000000010,100000000000000000000011); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };

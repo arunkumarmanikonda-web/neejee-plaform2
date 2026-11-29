@@ -23,3 +23,12 @@ android {
 }
 
 layout.buildDirectory.set(file('../../build/android-store/gradle'))
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}
+
+android.testOptions.unitTests.all {
+    systemProperty 'neejee.searchFixture', file('../../tests/shop-search.json').absolutePath
+}
