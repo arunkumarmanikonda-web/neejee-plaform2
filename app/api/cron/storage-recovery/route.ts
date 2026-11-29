@@ -3,27 +3,28 @@ import { NextResponse } from 'next/server';
 import { recoveryAuthorized } from '@/lib/recovery/authorization';
 import { readCredential } from '@/lib/payments/razorpay-credentials';
 import { prisma } from '@/lib/prisma';
+import { PRIVATE_FINANCE_BUCKET } from '@/lib/storage';
 import { limits, restoreFiles, safePath, sealFiles, type RecoveryFile } from '@/lib/recovery/storage-archive';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const preferredRegion = 'sin1';
 export const maxDuration = 120;
-// These are the two approved production sources, independent of upload defaults.
+// Also retain finance attachments after their move out of the catalogue bucket.
 const catalogue = 'neejee-media';
 const seller = 'neejee-private-seller-docs';
 const noStore = { headers: { 'Cache-Control': 'private, no-store' } };
 type ObjectRow = { bucket: string; name: string; size: number; mime: string; version: string };
 
-async function inventory(catalogue: string, seller: string) {
+async function inventory() {
   const buckets = await prisma.$queryRaw<{ id:string }[]>`
-    SELECT id FROM storage.buckets WHERE id IN (${catalogue},${seller})`;
-  if (buckets.length !== 2) throw new Error('Both approved source buckets must exist.');
+    SELECT id FROM storage.buckets WHERE id IN (${catalogue},${seller},${PRIVATE_FINANCE_BUCKET})`;
+  if (buckets.length !== 3) throw new Error('A recovery source bucket is missing.');
   const rows = await prisma.$queryRaw<ObjectRow[]>`
     SELECT bucket_id AS bucket, name, (metadata->>'size')::int AS size,
            coalesce(metadata->>'mimetype','application/octet-stream') AS mime,
            coalesce(version::text,updated_at::text) AS version
-    FROM storage.objects WHERE bucket_id IN (${catalogue},${seller})
+    FROM storage.objects WHERE bucket_id IN (${catalogue},${seller},${PRIVATE_FINANCE_BUCKET})
     ORDER BY bucket_id, name LIMIT ${limits.objects + 1}`;
   if (!rows.length || rows.length > limits.objects || rows.some(r => !safePath(r.name) || !Number.isSafeInteger(r.size) || r.size < 0)
     || rows.reduce((sum,r) => sum + r.size,0) > limits.bytes) throw new Error('Inventory exceeds the approved recovery limits or is empty.');
@@ -54,7 +55,7 @@ export async function GET(req: Request) {
     let source: RecoveryFile[] | undefined;
     if (!existing) {
       stage = 'source inventory';
-      const rows = await inventory(catalogue, seller);
+      const rows = await inventory();
       source = [];
       stage = 'source download';
       for (let i = 0; i < rows.length; i += 4) {
@@ -71,7 +72,7 @@ export async function GET(req: Request) {
         }));
         source.push(...batch);
       }
-      if (JSON.stringify(rows) !== JSON.stringify(await inventory(catalogue, seller))) throw new Error('Source changed during capture.');
+      if (JSON.stringify(rows) !== JSON.stringify(await inventory())) throw new Error('Source changed during capture.');
       stage = 'archive write';
       const sealed = sealFiles(source, key, date);
       await put(path, sealed, { storeId, access: 'private', addRandomSuffix: false, allowOverwrite: false,
@@ -86,7 +87,8 @@ export async function GET(req: Request) {
       throw new Error('Source comparison failed.');
     const receipt = { verified: true, date: decoded.createdAt, objects: decoded.files.length, bytes: decoded.bytes,
       catalogue: decoded.files.filter(file => file.bucket === catalogue).length,
-      sellerDocuments: decoded.files.filter(file => file.bucket === seller).length };
+      sellerDocuments: decoded.files.filter(file => file.bucket === seller).length,
+      financeDocuments: decoded.files.filter(file => file.bucket === PRIVATE_FINANCE_BUCKET).length };
     stage = 'receipt write';
     await put(path + '.verified', JSON.stringify(receipt), { storeId, access: 'private', addRandomSuffix: false,
       allowOverwrite: false, contentType: 'application/json', ttlDays: 14 });
