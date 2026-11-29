@@ -16,3 +16,12 @@ The **Build Neejee test apps** workflow builds both targets on mobile pull reque
 ## Distribution
 
 The application ID and bundle ID are both com.neejee.mobile.preview for testing. Confirm the verified production IDs, existing Play upload lineage, app version counters and Apple provisioning before preparing store releases. The scripts never publish or access signing accounts. Complete on-device tests for login, staff camera consent and retake, bag, payment-provider handoff and return-to-order on each platform before release.
+
+## Store preparation
+
+The Android bundle and iOS device archive use the live Neejee storefront. The default candidate ID is `com.neejee.mobile` and the default version is 1.0 (build 1). Set `NEEJEE_APP_ID`, `NEEJEE_BUILD_NUMBER` and `NEEJEE_VERSION` to match the records in Oye Imagine Private Limited’s own developer accounts before signing. Keep the existing store identity and upload key when updating an existing listing.
+
+- Android requires Gradle 8.13, JDK 17 or 21 and Android SDK 36. Run `bash mobile/android/build-bundle.sh`. Sign `mobile/build/Neejee-Android-unsigned.aab` with the merchant’s registered Play upload key before uploading it to the internal test track.
+- iPhone and iPad require macOS and Xcode. Run `bash mobile/ios/build-archive.sh` to produce `mobile/build/Neejee.xcarchive` for physical devices. For a signed archive, set `NEEJEE_APPLE_TEAM_ID` to the registered team ID on a Mac with its signing identity and profile. Open the signed archive in Xcode Organizer to validate and distribute it to TestFlight.
+
+The mobile pull request checks build both unsigned artifacts alongside the installable Android test APK and the iOS simulator build.
