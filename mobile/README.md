@@ -1,6 +1,6 @@
 # Neejee mobile
 
-The Android and iPhone/iPad companions use the existing Neejee identity and Surkh artwork. The native shop opens guest shopping, order tracking, Aaina and Sakhi. Staff workspace opens product creation, listings, inventory, orders and store settings after the website checks the staff session and permissions. Product data, customer authentication, camera consent and checkout stay with the first-party site in an Android browser Custom Tab or iOS Safari View Controller. A browser compatible with HTTPS is required on Android. Native screens do not read cookies, handle card data or hold integration keys.
+The Android and iPhone/iPad companions use the existing Neejee identity and Surkh artwork. The Android, iPhone and iPad apps search the live catalogue by product, craft or colour. Results show product photography and prices from the store, and identify fashion enquiries separately. Selecting a result opens its product page or the selected saree or suit. The native shop also opens guest shopping, order tracking, Aaina and Sakhi. Staff workspace opens product creation, listings, inventory, orders and store settings after the website checks the staff session and permissions. Product data, customer authentication, camera consent and checkout stay with the first-party site in an Android browser Custom Tab or iOS Safari View Controller. A browser compatible with HTTPS is required on Android. Native screens do not read cookies, handle card data or hold integration keys.
 
 ## Test builds
 

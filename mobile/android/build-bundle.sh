@@ -35,7 +35,7 @@ root.remove(root.find('uses-sdk'))
 manifest.write(sys.argv[2], encoding='utf-8', xml_declaration=True)
 PY
 gradle -p "$mobile_dir/android/distribution" --console=plain \
-    "-PneejeeApplicationId=$app_id" "-PneejeeBuildNumber=$build_number" "-PneejeeVersion=$version" bundleRelease
+    "-PneejeeApplicationId=$app_id" "-PneejeeBuildNumber=$build_number" "-PneejeeVersion=$version" testReleaseUnitTest bundleRelease
 bundles=("$mobile_dir/build/android-store/gradle/outputs/bundle/release/"*.aab)
 if [[ ${#bundles[@]} -ne 1 || ! -s "${bundles[0]}" ]]; then
     echo "Expected one Gradle release bundle." >&2

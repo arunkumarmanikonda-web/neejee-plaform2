@@ -25,6 +25,7 @@ public final class Home extends Activity {
     private final Set<String> reviewHosts = new HashSet<>();
     private String origin;
     private boolean staff;
+    private Runnable releaseBack;
     private LinearLayout nav;
     private int dp(int size) { return Math.round(getResources().getDisplayMetrics().density * size); }
     private Bitmap asset(String name) {
@@ -60,6 +61,11 @@ public final class Home extends Activity {
     }
     private void showWorkspace(boolean team) {
         staff = team;
+        if (releaseBack != null) {
+            releaseBack.run();
+            releaseBack = null;
+        }
+        if (team && android.os.Build.VERSION.SDK_INT >= 33) enableStaffBack();
         nav.removeAllViews();
         nav.addView(heading(team ? "Staff workspace" : "Sarees, suits & objects",27),row(-2));
         if (team) {
@@ -72,14 +78,26 @@ public final class Home extends Activity {
             addButton(nav,"Back to the shop",false,() -> showWorkspace(false));
         } else {
             addButton(nav,"Shop as a guest",true,() -> visit("/"));
+            addButton(nav,"Search the collection",false,() -> {
+                Intent search = new Intent(this, ShopSearch.class);
+                search.putExtra("origin", origin);
+                startActivity(search);
+            });
+            addButton(nav,"Ask Sakhi",false,() -> visit("/?ask=sakhi"));
             addButton(nav,"Customer sign-in and orders",false,() -> visit("/account?tab=orders"));
             addButton(nav,"Track a guest order",false,() -> visit("/help/track"));
-            addButton(nav,"Ask Sakhi",false,() -> visit("/?ask=sakhi"));
             addButton(nav,"Try a saree with Aaina",false,() -> visit("/ai/mirror"));
             addButton(nav,"Shopping bag",false,() -> visit("/cart"));
             addButton(nav,"Staff workspace",false,() -> showWorkspace(true));
             if (!reviewHosts.isEmpty()) addButton(nav,"Review storefront options",false,this::review);
         }
+    }
+    @android.annotation.TargetApi(33)
+    private void enableStaffBack() {
+        android.window.OnBackInvokedCallback callback = () -> showWorkspace(false);
+        android.window.OnBackInvokedDispatcher dispatcher = getOnBackInvokedDispatcher();
+        dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+        releaseBack = () -> dispatcher.unregisterOnBackInvokedCallback(callback);
     }
     private void staffPage(String screen) { visit("/staff/open?screen=" + screen); }
     @Override public void onSaveInstanceState(Bundle state) { super.onSaveInstanceState(state); state.putBoolean("staff",staff); }
@@ -90,14 +108,15 @@ public final class Home extends Activity {
         button.setTextColor(primary ? Color.WHITE : INK); button.setOnClickListener(v -> action.run()); parent.addView(button,row(52));
     }
     private void visit(String path) { open(Uri.parse(origin + path)); }
-    private boolean open(Uri url) {
+    private boolean open(Uri url) { return openShop(this, url); }
+    static boolean openShop(Activity activity, Uri url) {
         // Use the system browser's Custom Tab. Login, camera permission, payments and UPI handoffs stay with the browser.
         Intent intent = new Intent(Intent.ACTION_VIEW,url);
         Bundle extras = new Bundle(); extras.putBinder("android.support.customtabs.extra.SESSION",null);
         intent.putExtras(extras); intent.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR",PAPER);
-        try { startActivity(intent); return true; }
+        try { activity.startActivity(intent); return true; }
         catch (ActivityNotFoundException e) {
-            new AlertDialog.Builder(this).setTitle("Open Neejee").setMessage("Install or enable an HTTPS browser to open the shop.").setPositiveButton("Close",null).show();
+            new AlertDialog.Builder(activity).setTitle("Open Neejee").setMessage("Install or enable an HTTPS browser to open the shop.").setPositiveButton("Close",null).show();
             return false;
         }
     }
