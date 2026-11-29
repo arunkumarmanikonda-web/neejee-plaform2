@@ -7,7 +7,7 @@ The Android and iPhone/iPad companions use the existing Neejee identity and Surk
 | Platform | Build command | Output |
 | --- | --- | --- |
 | Android 8+ | With JDK 17+, Android SDK Platform 36 and Build Tools 36.0.0 present, set ANDROID_SDK_ROOT and run bash mobile/android/build-test.sh | mobile/build/Neejee-Android-Test.apk |
-| iPhone and iPad, iOS 16+ | On macOS with Xcode 16+ and the iOS SDK, run bash mobile/ios/build-simulator.sh | mobile/build/ios/Debug-iphonesimulator/Neejee.app |
+| iPhone and iPad, iOS 16+ | On macOS with Xcode 26+ and the iOS 26 SDK or later, run bash mobile/ios/build-simulator.sh | mobile/build/ios/Debug-iphonesimulator/Neejee.app |
 
 Both test builds accept the project-verified stable release preview host, neejee-plaform2-git-release-neeje-ddbb5c-akms-projects-1230b0a9.vercel.app. They also accept optional exact, trusted deployment hostnames as build arguments. Verify each additional hostname against the Neejee Vercel project before including it. Tap Review storefront options and paste the shared link supplied with the build, or select Use public shop. Only its origin is retained by the native shell; the browser receives the share link for normal preview access. The native app does not store preview tokens.
 
@@ -22,6 +22,6 @@ The application ID and bundle ID are both com.neejee.mobile.preview for testing.
 The Android bundle and iOS device archive use the live Neejee storefront. The default candidate ID is `com.neejee.mobile` and the default version is 1.0 (build 1). Set `NEEJEE_APP_ID`, `NEEJEE_BUILD_NUMBER` and `NEEJEE_VERSION` to match the records in Oye Imagine Private Limited’s own developer accounts before signing. Keep the existing store identity and upload key when updating an existing listing.
 
 - Android requires Gradle 8.13, JDK 17 or 21 and Android SDK 36. Run `bash mobile/android/build-bundle.sh`. Sign `mobile/build/Neejee-Android-unsigned.aab` with the merchant’s registered Play upload key before uploading it to the internal test track.
-- iPhone and iPad require macOS and Xcode. Run `bash mobile/ios/build-archive.sh` to produce `mobile/build/Neejee.xcarchive` for physical devices. For a signed archive, set `NEEJEE_APPLE_TEAM_ID` to the registered team ID on a Mac with its signing identity and profile. Open the signed archive in Xcode Organizer to validate and distribute it to TestFlight.
+- iPhone and iPad require Xcode 26 or later with the iOS 26 SDK or later. Run `bash mobile/ios/build-archive.sh` to produce `mobile/build/Neejee.xcarchive` for physical devices. For a signed archive, set `NEEJEE_APPLE_TEAM_ID` to the registered team ID on a Mac with its signing identity and profile. Open the signed archive in Xcode Organizer to validate and distribute it to TestFlight.
 
 The mobile pull request checks build both unsigned artifacts alongside the installable Android test APK and the iOS simulator build.
