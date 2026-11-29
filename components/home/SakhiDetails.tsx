@@ -1,6 +1,7 @@
 'use client';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { socialStarter, type SakhiLanguage } from '@/lib/sakhi-language';
 import { SakhiAvatar } from './SakhiAvatar';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -12,7 +13,7 @@ function remember(key:string,value:string) {try {sessionStorage.setItem(key,valu
 const months=Array.from({length:12},(_,i)=>new Date(Date.UTC(2000,i,1)).toLocaleDateString('en-IN',{month:'long',timeZone:'UTC'}));
 const post=(body:unknown,signal?:AbortSignal)=>fetch('/api/pitari/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal,cache:'no-store'});
 
-export function SakhiDetails({identity,open,turnCount,onOpen,guest,onGuestSaved}:{guest:string|null;onGuestSaved:(name:string)=>void;identity:string|null|undefined;open:boolean;turnCount:number;onOpen:()=>void}) {
+export function SakhiDetails({identity,open,turnCount,onOpen,guest,onGuestSaved,language}:{language:SakhiLanguage;guest:string|null;onGuestSaved:(name:string)=>void;identity:string|null|undefined;open:boolean;turnCount:number;onOpen:()=>void}) {
   const [profile,setProfile]=useState<SakhiWelcome|null>(null);
   const [field,setField]=useState<ProfileField|null>(null);
   const [notice,setNotice]=useState(''), [error,setError]=useState(''), [saving,setSaving]=useState(false);
@@ -89,13 +90,17 @@ export function SakhiDetails({identity,open,turnCount,onOpen,guest,onGuestSaved}
   }
   const name=profile?.name || guest;
   const intro=identity===null && guest==='';
+  const greeting=identity===undefined || (identity===null && guest===null) ? 'One moment while I get ready…'
+    : intro ? language==='Hinglish'?'Namaste! Main Sakhi hoon. Aapko kis naam se bulaun?':'Namaste, I’m Sakhi. What should I call you?'
+    : language==='Hinglish' ? (name?'Arre '+name+', ':'')+'aaj kya mood hai? Outfit decide karein ya thodi baatein?'
+    : name && language==='English' ? 'Lovely to see you, '+name+'. What’s on your mind today?' : socialStarter('hello',language);
   return <>
     {profile?.wish && toast && !open && createPortal(<aside className={styles.wishToast} aria-label="A wish from Sakhi">
       <SakhiAvatar size={44} expression="smile"/><div><strong>A wish from Sakhi</strong><p>{profile.wish}</p><button onClick={()=>{setToast(false);onOpen();}}>Chat with Sakhi</button></div>
       <button aria-label="Dismiss wish" onClick={()=>setToast(false)}><X size={17}/></button></aside>,document.body)}
-    <p className={styles.welcome}>{profile?.wish || (name?'Lovely to see you, '+name+'. What can I help you find today?':intro?'Namaste, I’m Sakhi. What should I call you?':identity===undefined || (identity===null && guest===null)?'One moment while I get ready…':'Namaste, I’m Sakhi. What brings you to Neejee today?')}</p>
+    <p className={styles.welcome}>{profile?.wish || greeting}</p>
     {intro && <form className={styles.details} onSubmit={save}>
-      <p>Before we chat, please share your name, email and mobile number. I’ll save these details with Neejee and greet you by name.</p>
+      <p>{language==='Hinglish'?'Chat se pehle apna naam, email aur mobile number batayein. Main ye details Neejee ke saath save karungi.':'Before we chat, please share your name, email and mobile number. I’ll save these details with Neejee and greet you by name.'}</p>
       <label>Your name<input name="name" autoComplete="given-name" maxLength={100} required/></label>
       <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required/></label>
       <label>Mobile number<input name="phone" type="tel" autoComplete="tel" maxLength={24} required/></label>

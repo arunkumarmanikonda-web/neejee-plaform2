@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { X, Send } from 'lucide-react';
 import { pitariTopics, type PitariReply } from '@/lib/pitari';
 import styles from './Pitari.module.css';
+import { chatLanguage, languageNames, sakhiLanguages, type SakhiLanguage } from '@/lib/sakhi-language';
 import { sakhiCompliment } from '@/lib/sakhi-compliments';
 import { SakhiAvatar, type SakhiExpression } from './SakhiAvatar';
 import { SakhiDetails } from './SakhiDetails';
@@ -19,6 +20,9 @@ export function Pitari({ showLauncher = true, identity }: { showLauncher?: boole
   const dialog = useRef<HTMLDialogElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const [isOpen,setIsOpen]=useState(false);
+  const [language,setLanguage]=useState<SakhiLanguage|'Auto'>('Auto');
+  const [detected,setDetected]=useState<SakhiLanguage>('English');
+  const voice=language==='Auto' ? detected : language;
   const [guest,setGuest]=useState<string|null>(null);
   const [expiredIdentity,setExpiredIdentity]=useState<string|null>(null);
   const currentIdentity=identity && expiredIdentity===identity ? null : identity;
@@ -70,6 +74,7 @@ export function Pitari({ showLauncher = true, identity }: { showLauncher?: boole
     if (!question || busy.current) return;
     if (!canChat) {setQueued(question);return;}
     if (sakhiCompliment(question)) reactTo('smile',4800);
+    setDetected(chatLanguage(language,question,publicHistory.current));
     const id=version.current;
     busy.current=true;
     setPending(question);
@@ -77,7 +82,7 @@ export function Pitari({ showLauncher = true, identity }: { showLauncher?: boole
     try {
       const locationSlug=window.location.pathname.match(/^\/products\/([^/]+)\/?$/)?.[1];
       const variant=locationSlug===piece.current ? new URLSearchParams(window.location.search).get('variant') : undefined;
-      const res = await fetch('/api/pitari',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:question,piece:piece.current,order:order.current,variant,history:publicHistory.current}),signal:AbortSignal.timeout(15000)});
+      const res = await fetch('/api/pitari',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:question,language,piece:piece.current,order:order.current,variant,history:publicHistory.current}),signal:AbortSignal.timeout(15000)});
       const response = await res.json();
       if (id!==version.current) return;
       if (res.status===403 && response?.code==='INTRODUCTION_REQUIRED') {
@@ -95,7 +100,7 @@ export function Pitari({ showLauncher = true, identity }: { showLauncher?: boole
     } finally {
       if (id===version.current) { busy.current=false; setPending(''); }
     }
-  },[canChat,identity,reactTo,clear]);
+  },[canChat,identity,reactTo,clear,language]);
   useEffect(()=>{
     if (!isOpen || !canChat || !queued || busy.current) return;
     setQueued(''); void ask(queued);
@@ -134,16 +139,21 @@ export function Pitari({ showLauncher = true, identity }: { showLauncher?: boole
         <header>
           <SakhiAvatar className={styles.avatar} size={64} expression={expression}/><div><h2 id="pitari-heading">Sakhi</h2><p>Your Neejee AI companion</p></div>
           <button autoFocus aria-label="Close shopping help" onClick={()=>dialog.current?.close()}><X size={22}/></button></header>
+        <label className={styles.language}>Chat language
+          <select value={language} onChange={e=>setLanguage(e.target.value as SakhiLanguage|'Auto')}>
+            <option value="Auto">Auto-detect</option>{sakhiLanguages.map(l=><option key={l} value={l}>{languageNames[l]}</option>)}
+          </select>
+        </label>
         <div className={styles.history} role="log" aria-live="polite" aria-relevant="additions text">
-          <SakhiDetails key={currentIdentity===undefined?'loading':currentIdentity||'guest'} identity={currentIdentity} guest={currentIdentity ? null : guest} onGuestSaved={setGuest} open={isOpen} turnCount={turns.length} onOpen={()=>window.dispatchEvent(new CustomEvent(eventName))}/>
+          <SakhiDetails key={currentIdentity===undefined?'loading':currentIdentity||'guest'} identity={currentIdentity} guest={currentIdentity ? null : guest} onGuestSaved={setGuest} language={voice} open={isOpen} turnCount={turns.length} onOpen={()=>window.dispatchEvent(new CustomEvent(eventName))}/>
           {turns.map((t,i)=><div className={styles.turn} key={i}><b>{t.question}</b><p>{t.answer.text}</p>
             {t.answer.links.map(link=><Link key={link.href} href={link.href} onClick={()=>dialog.current?.close()}>{link.label}</Link>)}</div>)}
           {pending && <div className={styles.turn}><b>{pending}</b><p>One moment…</p></div>}<div id="sakhi-profile-follow-up"/><div ref={end}/>
         </div>
         <Link href="/help/contact" className={styles.contact}>Contact the Neejee team</Link>
-        {canChat && <><div className={styles.prompts}>{(activeProduct ? ["What comes with this piece?", "Where is it from?", "How do I care for it?"] : pitariTopics).map(q=><button key={q} disabled={!!pending} onClick={()=>void ask(q)}>{q}</button>)}</div>
+        {canChat && <><div className={styles.prompts}>{(activeProduct ? ["What comes with this piece?", "Where is it from?", "How do I care for it?"] : voice==='Hinglish' ? ['Saree kaise style karun?', 'Mera order kahan hai?', 'Thodi gupshup karein?'] : pitariTopics).map(q=><button key={q} disabled={!!pending} onClick={()=>void ask(q)}>{q}</button>)}</div>
         <form className={styles.composer} onSubmit={e=>{e.preventDefault();void ask(input);}}>
-          <input aria-label="Your shopping question" placeholder="Ask Sakhi…" maxLength={320} value={input} onChange={e=>setInput(e.target.value)}/>
+          <input aria-label="Your shopping question" placeholder={voice==='Hinglish'?'Bolo, kya chal raha hai?':'Ask Sakhi…'} maxLength={320} value={input} onChange={e=>setInput(e.target.value)}/>
           <button type="submit" disabled={!!pending || !input.trim()} aria-label="Send question"><Send size={19}/></button>
         </form></>}
       </div>
