@@ -150,6 +150,24 @@ export async function verifySession(token: string): Promise<SessionUser | null> 
   }
 }
 
+const SAKHI_GUEST_COOKIE = 'neejee-sakhi-guest';
+const sakhiCookieOptions = {httpOnly:true, secure:process.env.NODE_ENV === 'production', sameSite:'lax' as const, path:'/api/pitari'};
+
+export async function getSakhiGuestName(): Promise<string | null> {
+  const token = (await cookies()).get(SAKHI_GUEST_COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const {payload} = await jwtVerify(token, secret, {issuer:'neejee-sakhi', audience:'guest-chat', algorithms:['HS256']});
+    return typeof payload.firstName === 'string' && payload.firstName.length > 0 ? payload.firstName : null;
+  } catch { return null; }
+}
+
+export async function rememberSakhiGuest(firstName: string) {
+  const token = await new SignJWT({firstName}).setProtectedHeader({alg:'HS256'})
+    .setIssuer('neejee-sakhi').setAudience('guest-chat').setIssuedAt().setExpirationTime('12h').sign(secret);
+  (await cookies()).set(SAKHI_GUEST_COOKIE, token, sakhiCookieOptions);
+}
+
 export async function getSession(): Promise<SessionUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -173,6 +191,7 @@ export async function setSessionCookie(user: SessionUser) {
   }
 
   const token = await signSession(normalised);
+  (await cookies()).set(SAKHI_GUEST_COOKIE, '', {...sakhiCookieOptions,maxAge:0});
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -238,6 +257,7 @@ export async function clearAdminMfaChallenge() {
 }
 
 export async function clearSession() {
+  (await cookies()).set(SAKHI_GUEST_COOKIE, '', {...sakhiCookieOptions,maxAge:0});
   (await cookies()).delete(SESSION_COOKIE);
   (await cookies()).delete(ADMIN_MFA_COOKIE);
 }

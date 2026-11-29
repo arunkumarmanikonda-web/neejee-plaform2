@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createHash, randomInt } from 'node:crypto';
 import { z } from 'zod';
-import { getSession } from '@/lib/auth';
+import { getSakhiGuestName, getSession, rememberSakhiGuest } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { normalizePhone } from '@/lib/phone';
 import { monthDay, welcomeFor } from '@/lib/sakhi-profile';
@@ -21,7 +21,7 @@ async function readAccount(id:string) {
 }
 export async function GET() {
   const session=await getSession();
-  if (!session) return json({guest:true});
+  if (!session) return json({guest:true, firstName:await getSakhiGuestName()});
   try {const profile=await readAccount(session.id);return profile ? json(profile) : json({error:'Please sign in again.'},401);}
   catch {return json({error:'Your profile is unavailable right now.'},503);}
 }
@@ -39,10 +39,14 @@ export async function POST(request:Request) {
       const ip=request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim() || request.headers.get('x-real-ip') || 'local';
       const key=createHash('sha256').update('sakhi-intro:'+ip).digest('hex');
       const [limit]=await prisma.$queryRaw<{allowed:boolean}[]>`select allowed from private.record_auth_login_failure(${key},16,900,900)`;
-      if (!limit?.allowed) return json({error:'Please try again later, or continue chatting.'},429);
-      await prisma.$executeRaw`insert into private.sakhi_guest_contacts(request_id,name,email,phone)
-        values(${requestId}::uuid,${name},${email.toLowerCase()},${phone}) on conflict(request_id) do nothing`;
-      return json({saved:true});
+      if (!limit?.allowed) return json({error:'Please try again in 15 minutes or sign in to chat.'},429);
+      const saved=await prisma.$executeRaw`insert into private.sakhi_guest_contacts as contact(request_id,name,email,phone)
+        values(${requestId}::uuid,${name},${email.toLowerCase()},${phone}) on conflict(request_id) do update set name=excluded.name
+        where (contact.name,contact.email,contact.phone)=(excluded.name,excluded.email,excluded.phone)`;
+      if (!saved) return json({error:'These details changed during the save. Please submit again.'},409);
+      const firstName=name.split(/\s+/)[0];
+      await rememberSakhiGuest(firstName);
+      return json({saved:true, firstName});
     }
     if (!session) return json({error:'Please sign in first.'},401);
     const current=await readAccount(session.id);
@@ -66,5 +70,5 @@ export async function POST(request:Request) {
           on conflict(user_id) do update set anniversary=excluded.anniversary where private.sakhi_preferences.anniversary is null`;
     if (!saved) return json({error:'That occasion is already on your profile.'},409);
     return json(await readAccount(session.id));
-  } catch {return json({error:'I couldn’t save that just now. You can still chat with me.'},503);}
+  } catch {return json({error:'I couldn’t save that just now. Please try again.'},503);}
 }

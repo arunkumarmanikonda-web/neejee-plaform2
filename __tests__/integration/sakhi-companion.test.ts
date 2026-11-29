@@ -13,7 +13,15 @@ test('Sakhi keeps guest introductions separate and remembers a signed-in shopper
   const profile='/api/pitari/profile';
   try {
     const intro={action:'introduce',requestId,name:'Guest',email,phone:'+919999999990',remember:true};
-    assert.equal((await post(profile,intro)).status,200);assert.equal((await post(profile,intro)).status,200);
+    const first=await post(profile,intro);
+    assert.equal(first.status,200);
+    const guestCookie=first.headers.getSetCookie().find(c=>c.startsWith('neejee-sakhi-guest='))?.split(';')[0];
+    assert.ok(guestCookie);
+    assert.equal((await (await fetch(origin+profile,{headers:{Cookie:guestCookie}})).json()).firstName,'Guest');
+    assert.equal((await post('/api/pitari',{message:'You are lovely'},guestCookie+'x')).status,403);
+    assert.match((await (await post('/api/pitari',{message:'You are lovely'},guestCookie)).json()).text,/smile/);
+    assert.equal((await post(profile,intro)).status,200);
+    assert.equal((await post(profile,{...intro,name:'Changed'})).status,409);
     assert.equal(await db.user.count({where:{email}}),0);
     const [guest]=await db.$queryRaw<{count:number}[]>`select count(*)::int as count from private.sakhi_guest_contacts where request_id=${requestId}::uuid`;
     assert.equal(guest.count,1);

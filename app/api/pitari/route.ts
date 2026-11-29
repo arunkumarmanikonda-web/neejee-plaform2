@@ -8,13 +8,17 @@ import { stockGroup } from '@/lib/catalog/ready-to-shop';
 import { converse } from '@/lib/sakhi-conversation';
 import { shopHelp } from '@/lib/sakhi-help';
 import { getPublicContact } from '@/lib/public-contact';
-import { getSession } from '@/lib/auth';
+import { getSakhiGuestName, getSession } from '@/lib/auth';
 import { answerOrder, orderQuestion } from '@/lib/sakhi-orders';
 import { styleBrief, styleTip } from '@/lib/sakhi-advice';
 import { formatINR } from '@/lib/money';
 import { aiTextConfigured, openaiChat } from '@/lib/ai';
 import { parsePitari, serviceReplies, type PitariReply } from '@/lib/pitari';
 import { rankedIndices, rankingBrief, shoppingHints, wantsStyling } from '@/lib/sakhi-match';
+
+import { chatLanguage, socialIntent } from '@/lib/sakhi-language';
+import { companionReply, translateShopReply } from '@/lib/sakhi-voice';
+import { sakhiCompliment, replyToCompliment } from '@/lib/sakhi-compliments';
 
 export const dynamic = 'force-dynamic';
 const shop = {label:'Browse the collection',href:'/products'};
@@ -43,29 +47,52 @@ export async function POST(req: Request) {
   if (Number(req.headers.get('content-length')) > 12000) return reply({text:'Please ask a shorter question.',links:[]},413);
   try { body=await req.json(); } catch { return reply({text:'Please enter a question.',links:[]},400); }
   if (typeof body?.message!=='string'||!body.message.trim()||body.message.length>320) return reply({text:'Ask a question of up to 320 characters.',links:[]},400);
-  const q=body.message.trim().toLowerCase(), p=parsePitari(q);
+  const customer=await getSession();
+  if (!customer && !await getSakhiGuestName()) return NextResponse.json({code:'INTRODUCTION_REQUIRED'}, {
+    status:403, headers:{'Cache-Control':'private, no-store', Vary:'Cookie'},
+  });
+  const history = Array.isArray(body.history) ? body.history.slice(-4) : [];
+  const language=chatLanguage(body.language,body.message,history);
+  const publicReply=async (answer:PitariReply,status=200)=>reply(await translateShopReply(answer,language,req).catch(()=>answer),status);
+  const praise=sakhiCompliment(body.message);
+  if (praise && !praise.remaining) {
+    const voice=language==='Hinglish'?'hinglish':language==='Hindi'?'hi':'en';
+    const thanks={text:replyToCompliment(voice,history.at(-1)?.answer),links:[]};
+    return ['English','Hinglish','Hindi'].includes(language) ? reply(thanks) : publicReply(thanks);
+  }
+  const message=praise?.remaining || body.message;
+  const q=message.trim().toLowerCase(), p=parsePitari(q);
   const order = orderQuestion(q,body.order);
   if (order) {
     try {
-      const customer = await getSession();
       return reply(await answerOrder(customer?.id, order, (userId,orderNumber) => prisma.order.findMany({
         where:{userId,...(orderNumber ? {orderNumber} : {})},orderBy:[{createdAt:'desc'},{id:'desc'}],take:orderNumber?1:3,
         select:{orderNumber:true,status:true,paymentStatus:true,total:true,createdAt:true,shippedAt:true,deliveredAt:true,courier:true,awbNumber:true,
           items:{select:{quantity:true,product:{select:{name:true}}}},disputes:{where:{resourceType:'ORDER',id:{startsWith:'return-'}},select:{status:true}}}
-      })));
+      }),language));
     } catch { return reply({text:'I couldn’t retrieve your order just now. You can open order tracking or contact the team.',links:[...serviceReplies.track.links,...contact]},503); }
   }
-  const history = Array.isArray(body.history) ? body.history.slice(-4) : [];
+
+  const shopping=/saree|sari|suit|kurta|blouse|jewell|jhumk|lamp|shop|store|price|stock|return|ship|order|payment|deliver|product|collection|founder|fabric|piece|gift|outfit|style|wear|neejee|aaina|ऑर्डर|साड़ी|कीमत/i.test(message);
+  let social=socialIntent(message);
+  if (!social && !shopping && !p.service && !p.detail && !p.terms.length) {
+    for (const turn of [...history].reverse()) {
+      if (typeof turn?.question!=='string') continue;
+      social=socialIntent(turn.question);
+      if (social || parsePitari(turn.question).service) break;
+    }
+  }
+  if (social) return reply(await companionReply(message,history,language,social,req));
   const currentPiece=typeof body.piece==='string' && /^[\w-]{1,160}$/.test(body.piece) ? body.piece : undefined;
-  const chat = async (fallback:PitariReply) => reply(await converse(body.message,history,fallback,req,currentPiece).catch(()=>fallback));
-  if (/^(?:thanks|thank you|shukriya|dhanyavaad|धन्यवाद)[!. ]*$/i.test(q)) return reply({text:'You’re very welcome. I’m here if you want a second opinion on a piece.',links:[]});
+  const chat = async (fallback:PitariReply) => reply(await converse(message,history,fallback,req,currentPiece,language).catch(()=>fallback));
+  if (/^(?:thanks|thank you|shukriya|dhanyavaad|धन्यवाद)[!. ]*$/i.test(q)) return publicReply({text:'You’re very welcome. I’m here if you want a second opinion on a piece.',links:[]});
   const help=shopHelp(q);
-  if (help) return reply(help);
+  if (help) return publicReply(help);
   if (p.service==='contact' || /phone number|email address|whatsapp|customer care/i.test(q)) {
     const team=await getPublicContact();
-    return reply({text:'You can reach our team at '+team.email+(team.phone?' or '+team.phone:'')+'. If you’re asking about a purchase, include the order number.',links:contact});
+    return publicReply({text:'You can reach our team at '+team.email+(team.phone?' or '+team.phone:'')+'. If you’re asking about a purchase, include the order number.',links:contact});
   }
-  if (p.service) return reply(serviceReplies[p.service]);
+  if (p.service) return publicReply(serviceReplies[p.service]);
   const prior=currentPiece;
   const variantId=typeof body.variant === 'string' && /^[\w-]{1,110}$/.test(body.variant) ? body.variant : undefined;
   const field=requestedPieceField(q), styling=wantsStyling(q), priceQuestion=/how much|what.*(?:cost|price)|price of|कीमत/.test(q);
@@ -73,10 +100,12 @@ export async function POST(req: Request) {
   if (history.length && !field && !p.detail && !priceQuestion && !genericAaina && !p.service)
     return chat({text:'Tell me which part you’d like to explore next and I’ll help you narrow it down.',links:[shop,...contact]});
   const brief=styleBrief(q);
+  if (brief) brief.language=language;
   if (brief && (!prior || !/this (?:piece|saree)|style (?:it|this)|my own/i.test(q))) {
     const advice=aiTextConfigured() ? await advise(brief).catch(()=>undefined) : undefined;
     const links=brief.topic==='lighting' ? [shop] : [aaina,{label:'Explore sarees',href:'/edits/sarees'}];
-    return reply({text:advice || styleTip(brief.topic),links});
+    if (advice || language==='Hinglish') return reply({text:advice || styleTip(brief.topic,language),links});
+    return publicReply({text:styleTip(brief.topic),links});
   }
   try {
     if(prior && (field||styling||priceQuestion||genericAaina||p.detail)) {
@@ -84,32 +113,32 @@ export async function POST(req: Request) {
         id:true,slug:true,name:true,region:true,material:true,careInstructions:true,aiTryOnEligible:true,
         variants:{where:{inventory:{gt:0},...(variantId?{id:variantId}:{})},select:{id:true,sellingPrice:true,material:true}},mrp:true,sellingPrice:true,salePrice:true,saleStartsAt:true,saleEndsAt:true,
       }});
-      if(!piece) return reply({text:'This piece is no longer listed. Our team can help you find an alternative.',links:[shop,...contact]});
+      if(!piece) return publicReply({text:'This piece is no longer listed. Our team can help you find an alternative.',links:[shop,...contact]});
       const link={label:piece.name,href:'/products/'+encodeURIComponent(piece.slug)};
-      if(variantId&&!piece.variants.length) return reply({text:'That option is no longer available. Open the piece to see its current colours and sizes.',links:[link],piece:piece.slug});
+      if(variantId&&!piece.variants.length) return publicReply({text:'That option is no longer available. Open the piece to see its current colours and sizes.',links:[link],piece:piece.slug});
       if(styling||genericAaina){
         const variant=piece.variants.length===1?'&variant='+encodeURIComponent(piece.variants[0].id):'';
         const available=piece.aiTryOnEligible && piece.variants.length>0;
-        return reply({piece:piece.slug,text:available?'Open Aaina for this piece and choose your colour or size. For a saree in your bag, “Style this saree” lets you compare a blouse, juttis or jewellery, including your own.':'The catalogue has no personal try-on available for this piece. You can still inspect its photographs and measurements.',
+        return publicReply({piece:piece.slug,text:available?'Open Aaina for this piece and choose your colour or size. For a saree in your bag, “Style this saree” lets you compare a blouse, juttis or jewellery, including your own.':'The catalogue has no personal try-on available for this piece. You can still inspect its photographs and measurements.',
           links:available?[{label:'Open this piece in Aaina',href:'/ai/mirror?product='+encodeURIComponent(piece.slug)+variant},link]:[link,...contact]});
       }
       if(priceQuestion){
         const fallback=buildPricing(piece).effectivePrice;
         const prices=piece.variants.map(v=>v.sellingPrice??fallback).filter(v=>v>0);
         const min=Math.min(...prices),max=Math.max(...prices);
-        return reply({piece:piece.slug,text:prices.length?piece.name+' is '+formatINR(min)+(min===max?'':' to '+formatINR(max)+' across available options')+'.':'There is no available option to price for this piece.',links:[link]});
+        return publicReply({piece:piece.slug,text:prices.length?piece.name+' is '+formatINR(min)+(min===max?'':' to '+formatINR(max)+' across available options')+'.':'There is no available option to price for this piece.',links:[link]});
       }
       let fact: string | undefined;
       if(field){
         const notes=await prisma.cmsPage.findFirst({where:{slug:notesSlug(piece.id),status:'PUBLISHED',pageType:notesPageType,template:notesTemplate},select:{sections:true}});
         fact=readPieceFacts(notes?.sections)[field];
       } else if(p.detail) fact=(p.detail==='material'&&variantId?piece.variants[0]?.material:null)||piece[detailKeys[p.detail]]||undefined;
-      return reply({text:fact ? piece.name+'\n'+(field?pieceFields[field]:p.detail==='origin'?'Listed origin':p.detail==='care'?'Care':'Material')+' · '+fact : 'The catalogue does not confirm that detail for '+piece.name+'. Our team can check it for you.',links:fact?[link]:[link,...contact],piece:piece.slug});
+      return publicReply({text:fact ? piece.name+'\n'+(field?pieceFields[field]:p.detail==='origin'?'Listed origin':p.detail==='care'?'Care':'Material')+' · '+fact : 'The catalogue does not confirm that detail for '+piece.name+'. Our team can check it for you.',links:fact?[link]:[link,...contact],piece:piece.slug});
     }
-    if(styling || genericAaina) return reply({text:'In your bag, choose “Style this saree” to compare a catalogue blouse, juttis or jewellery with your saree. You can add a photograph of your own accessory. For an eligible piece, Aaina can show the combination on your photo.',links:[aaina,{label:'Shop sarees',href:'/edits/sarees'}]});
-    if(/help me choose a (saree|sari)|saree guide/.test(q)) return reply({text:'Which colour do you keep reaching for? Give me that colour and a budget, and I’ll check the sarees in the shop.',links:[{label:'Shop sarees',href:'/edits/sarees'}]});
+    if(styling || genericAaina) return publicReply({text:'In your bag, choose “Style this saree” to compare a catalogue blouse, juttis or jewellery with your saree. You can add a photograph of your own accessory. For an eligible piece, Aaina can show the combination on your photo.',links:[aaina,{label:'Shop sarees',href:'/edits/sarees'}]});
+    if(/help me choose a (saree|sari)|saree guide/.test(q)) return publicReply({text:'Which colour do you keep reaching for? Give me that colour and a budget, and I’ll check the sarees in the shop.',links:[{label:'Shop sarees',href:'/edits/sarees'}]});
     if(/what comes in a suit|included in (this |the |a )?(suit|set)|blouse piece|measurements/.test(q))
-      return reply({text:'The pieces in a suit set, blouse fabric and measurements vary by product. Open a piece and ask me “What comes with this piece?” to check its recorded details.',links:[{label:'Shop suits',href:'/edits/suits'},...contact]});
+      return publicReply({text:'The pieces in a suit set, blouse fabric and measurements vary by product. Open a piece and ask me “What comes with this piece?” to check its recorded details.',links:[{label:'Shop suits',href:'/edits/suits'},...contact]});
     const hints=shoppingHints(q);
     const keywords=[...p.terms,...p.words.filter(w=>!hints.ignored.has(w))].slice(0,5);
     if(!keywords.length&&!p.detail&&!p.browse&&!p.gift&&p.maxPaise===undefined&&!hints.colours.length&&!hints.occasion)
@@ -139,13 +168,13 @@ export async function POST(req: Request) {
       return [{...row,material:v.material||row.material,color:v.color,link:{label:row.name+' · '+formatINR(price),href:'/products/'+encodeURIComponent(row.slug)+'?variant='+encodeURIComponent(v.id)}}];
     });
     if(!matches.length)return chat({text:'I couldn’t confirm a match in the available collection. I can help you explore a different colour or ask the team about a particular piece.',links:[shop,...contact]});
-    if(p.detail&&matches.length===1){const r=matches[0],fact=r[detailKeys[p.detail]];return reply({text:fact?r.name+' · '+fact:'That detail is not recorded for '+r.name+'. Our team can check.',links:fact?[r.link]:[r.link,...contact],piece:r.slug});}
-    if(p.detail)return reply({text:'Which piece did you have in mind? Open its page and I can check its details.',links:matches.slice(0,4).map(r=>r.link)});
+    if(p.detail&&matches.length===1){const r=matches[0],fact=r[detailKeys[p.detail]];return publicReply({text:fact?r.name+' · '+fact:'That detail is not recorded for '+r.name+'. Our team can check.',links:fact?[r.link]:[r.link,...contact],piece:r.slug});}
+    if(p.detail)return publicReply({text:'Which piece did you have in mind? Open its page and I can check its details.',links:matches.slice(0,4).map(r=>r.link)});
     const order=hints.occasion && matches.length>1 && aiTextConfigured()
       ? await rank(rankingBrief(hints.occasion,matches)).catch(()=>[]) : [];
     const chosen=rankedIndices(order,matches.length).slice(0,4).map(i=>matches[i]);
     const top=chosen[0],detail=[top.color,top.material,top.craft].filter(Boolean).join(' · ');
-    return reply({text:(p.gift?'For your gift search, I’d start with ':'I’d start with ')+top.name+'.'+(detail?' '+detail+'.':''),
+    return publicReply({text:(p.gift?'For your gift search, I’d start with ':'I’d start with ')+top.name+'.'+(detail?' '+detail+'.':''),
       links:chosen.map(r=>r.link),piece:matches.length===1?top.slug:undefined});
-  } catch { return reply({text:'I couldn’t check the catalogue just now. You can still browse or reach the team.',links:[shop,...contact]},503); }
+  } catch { return publicReply({text:'I couldn’t check the catalogue just now. You can still browse or reach the team.',links:[shop,...contact]},503); }
 }
