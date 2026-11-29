@@ -116,9 +116,7 @@ export async function GET(req: NextRequest) {
           category: page.category || null,
           pictureUrl: page.picture?.data?.url || null,
           tasks: Array.isArray(page.tasks) ? page.tasks : [],
-          canPost: Array.isArray(page.tasks)
-            ? (page.tasks.includes('CREATE_CONTENT') || page.tasks.includes('MODERATE') || page.tasks.includes('MANAGE'))
-            : false,
+          canPost: Boolean(page.access_token && grantedScopes.includes('pages_manage_posts') && page.tasks?.some((t: string) => ['CREATE_CONTENT','MANAGE','PROFILE_PLUS_CREATE_CONTENT','PROFILE_PLUS_FULL_CONTROL'].includes(t))),
           canRead: true,
           isPrimary: index === 0,
           linkedInstagramId: page.instagram_business_account?.id || null,
