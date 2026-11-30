@@ -12,7 +12,7 @@ const work = [
     ['Inventory','/admin/inventory','Check available stock and variants.'],
   ]},
   {title:'Customers & orders',links:[
-    ['Fashion enquiries','/admin/enquiries','Reply to questions about the sarees and suit sets.'],
+    ['Customer requests','/admin/enquiries','Handle fashion enquiries and customer account deletion requests.'],
     ['Orders','/admin/orders','Review purchases and fulfilment.'],
     ['Returns','/admin/finance/returns','Review return requests and their progress.'],
     ['Customers','/admin/customers','Find an account or follow up on an enquiry.'],

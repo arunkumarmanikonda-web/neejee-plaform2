@@ -89,7 +89,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'OPERATIONS',
     items: [
       { href: '/admin', label: 'Overview', icon: LayoutDashboard },
-      { href: '/admin/enquiries', label:'Fashion enquiries',icon:Mail },
+      { href: '/admin/enquiries', label:'Customer requests',icon:Mail },
       { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
       { href: '/admin/disputes', label: 'Disputes', icon: MessageSquareWarning },
       { href: '/admin/customers', label: 'Customers', icon: Users },

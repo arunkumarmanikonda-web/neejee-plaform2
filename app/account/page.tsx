@@ -487,6 +487,7 @@ function ProfileTab({ user, onUpdate }: { user: SessionUser; onUpdate: (u: Sessi
         </div>
 
         <p className="font-ui text-xs text-mitti/70">Role: {user.role}</p>
+        {user.role === 'CUSTOMER' && <Link href="/help/delete-account" className="block text-sm text-madder underline">Delete my Neejee account</Link>}
 
         {msg && <p className="text-xs text-neem">{msg}</p>}
         {err && <p className="text-xs text-madder">{err}</p>}
