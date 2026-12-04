@@ -8,11 +8,6 @@ import { join } from 'node:path';
 if (process.env.VERCEL !== '1' && process.env.NEEJEE_TEST_DB_BACKUPS !== '1') process.exit(0);
 const manifest = JSON.parse(await readFile(new URL('./postgres17-alpine.json', import.meta.url), 'utf8'));
 const base = 'https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/';
-// Collect the upstream digests on this repair branch before updating the lock file.
-for (const name of ['libcrypto3-3.5.10-r0.apk', 'libssl3-3.5.10-r0.apk']) {
-  const bytes = execFileSync('curl', ['--proto', '=https', '--retry', '2', '--max-time', '45', '-fsSL', base + name], { maxBuffer: 8 * 1024 * 1024 });
-  console.log('Alpine package digest:', name, createHash('sha256').update(bytes).digest('hex'));
-}
 const out = join(process.cwd(),'.neejee-postgres');
 const temp = await mkdtemp(join(tmpdir(),'neejee-tools-'));
 try {
