@@ -3,10 +3,12 @@ import { test } from 'node:test';
 import Module from 'node:module';
 
 test('checkout and courier order notifications honour consent, claim each campaign once, and keep the AiSensy reference', async t => {
-  const previous = { key: process.env.AISENSY_API_KEY, enabled: process.env.WHATSAPP_ENABLED };
+  const previous = { url: process.env.AISENSY_API_URL, key: process.env.AISENSY_API_KEY, enabled: process.env.WHATSAPP_ENABLED };
+  process.env.AISENSY_API_URL = '""';
   process.env.AISENSY_API_KEY = 'fixture';
   delete process.env.WHATSAPP_ENABLED;
   t.after(() => {
+    if (previous.url === undefined) delete process.env.AISENSY_API_URL; else process.env.AISENSY_API_URL = previous.url;
     if (previous.key === undefined) delete process.env.AISENSY_API_KEY; else process.env.AISENSY_API_KEY = previous.key;
     if (previous.enabled === undefined) delete process.env.WHATSAPP_ENABLED; else process.env.WHATSAPP_ENABLED = previous.enabled;
   });
@@ -29,7 +31,8 @@ test('checkout and courier order notifications honour consent, claim each campai
     if (id === '@/lib/prisma') return {prisma:db};
     return original.call(this,id);
   });
-  t.mock.method(globalThis,'fetch',async (_:unknown,init:RequestInit)=>{
+  t.mock.method(globalThis,'fetch',async (url:unknown,init:RequestInit)=>{
+    assert.equal(String(url), 'https://backend.aisensy.com/campaign/t1/api/v2');
     calls.push(JSON.parse(String(init.body)));
     return Response.json({success:'true',submitted_message_id:'wa-ref'});
   });
@@ -52,4 +55,17 @@ test('checkout and courier order notifications honour consent, claim each campai
   order.paymentMethod='COD'; order.paymentStatus='PENDING';
   await notify({...args,event:'ORDER_CANCELLED'});
   assert.deepEqual(calls[1].templateParams,['Arun','TEST-ORDER','0','not applicable','not applicable','TEST-ORDER']);
+});
+
+test('AiSensy distinguishes an empty override from an invalid campaign endpoint', () => {
+  const { aisensyCampaignUrl } = require('../../lib/notifications/channels/aisensy');
+  const official = 'https://backend.aisensy.com/campaign/t1/api/v2';
+  for (const empty of ['', '  ', '""', "''", ' " " ']) {
+    assert.equal(aisensyCampaignUrl(empty), official);
+  }
+  const custom = 'https://example.test/campaign';
+  assert.equal(aisensyCampaignUrl(custom), custom);
+  assert.equal(aisensyCampaignUrl('"' + custom + '"'), custom);
+  assert.equal(aisensyCampaignUrl('not a URL'), null);
+  assert.equal(aisensyCampaignUrl('http://example.test/campaign'), null);
 });

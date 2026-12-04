@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getSession, requireRole } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { aisensyAdapter } from '@/lib/notifications/channels/aisensy';
+import { aisensyAdapter, aisensyCampaignUrl } from '@/lib/notifications/channels/aisensy';
 import { orderWhatsAppEnabled } from '@/lib/notifications/order-whatsapp';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +11,10 @@ export async function POST(req: Request) {
   if (!requireRole(await getSession(), ['SUPER_ADMIN'])) return NextResponse.json({error:'Unauthorized'}, {status:403});
   if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({error:'Open this test from store settings.'}, {status:403});
   if (!orderWhatsAppEnabled()) return NextResponse.json({error:'AiSensy order notifications are disabled or missing a campaign key.'}, {status:503});
+
+  if (!aisensyCampaignUrl()) {
+    return NextResponse.json({ error: 'AISENSY_API_URL must be an absolute HTTPS URL or empty to use the AiSensy default.' }, { status: 503 });
+  }
 
   const body = await req.json().catch(()=>null);
   const digits = String(body?.phone || '').replace(/[\s()+-]/g,'');
