@@ -60,6 +60,18 @@ function normalizePhone(p: string): string {
   return digits;
 }
 
+export function aisensyCampaignUrl(value = process.env.AISENSY_API_URL): string | null {
+  const configured = (value ?? '').trim().replace(/^(["'])([\s\S]*)\1$/, '$2').trim();
+  if (!configured) return 'https://backend.aisensy.com/campaign/t1/api/v2';
+
+  try {
+    const url = new URL(configured);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export const aisensyAdapter: ChannelAdapter = {
   name: 'aisensy',
   channel: 'WHATSAPP',
@@ -70,10 +82,14 @@ export const aisensyAdapter: ChannelAdapter = {
 
   async send(d: DispatchRecord): Promise<ChannelSendResult> {
     const apiKey = process.env.AISENSY_API_KEY?.trim();
-    const apiUrl = process.env.AISENSY_API_URL?.trim() || 'https://backend.aisensy.com/campaign/t1/api/v2';
+    const apiUrl = aisensyCampaignUrl();
 
     if (!apiKey) {
       return { ok: false, errorMessage: 'AISENSY_API_KEY not set', permanentFailure: false };
+    }
+
+    if (!apiUrl) {
+      return { ok: false, errorMessage: 'AISENSY_API_URL must be an absolute HTTPS URL or empty to use the AiSensy default.', permanentFailure: false };
     }
 
     const templateName = TEMPLATE_NAME_MAP[d.event];
