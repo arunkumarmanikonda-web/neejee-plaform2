@@ -15,8 +15,8 @@
     }
   },
   {
-    "file": "libcrypto3-3.5.9-r2.apk",
-    "sha256": "931ac2f8cd696a47221b6317f650eb5e0ed5bf8f04d34ae7b9573027801d3544",
+    "file": "libcrypto3-3.5.10-r0.apk",
+    "sha256": "762d658b351f5854816a2586af41b0f260797359208c29bf211aabf592829ae9",
     "members": {
       "usr/lib/libcrypto.so.3": "libcrypto.so.3"
     }
@@ -36,8 +36,8 @@
     }
   },
   {
-    "file": "libssl3-3.5.9-r2.apk",
-    "sha256": "678f241a05f34858762790eac31599def62e3963702d13c62b0aa4720681fea1",
+    "file": "libssl3-3.5.10-r0.apk",
+    "sha256": "15d086380f44305b1d40ebed3baeaa27985a7db03045dc0c0e3f586baac71da6",
     "members": {
       "usr/lib/libssl.so.3": "libssl.so.3"
     }
