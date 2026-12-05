@@ -15,11 +15,11 @@ export function catalogueViews(images: string[]): PieceView[] {
   return photos.length ? [...views, {src:photos[0],label:'Detail crop',focus:'50% 62%',zoom:2.3}] : views;
 }
 
-export function TileGallery({name, views, href, onOpen, children, detailView, eager = false, initialView = 0, autoCount = 0}: {
+export function TileGallery({name, views, href, onOpen, children, detailView, eager = false, initialView = 0, autoCount = views.length}: {
   name:string; views:PieceView[]; href?:string; onOpen?:(index:number)=>void; children?:ReactNode; detailView?: { index:number; label:string }; eager?:boolean; initialView?:number; autoCount?:number;
 }) {
   const rail = usePhotoRail(views.length, initialView);
-  const playback = usePhotoPlayback(Math.min(autoCount, views.length), rail.active, rail.go);
+  const playback = usePhotoPlayback(Math.min(autoCount, views.length), rail.active, rail.go, { resumeAfterScroll: true });
   return <div {...playback.regionProps} className="nj-photo nj-gallery" role="group" aria-roledescription="carousel"
     aria-label={'Photographs of '+name} onKeyDown={rail.onKeyDown}>
     <div className="photo-rail nj-photo-rail" {...rail.props}>
@@ -46,7 +46,7 @@ export function TileGallery({name, views, href, onOpen, children, detailView, ea
     </button>}
     {views.length>1 && <div className="loom-gallery-nav">
       <button type="button" aria-label={'Previous photo of '+name} aria-disabled={rail.active===0} onClick={()=>rail.step(-1)}><ChevronLeft size={18}/></button>
-      <span className="loom-gallery-caption" aria-live={playback.controls && !playback.paused ? "off" : "polite"} aria-atomic="true">{views[rail.active]?.label} <i>{rail.active+1}/{views.length}</i></span>
+      <span className="sr-only" aria-live={playback.controls && !playback.paused ? "off" : "polite"} aria-atomic="true">{views[rail.active]?.label}, {rail.active+1} of {views.length}</span>
       <button type="button" aria-label={'Next photo of '+name} aria-disabled={rail.active===views.length-1} onClick={()=>rail.step(1)}><ChevronRight size={18}/></button>
     </div>}
   </div>;

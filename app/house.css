@@ -51,10 +51,9 @@
 .loom-card .nj-image-open{background:transparent}.loom-card .nj-image-open img{object-position:50% 33%}
 .loom-card .nj-save{top:.55rem;right:.55rem;min-width:38px;height:38px;border:0;color:#2d2224;background:#fffdf4df}
 .loom-card .nj-save[aria-pressed=true]{color:var(--house-red)}
-.loom-gallery-nav{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;color:white;background:linear-gradient(0deg,#171215a8,transparent);padding:.72rem .4rem .18rem;pointer-events:none;font:500 .78rem/1.35 var(--font-ui),Arial,sans-serif}
-.loom-gallery-nav span{text-shadow:0 1px 5px #141015}.loom-gallery-nav i{font-style:normal;opacity:.8;margin-left:.3rem}
-.loom-gallery-nav button{min-width:40px;height:40px;display:grid;place-items:center;pointer-events:auto}
-.loom-gallery-nav button:hover{background:#30202766;border-radius:50%}
+.loom-gallery-nav{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;color:white;padding:.4rem;pointer-events:none;font:500 .78rem/1.35 var(--font-ui),Arial,sans-serif}
+.loom-gallery-nav button{min-width:40px;height:40px;display:grid;place-items:center;pointer-events:auto;border-radius:50%;background:#302027a8}
+.loom-gallery-nav button:hover{background:#302027db}
 .loom-ticket{display:flex;flex-direction:column;flex:1;padding:.8rem 0 0}
 .loom-ticket-title{display:flex;align-items:baseline;justify-content:space-between;gap:1rem}
 .loom-card .loom-ticket-title h3{font:500 clamp(1.65rem,2vw,2.4rem)/1.08 var(--font-body),Georgia,serif;letter-spacing:-.04em;color:var(--house-ink);margin:0}
@@ -115,7 +114,7 @@
  .loom-ticket{padding-top:.55rem}.loom-card .nj-save{top:.35rem;right:.35rem;width:33px;min-width:33px;height:33px}
  .loom-actions{gap:.48rem;padding-top:.55rem}.loom-add,.loom-detail{min-height:40px;font-size:.79rem}
  .loom-add{padding:.55rem .64rem}.loom-detail{padding:0}
- .loom-gallery-nav{padding:.7rem .1rem 0}.loom-gallery-nav button{min-width:44px;height:44px}
+ .loom-gallery-nav{padding:.25rem}.loom-gallery-nav button{min-width:44px;height:44px}
  .loom-dialog .loom-piece{grid-template-columns:1fr}.loom-dialog .nj-piece-photo{height:min(57vh,26rem);min-height:0}
  .loom-dialog .nj-piece-photo img{object-position:center 26%}.loom-dialog .nj-piece-copy{padding:1.3rem 1.2rem 1.7rem}
  .house-letter{grid-template-columns:1fr;gap:1.4rem}

@@ -10,7 +10,7 @@ export function StockFeature({piece,home,roomHref,mirrorHref}:{piece:ProductCard
   const views = [...new Set(piece.images.filter(Boolean))].map((src, i) => ({src, label: i ? 'Photo '+(i+1) : 'Full view'}));
   return <section className={styles.feature} aria-label={home?"Home & objects":"More from Neejee"}>
     <div className={styles.photo}>
-      <TileGallery name={piece.name} views={views} autoCount={views.length} eager href={'/products/'+encodeURIComponent(piece.slug)}/>
+      <TileGallery name={piece.name} views={views} eager href={'/products/'+encodeURIComponent(piece.slug)}/>
     </div>
     <div className={styles.copy}><span>{home?<Link href="/edits/home">Home &amp; objects</Link>:"More from Neejee"}</span>
       <h1>{piece.name}</h1>{piece.poeticLine && <p>{piece.poeticLine}</p>}

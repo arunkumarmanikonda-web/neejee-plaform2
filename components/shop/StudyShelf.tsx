@@ -125,7 +125,7 @@ export function StudyShelf({ids, preview, email, initialPiece, home = false, rev
     </div>
     <div className="nj-grid" aria-live="polite">
       {shown.map((s, index) => <article key={s.id} className="nj-tile loom-card">
-        <TileGallery detailView={{index:1,label:s.group==='sarees'?'See fabric':'See the set'}} initialView={showFabric ? 1 : 0} name={s.name} eager={!home && index<4} views={studyViews(s)} onOpen={i=>openPiece(s,i)}>
+        <TileGallery autoCount={showFabric ? 0 : 2} detailView={{index:1,label:s.group==='sarees'?'See fabric':'See the set'}} initialView={showFabric ? 1 : 0} name={s.name} eager={!home && index<4} views={studyViews(s)} onOpen={i=>openPiece(s,i)}>
           <button className="nj-save" aria-label={(saved.includes(s.id) ? 'Unsave ' : 'Save ')+s.name} aria-pressed={saved.includes(s.id)} onClick={()=>save(s.id)}><Bookmark size={17} fill={saved.includes(s.id)?'currentColor':'none'}/></button>
         </TileGallery>
         <div className="loom-ticket">
