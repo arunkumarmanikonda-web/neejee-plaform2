@@ -145,6 +145,9 @@ export const aisensyAdapter: ChannelAdapter = {
         return {
           ok: false,
           providerResponse: data,
+          providerHttpStatus: res.status,
+          submissionRejected: !providerRequestId && (res.status === 400 || res.status === 401 || res.status === 403 || (res.ok && String(data?.success) === 'false' && data?.errorMessage === 'Unauthorized')),
+
           rateLimited: res.status === 429,
           retryAfterMs: retryAfterMs(res.headers.get('retry-after')),
           errorMessage: data?.errorMessage || data?.message || data?.error || `AiSensy did not confirm submission (HTTP ${res.status})`,
