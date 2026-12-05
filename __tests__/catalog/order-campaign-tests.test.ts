@@ -60,7 +60,7 @@ test('Store Settings sends only the selected order campaign and protects separat
     assert.equal(rows.at(-1)?.templateName, campaign);
     assert.equal(payloads.at(-1)?.campaignName, campaign);
     assert.ok(payloads.at(-1)?.templateParams.includes('TEST-NEEJEE'));
-    const count = payloads.length;
+    const count: number = payloads.length;
     await send(body);
     assert.equal(payloads.length, count);
   }
