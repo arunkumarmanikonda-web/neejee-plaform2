@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSession, requireRole } from '@/lib/auth';
 import { catalogImageType } from '@/lib/admin/image-format';
-import { createSignedUploadUrl, deleteFile, fetchPrivateAiObject, makeUploadPath, PRIVATE_AI_STORAGE_BUCKET, uploadFile } from '@/lib/storage';
+import { createSignedUploadUrl, removeCatalogueUpload, fetchCatalogueUpload, makeUploadPath, CATALOGUE_STAGING_BUCKET, uploadFile } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -39,22 +39,22 @@ export async function POST(request:Request) {
       if (typeof data.folder!=='string' || data.folder.length>160 || !/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i.test(data.folder)) return error('Invalid media folder.',400);
       const filename = String(data.name || 'photo').replace(/\.[^.]*$/, '').replace(/\./g,'_').slice(0,100) || 'photo';
       const path = makeUploadPath(data.folder,filename+'.'+extensions[data.type]);
-      const upload = await createSignedUploadUrl(prefix+path,PRIVATE_AI_STORAGE_BUCKET);
+      const upload = await createSignedUploadUrl(prefix+path,CATALOGUE_STAGING_BUCKET);
       return NextResponse.json({path,signedUrl:upload.signedUrl},{headers:{'Cache-Control':'no-store'}});
     }
     if (data.action!=='complete' || typeof data.path!=='string' || data.path.length>340 ||
       !/^(?:[\w-]+\/)+\d+-[a-z0-9]+-[\w-]+\.(jpg|png|webp|gif|avif)$/i.test(data.path) ||
       !data.path.endsWith('.'+extensions[data.type])) return error('Invalid photo reference.',400);
     const stage = prefix+data.path;
-    const response = await fetchPrivateAiObject(stage);
+    const response = await fetchCatalogueUpload(stage);
     if (!response.ok) return error('The upload could not be read. Select the photo again.',409);
     const bytes = await readImage(response);
     if (!bytes || bytes.length !== data.size || catalogImageType(bytes) !== data.type) {
-      await deleteFile('private-ai:'+stage);
+      await removeCatalogueUpload(stage);
       return error('The uploaded contents do not match the selected image.',400);
     }
     const saved = await uploadFile(data.path,bytes,data.type);
-    await deleteFile('private-ai:'+stage).catch(()=>console.warn('[catalogue.upload] Temporary photo cleanup pending'));
+    await removeCatalogueUpload(stage).catch(()=>console.warn('[catalogue.upload] Temporary photo cleanup pending'));
     return NextResponse.json({files:[{url:saved.url,path:saved.path}]});
   } catch { return error('The photo could not be saved. Select it again to retry.',502); }
 }

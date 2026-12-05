@@ -16,13 +16,13 @@ test('a full-size catalogue photo crosses the upload boundary intact before a pu
   let editor=true;
   const prefix='catalogue-intake/editor/';
   const storage={
-    PRIVATE_AI_STORAGE_BUCKET:'private',
+    CATALOGUE_STAGING_BUCKET:'private',
     makeUploadPath:()=>path,
     createSignedUploadUrl:async (key:string,bucket:string)=>{
       assert.equal(key,prefix+path);assert.equal(bucket,'private');
       return {signedUrl:'https://storage.example.test/transfer'};
     },
-    fetchPrivateAiObject:async (key:string)=>{
+    fetchCatalogueUpload:async (key:string)=>{
       assert.equal(key,prefix+path);
       return new Response(temporary);
     },
@@ -30,7 +30,7 @@ test('a full-size catalogue photo crosses the upload boundary intact before a pu
       assert.equal(key,path);published=contents;
       return {url:'https://catalogue.example.test/'+path,path};
     },
-    deleteFile:async (key:string)=>{assert.equal(key,'private-ai:'+prefix+path);cleaned=true;},
+    removeCatalogueUpload:async (key:string)=>{assert.equal(key,prefix+path);cleaned=true;},
   };
   t.mock.method(prototype,'require',function(this:Module,id:string){
     if(id==='@/lib/auth')return {getSession:async()=>({id:'editor'}),requireRole:()=>editor};

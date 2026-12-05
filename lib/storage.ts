@@ -27,6 +27,7 @@ export const PRIVATE_AI_STORAGE_BUCKET =
 export const PRIVATE_SELLER_STORAGE_BUCKET =
   normalizeEnvValue(process.env.SUPABASE_PRIVATE_SELLER_DOCS_BUCKET) || 'neejee-private-seller-docs';
 const PRIVATE_MARKER = 'private-ai:';
+export const CATALOGUE_STAGING_BUCKET = 'neejee-private-catalogue-uploads';
 export const PRIVATE_FINANCE_BUCKET = 'neejee-private-finance';
 const PRIVATE_SELLER_ROUTE_PREFIX = '/api/admin/seller-documents/';
 
@@ -312,6 +313,14 @@ export async function fetchPrivateAiObject(filePath: string): Promise<Response> 
 /** Fetch one private seller KYC object server-side using the service role. */
 export async function fetchPrivateSellerDocument(filePath: string): Promise<Response> {
   return fetchPrivateDocument(PRIVATE_SELLER_STORAGE_BUCKET, filePath);
+}
+
+export async function fetchCatalogueUpload(path:string):Promise<Response> {
+  return fetchPrivateDocument(CATALOGUE_STAGING_BUCKET,path);
+}
+
+export async function removeCatalogueUpload(path:string):Promise<void> {
+  return deleteStoredObject(CATALOGUE_STAGING_BUCKET,path);
 }
 
 export async function fetchPrivateFinanceFile(filePath: string): Promise<Response> {
