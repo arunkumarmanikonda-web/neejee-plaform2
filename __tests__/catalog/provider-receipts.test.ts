@@ -69,6 +69,24 @@ test('delivery receipts preserve channel, terminal states and retryable DB error
   const delivered=rows[1].deliveredAt;
   await post(whatsapp,{id:'same',status:'read'});await post(whatsapp,{id:'same',status:'sent'});
   assert.equal(rows[1].deliveredAt,delivered);assert.deepEqual(rows.map(r=>r.status),['failed','read','read']);
+  rows.push(row('WHATSAPP','campaign-reference'));
+  const deliveredMs = Date.UTC(2026, 10, 28, 8);
+  const readMs = deliveredMs + 1500;
+  const envelope = {topic:'message.status.updated', id:'event-id', data:{message:{
+    id:'campaign-reference', messageId:'transport-reference', status:'READ', delivered_at:deliveredMs, read_at:readMs,
+  }}};
+  const payload = JSON.stringify(envelope, null, 2);
+  const signature = createHmac('sha256',shared).update(payload).digest('hex');
+  const signed = (body: string) => whatsapp(new Request('https://example.test',{
+    method:'POST',headers:{'x-aisensy-signature':signature},body,
+  }));
+  assert.equal((await signed(payload + ' ')).status,401);
+  assert.equal(rows[3].status,'sent');
+  assert.equal((await signed(payload)).status,200);
+  assert.equal(rows[3].status,'read');
+  assert.equal(rows[3].deliveredAt?.getTime(),deliveredMs);
+  assert.equal(rows[3].readAt?.getTime(),readMs);
+  assert.equal((await signed(payload)).status,200);
   down=true;assert.equal((await post(sms,report)).status,503);
   const notifyPayout=(status:string)=>{
     const obj={event:'payout.'+status,payload:{payout:{entity:{id:'pout_fixture',status}}}};
