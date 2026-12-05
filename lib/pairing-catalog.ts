@@ -13,12 +13,12 @@ const publicStock:Prisma.ProductWhereInput={
 };
 const fields={id:true,slug:true,name:true,category:{select:{slug:true,path:true}},material:true,craft:true,region:true,
   images:true,cataloguePreferredImage:true,mrp:true,sellingPrice:true,salePrice:true,saleStartsAt:true,saleEndsAt:true,
-  _count:{select:{variants:true}},variants:{where:{inventory:{gt:0}},orderBy:{id:'asc'},select:{id:true,images:true,color:true,size:true,material:true,sellingPrice:true}},
+  variants:{orderBy:{id:'asc'},select:{id:true,inventory:true,images:true,color:true,size:true,material:true,sellingPrice:true}},
 } satisfies Prisma.ProductSelect;
 type Row=Prisma.ProductGetPayload<{select:typeof fields}>;
 type Variant=Row['variants'][number];
 function piece(p:Row,v:Variant):PairPiece {
-  return {id:p.id,slug:p.slug,variant:v.id,name:p.name,image:v.images.find(Boolean)||((p._count.variants===1 || p.variants.every(other=>v.color===other.color))?(p.cataloguePreferredImage||p.images.find(Boolean)):'')||'',
+  return {id:p.id,slug:p.slug,variant:v.id,name:p.name,image:v.images.find(Boolean)||((p.variants.every(other=>v.color===other.color))?(p.cataloguePreferredImage||p.images.find(Boolean)):'')||'',
     price:v.sellingPrice??buildPricing(p).effectivePrice,option:[v.color,v.size,v.material].filter(Boolean).join(' · ')};
 }
 const toneFamilies=[['red','vermilio','wine','maroon','madder'],['blue','indigo','navy'],['green','sage','pistach','olive'],['yellow','turmeric','gold','brass','mustard'],['ivory','cream','pearl','white'],['brown','tan','wood','copper']];
@@ -37,12 +37,12 @@ export async function getPairBoard(key:{product?:string;variant?:string;study?:s
   const study=key.study?studies.find(s=>s.id===key.study):undefined;
   if(key.study&&!study || !key.study&&!key.product) return null;
   const row=study?null:await prisma.product.findFirst({where:{AND:[publicStock,{OR:[{id:key.product},{slug:key.product}]}]},select:fields});
-  const variant=key.variant?row?.variants.find(v=>v.id===key.variant):row?.variants[0];
+  const variant=row?.variants.find(v=>v.inventory>0 && (!key.variant || v.id===key.variant));
   if(!study && (!row||!variant))return null;
   const size=study?.group==='suits' ? reviewSizes.find(size=>studyCartProduct(study,size).variantId===key.variant) : undefined;
   const option=study && review ? studyCartProduct(study,size) : undefined;
   const anchor=study?{id:study.id,slug:study.id,name:study.name,image:study.image,variant:option?.variantId||'',price:option?.sellingPrice||0,option:option?.variantLabel||study.shade}:piece(row!,variant!);
-  if(!anchor.image && row) anchor.image=row.cataloguePreferredImage||row.images.find(Boolean)||'';
+
   const description=study?study.group:wordsFor([row?.category.path,row?.category.slug,row?.name].join(' '));
   const mode=/(home|room|furniture|decor|lamp|table|rug|carpet|frame|vase|wall|artefact|artifact|lighting)/i.test(description)?'room':'fashion';
   const slots=slotsFor(mode,study?study.group:row!.name+' '+row!.category.slug);
@@ -55,7 +55,7 @@ export async function getPairBoard(key:{product?:string;variant?:string;study?:s
       {category:{path:{contains:term.replaceAll(' ','-'),mode:'insensitive' as const}}}]);
     const found=await prisma.product.findMany({where:{AND:[publicStock,{id:{not:anchor.id},OR:terms}]},select:fields,orderBy:[{catalogueFeatured:'desc'},{createdAt:'desc'},{id:'asc'}],take:36});
     options[slot]=found.filter(p=>(slotFor(p.name)||slotFor(p.category.slug)||slotFor(p.category.path||''))===slot)
-      .flatMap(p=>p.variants.map(v=>({...piece(p,v),...rank(base,p,v)}))).filter(p=>p.image&&p.price>0)
+      .flatMap(p=>p.variants.filter(v=>v.inventory>0).map(v=>({...piece(p,v),...rank(base,p,v)}))).filter(p=>p.image&&p.price>0)
       .sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)||a.option.localeCompare(b.option)).slice(0,64);
   }));
   if (study && review) {

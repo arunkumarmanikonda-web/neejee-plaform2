@@ -166,12 +166,14 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
         }),
       });
       const data = await res.json();
+      if (data.jobId) await loadLatestJob();
       if (!res.ok || !data.ok) {
         alert(data.error || data.result?.firstError || 'Generation failed');
         return;
       }
-      // Reload to pick up the new job with its variants
-      loadLatestJob();
+    } catch {
+      alert('The generation response was interrupted. Check the latest job before starting another.');
+      await loadLatestJob();
     } finally {
       setRunning(false);
     }
@@ -389,7 +391,7 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
               onChange={e => setVariantCount(Number(e.target.value))}
               className="w-full mt-1 p-2 border border-mitti/20 text-sm normal-case bg-beige"
             >
-              {[3, 4, 6].map(count => <option key={count} value={count}>{count} (about {estimatedStudioCost(count)})</option>)}
+              {[1, 2, 3, 4, 6].map(count => <option key={count} value={count}>{count} (about {estimatedStudioCost(count)})</option>)}
             </select>
           </label>
           <label className="text-xs flex items-center gap-2 md:col-span-3">

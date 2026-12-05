@@ -85,7 +85,7 @@ export default function AdminProductEdit() {
         salePrice: p.salePrice ?? null,
         saleStartsAt: p.saleStartsAt || null,
         saleEndsAt: p.saleEndsAt || null,
-        gstRate: p.gstRate || 5,
+        gstRate: p.gstRate ?? 5,
         hsnCode: p.hsnCode || '',
         status: p.status || 'DRAFT',
         poeticLine: p.poeticLine || '',
@@ -171,6 +171,11 @@ export default function AdminProductEdit() {
     let okCount = 0, skipCount = 0, failCount = 0;
     for (const size of sizeAxis) {
       for (const c of colourAxis) {
+        if (variants.some(v => (v.size || '').trim().toLowerCase() === size.trim().toLowerCase()
+          && (v.color || '').trim().toLowerCase() === c.name.trim().toLowerCase() && !v.material)) {
+          skipCount++;
+          continue;
+        }
         const sizeTag = size.toString().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
         const colourTag = c.name.toString().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
         const tag = [sizeTag, colourTag].filter(Boolean).join('-') || 'VAR';
@@ -221,8 +226,13 @@ export default function AdminProductEdit() {
         body: JSON.stringify(patch),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-    } catch (e: any) { alert('Failed: ' + e.message); }
+      if (!res.ok || !data.variant) throw new Error(data.error || 'Stock update was not confirmed.');
+      setVariants(current => current.map(row => row.id === vid ? data.variant : row));
+      return true;
+    } catch (e: any) {
+      setError(e.message || 'Stock update failed.');
+      return false;
+    }
   };
 
   const deleteVariant = async (vid: string) => {
@@ -1026,10 +1036,10 @@ function VariantQuickAddModal({
   };
 
   const total = (sizes.length || 1) * (colours.length || 1);
-  const canSubmit = sizes.length + colours.length > 0;
+  const standard = sizes.length + colours.length === 0;
 
   const submit = async () => {
-    if (!canSubmit) return;
+    if (submitting) return;
     setSubmitting(true);
     await onCreate(sizes, colours);
   };
@@ -1120,18 +1130,18 @@ function VariantQuickAddModal({
         {total > 0 && (
           <div className="mt-5 p-3 bg-madder/5 border border-madder/30">
             <p className="text-[10px] uppercase tracking-widest text-madder mb-2">
-              {total} variant{total === 1 ? '' : 's'} will be created
+              {standard ? 'Standard variant · no size or colour' : total + ' selected size and colour combinations'}
             </p>
             <p className="text-[11px] text-mitti">
-              SKUs auto-generated as <code className="font-mono">PRODUCT-SIZE-COLOUR</code>. Duplicates get a numeric suffix.
+              SKUs auto-generated as <code className="font-mono">PRODUCT-SIZE-COLOUR</code>. Existing combinations are skipped.
             </p>
           </div>
         )}
 
         <div className="flex gap-2 pt-4 mt-4 border-t border-mitti/15">
-          <button onClick={submit} disabled={!canSubmit || submitting}
+          <button onClick={submit} disabled={submitting}
             className="flex-1 px-4 py-2 bg-kohl text-ivory text-xs uppercase tracking-widest hover:bg-madder disabled:opacity-40">
-            {submitting ? 'Creating…' : `Create ${total} variant${total === 1 ? '' : 's'}`}
+            {submitting ? 'Creating…' : standard ? 'Create standard variant' : `Create ${total} variant${total === 1 ? '' : 's'}`}
           </button>
           <button onClick={onClose} className="px-4 py-2 border border-mitti/30 text-mitti text-xs uppercase tracking-widest hover:bg-mitti/10">
             Cancel
@@ -1161,7 +1171,7 @@ function Field({ label, value, onChange, multiline, help, rows = 3, required, mo
   );
 }
 
-function VariantRow({ variant, onSave, onDelete, onDuplicate }: { variant: any; onSave: (p: any) => void; onDelete: () => void; onDuplicate?: () => void }) {
+function VariantRow({ variant, onSave, onDelete, onDuplicate }: { variant: any; onSave: (p: any) => Promise<boolean>; onDelete: () => void; onDuplicate?: () => void }) {
   const [v, setV] = useState<any>({
     sku: variant.sku || '',
     size: variant.size || '',
@@ -1172,11 +1182,15 @@ function VariantRow({ variant, onSave, onDelete, onDuplicate }: { variant: any; 
   });
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const change = (patch: any) => { setV({ ...v, ...patch }); setDirty(true); };
+  const change = (patch: any) => { if (!saving) { setV({ ...v, ...patch }); setDirty(true); } };
   const save = async () => {
+    if (saving) return;
     setSaving(true);
-    await onSave(v);
-    setDirty(false); setSaving(false);
+    try {
+      if (await onSave(v)) setDirty(false);
+    } finally {
+      setSaving(false);
+    }
   };
   useEffect(() => {
     const handler = () => { if (dirty && !saving) save(); };

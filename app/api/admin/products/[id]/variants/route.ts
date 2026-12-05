@@ -1,6 +1,7 @@
 // Admin variants for a product — POST creates a new variant
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { validStockQuantity } from '@/lib/catalog/variant-stock';
 import { getSession, requireRole } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,9 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     if (!product) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     if (!body.sku) return NextResponse.json({ error: 'SKU is required' }, { status: 400 });
 
+    if (!validStockQuantity(body.inventory ?? 0) || !validStockQuantity(body.lowStockThreshold ?? 3)) {
+      return NextResponse.json({error:'Stock and its alert threshold must be whole numbers of zero or more.'},{status:400});
+    }
     const variant = await prisma.variant.create({
       data: {
         productId: product.id,
@@ -38,6 +42,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     });
     return NextResponse.json({ success: true, variant });
   } catch (e: any) {
+    if (e.code === 'P2002') return NextResponse.json({error:'Variant SKU already exists.'},{status:409});
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }

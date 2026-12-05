@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { confirmedReceipt } from '../../lib/checkout/confirmed-receipt';
 import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 
@@ -33,6 +34,10 @@ test('a lost or concurrent COD response produces one order, address and inventor
     for (const response of concurrent) assert.equal(response.status, 200, JSON.stringify(response.data));
     const receipt = concurrent[0].data;
     assert.ok(receipt.orderNumber);
+    const summary = await fetch(origin+'/api/orders/'+encodeURIComponent(receipt.orderNumber));
+    assert.equal(summary.status, 200);
+    assert.ok(confirmedReceipt((await summary.json()).order, receipt.orderNumber));
+
     assert.equal(new Set(concurrent.map(r => r.data.orderId)).size, 1);
     assert.equal((await submit(same, key)).data.orderId, receipt.orderId);
     assert.equal((await submit({ ...same, personalNote: 'Different order' }, key)).status, 409);
