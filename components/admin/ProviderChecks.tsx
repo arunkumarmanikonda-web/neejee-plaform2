@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 type Result = {providers:{service:string;state:string;http?:number}[];facebook:number|null;instagram:number|null};
 export function ProviderChecks({canEdit}:{canEdit:boolean}) {
@@ -8,16 +8,21 @@ export function ProviderChecks({canEdit}:{canEdit:boolean}) {
   const [error,setError]=useState('');
   const [delivery,setDelivery]=useState('');
   const [testPhone,setTestPhone]=useState('');
+  const submittingTest = useRef(false);
+  const [confirmId, setConfirmId] = useState('');
   async function testWhatsApp() {
+    if (submittingTest.current) return;
+    submittingTest.current = true;
     setBusy(true);setDelivery('');
     try {
       const response=await fetch('/api/admin/settings/integrations/whatsapp',{
-        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:testPhone}),
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:testPhone, requestId:crypto.randomUUID(), confirmedDeliveryId:confirmId || undefined}),
       });
       const data=await response.json();
+      setConfirmId(data.confirmId || '');
       setDelivery(data.message || data.error || 'The test status is unavailable.');
     } catch {setDelivery('Check the campaign history before trying again.');}
-    finally {setBusy(false);}
+    finally {submittingTest.current=false;setBusy(false);}
   }
   async function runProviderAction(sms=false) {
     setBusy(true);setDelivery('');
@@ -43,9 +48,10 @@ export function ProviderChecks({canEdit}:{canEdit:boolean}) {
     {canEdit && <button type="button" className="btn-outline ml-2" disabled={busy} onClick={()=>runProviderAction(true)}>Connect Fast2SMS delivery reports</button>}
     {canEdit && <details className="mt-3"><summary>Test an AiSensy order message</summary>
       <label className="mt-2 block">Consenting test mobile number
-        <input className="ml-2 border p-1" type="tel" autoComplete="off" value={testPhone} onChange={e=>setTestPhone(e.target.value)} />
+        <input className="ml-2 border p-1" type="tel" autoComplete="off" value={testPhone} disabled={busy} onChange={e=>{setTestPhone(e.target.value);setConfirmId('');}} />
       </label>
-      <button type="button" className="btn-outline mt-2" disabled={busy || !testPhone.trim()} onClick={testWhatsApp}>Send one WhatsApp test</button>
+      <button type="button" className="btn-outline mt-2" disabled={busy || !testPhone.trim()} onClick={testWhatsApp}>{confirmId ? 'I verified delivery · Send a new test' : 'Send WhatsApp test'}</button>
+      <p className="mt-1">Each click sends one test. A confirmed rejection can be retried immediately after correcting the issue.</p>
     </details>}
     <details className="mt-3"><summary>Provider callback addresses</summary>
       <ul><li>Shiprocket tracking · https://www.neejee.com/api/webhooks/courier</li>
