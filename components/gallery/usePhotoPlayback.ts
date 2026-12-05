@@ -2,13 +2,28 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-export function usePhotoPlayback(count: number, active: number, select: (index: number) => void) {
+export function usePhotoPlayback(count: number, active: number, select: (index: number) => void,
+  { resumeAfterScroll = false }: { resumeAfterScroll?: boolean } = {}) {
   const region = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(true);
   const [visible, setVisible] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [tabVisible, setTabVisible] = useState(false);
+  const [pointerDown, setPointerDown] = useState(false);
+
+  useEffect(() => {
+    if (!pointerDown) return;
+    const release = () => setPointerDown(false);
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('pointercancel', release, true);
+      window.removeEventListener('blur', release);
+    };
+  }, [pointerDown]);
 
   useEffect(() => {
     const el = region.current;
@@ -30,20 +45,27 @@ export function usePhotoPlayback(count: number, active: number, select: (index: 
   }, [count]);
 
   useEffect(() => {
-    if (count < 2 || reduced || paused || hovered || !visible || !tabVisible) return;
+    if (count < 2 || reduced || paused || hovered || pointerDown || !visible || !tabVisible) return;
     const timer = window.setTimeout(() => select((active + 1) % count), 4800);
     return () => clearTimeout(timer);
-  }, [count, active, select, reduced, paused, hovered, visible, tabVisible]);
+  }, [count, active, select, reduced, paused, hovered, pointerDown, visible, tabVisible]);
 
   return {
     controls: count > 1 && !reduced, paused, toggle: () => setPaused(value => !value),
     regionProps: {
-      ref: region, onMouseEnter: () => setHovered(true), onMouseLeave: () => setHovered(false),
+      ref: region,
+      onPointerUpCapture: () => setPointerDown(false),
+      onPointerCancelCapture: () => setPointerDown(false),
+      onMouseEnter: () => { if (!resumeAfterScroll) setHovered(true); },
+      onMouseLeave: () => setHovered(false),
       onFocusCapture: (event: React.FocusEvent<HTMLDivElement>) => {
-        if (!(event.target as Element).closest('[data-playback]')) setPaused(true);
+        const target = event.target as Element;
+        if (!target.closest('[data-playback]') && (!resumeAfterScroll || target.matches(':focus-visible'))) setPaused(true);
       },
       onPointerDownCapture: (event: React.PointerEvent<HTMLDivElement>) => {
-        if (!(event.target as Element).closest('[data-playback]')) setPaused(true);
+        if ((event.target as Element).closest('[data-playback]')) return;
+        if (resumeAfterScroll) setPointerDown(true);
+        else setPaused(true);
       },
     },
   };
