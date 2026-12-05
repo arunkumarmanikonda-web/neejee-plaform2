@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { Check, Mail, MessageCircle } from 'lucide-react';
+import { confirmedReceipt } from '@/lib/checkout/confirmed-receipt';
 import { track } from '@/lib/analytics';
 import { HouseHeading } from '@/components/checkout/HouseHeading';
 
@@ -20,7 +21,7 @@ function ConfirmationInner() {
     fetch('/api/orders/'+encodeURIComponent(orderNumber),{cache:'no-store',signal:controller.signal}).then(async r=>{
       if (!r.ok) throw Error();
       const {order}=await r.json();
-      const confirmed=order?.orderNumber===orderNumber && (order.paymentMethod==='COD' || order.paymentStatus==='PAID') && !['CANCELLED','REFUNDED'].includes(order.status);
+      const confirmed=confirmedReceipt(order,orderNumber);
       if (controller.signal.aborted) return;
       setStatus(confirmed?'confirmed':'lookup');
       if (confirmed) {

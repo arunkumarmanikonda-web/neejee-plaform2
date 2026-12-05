@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
     // a queue, but Vercel's 300s ceiling handles 6 parallel calls.
     const result = await runAiPhotoJob(job.id);
 
-    return NextResponse.json({ ok: true, jobId: job.id, result, strategy });
+    return NextResponse.json({ ok: result.ok, jobId: job.id, result, strategy }, {status:result.ok ? 200 : 502});
   } catch (e: any) {
     console.error('[ai-photo-studio/jobs] error:', e);
     return NextResponse.json({ error: e?.message || 'Failed' }, { status: 500 });

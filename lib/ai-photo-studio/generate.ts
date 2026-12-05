@@ -12,7 +12,7 @@
 //   - It's significantly better at preserving the reference than text-only
 //   - It still respects aspect ratio + composition prompts
 
-import { intakePrefix, reviewedImages } from '@/lib/catalog/creation-intake';
+import { reviewedImages } from '@/lib/catalog/creation-intake';
 import { uploadFile } from '@/lib/storage';
 import { prisma } from '@/lib/prisma';
 import { runCreativeImages } from '@/lib/ai/creative-images';
@@ -32,7 +32,7 @@ export type RunJobResult = {
 };
 
 // Stock photos are fetched only from provider-owned image hosts, then retained with the SKU.
-async function storeIntakeImage(raw: string, productId: string, jobId: string, index: number) {
+async function storeStudioImage(raw: string, path: string) {
   const url = new URL(raw);
   if (url.protocol !== 'https:' || !(url.hostname === 'fal.media' || url.hostname.endsWith('.fal.media'))) {
     throw new Error('The provider returned an unrecognised image host.');
@@ -54,7 +54,7 @@ async function storeIntakeImage(raw: string, productId: string, jobId: string, i
   if (jpeg.length<4 || jpeg[0]!==255 || jpeg[1]!==216 || jpeg.at(-2)!==255 || jpeg.at(-1)!==217) {
     throw new Error('The generated image is not a complete JPEG.');
   }
-  return (await uploadFile('products/'+productId+'/creatives/'+jobId+'-'+index+'.jpg',jpeg,'image/jpeg')).url;
+  return (await uploadFile(path,jpeg,'image/jpeg')).url;
 }
 
 // Both the editor and the scheduled worker may see a queued job. Only one can claim it.
@@ -140,11 +140,12 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
       });
 
       try {
-        const intake = jobId.startsWith(intakePrefix) && job.productId;
+        const folder = job.productId ? 'products/'+job.productId+'/creatives' : 'catalogue-photography';
+        const path = folder+'/'+jobId+'-'+index+'.jpg';
         const r = await runCreativeImages({
           folder: 'catalogue-photography',
           aspect: scene.aspectRatio,
-          objectPath: intake ? 'products/'+job.productId+'/creatives/'+jobId+'-'+index+'.jpg' : undefined,
+          objectPath: path,
           endpoint: PHOTO_STUDIO_MODEL,
           input: {
             prompt,
@@ -160,8 +161,8 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
         });
 
         let url: string | undefined = r.data?.images?.[0]?.url;
-        if (r.ok && url && !r.stored && intake && job.productId) {
-          url=await storeIntakeImage(url,job.productId,jobId,index);
+        if (r.ok && url && !r.stored) {
+          url=await storeStudioImage(url,path);
         }
         return { scene, ok: r.ok && !!url, url, error: r.error, prompt };
       } catch (error) {

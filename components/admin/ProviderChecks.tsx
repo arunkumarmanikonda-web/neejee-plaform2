@@ -26,10 +26,10 @@ export function ProviderChecks({canEdit}:{canEdit:boolean}) {
     } catch {setDelivery('Check the campaign history before trying again.');}
     finally {submittingTest.current=false;setBusy(false);}
   }
-  async function runProviderAction(sms=false) {
+  async function runProviderAction(action: 'email' | 'sms' | 'verify-domain' = 'email') {
     setBusy(true);setDelivery('');
     try {
-      const res=await fetch('/api/admin/settings/integrations'+(sms?'/sms':''),{method:'POST'});
+      const res=await fetch('/api/admin/settings/integrations'+(action==='sms'?'/sms':action==='verify-domain'?'?action=verify-email-domain':''),{method:'POST'});
       const data=await res.json();
       setDelivery(data.message || data.error || 'The provider could not confirm this request.');
     } catch {setDelivery('The provider could not confirm this request.');}
@@ -47,7 +47,8 @@ export function ProviderChecks({canEdit}:{canEdit:boolean}) {
   return <section className="mt-5 text-sm">
     <button type="button" className="btn-outline" disabled={busy} onClick={check}>{busy?'Checking providers…':'Check provider connections'}</button>
     <button type="button" className="btn-outline ml-2" disabled={busy} onClick={()=>runProviderAction()}>Test email with Resend’s simulator</button>
-    {canEdit && <button type="button" className="btn-outline ml-2" disabled={busy} onClick={()=>runProviderAction(true)}>Connect Fast2SMS delivery reports</button>}
+    {canEdit && result?.providers.some(p=>p.service==='Resend' && p.state.includes('MX ')) && <button type="button" className="btn-outline ml-2" disabled={busy} onClick={()=>runProviderAction('verify-domain')}>Recheck sender DNS with Resend</button>}
+    {canEdit && <button type="button" className="btn-outline ml-2" disabled={busy} onClick={()=>runProviderAction('sms')}>Connect Fast2SMS delivery reports</button>}
     {canEdit && <details className="mt-3"><summary>Test an AiSensy order message</summary>
       <label className="mt-2 block">Order campaign
         <select className="ml-2 border p-1" value={event} disabled={busy} onChange={e=>{

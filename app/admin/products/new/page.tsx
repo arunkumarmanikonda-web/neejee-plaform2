@@ -177,7 +177,7 @@ export default function AdminNewProduct() {
       const res = await fetch('/api/admin/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({...brief, creationKey:requestKey.current, generateCreatives:generatePhotos && form.images.length > 0}),
+        body: JSON.stringify({...brief, sku:skuEditable ? form.sku : undefined, creationKey:requestKey.current, generateCreatives:generatePhotos && form.images.length > 0}),
       });
 
       const data = await res.json();

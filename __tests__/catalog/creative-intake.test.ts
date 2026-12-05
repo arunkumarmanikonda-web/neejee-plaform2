@@ -75,6 +75,11 @@ test('competing workers submit each scene once and failed providers never publis
   assert.deepEqual(stored.sort(),['products/p1/creatives/intake-p1-0.jpg','products/p1/creatives/intake-p1-1.jpg']);
   assert.ok(written.every(r=>r.decision==='PENDING' && r.url.startsWith('https://media.example/products/')));
   await runAiPhotoJob('intake-p1');assert.equal(calls,4);
+  status='QUEUED';
+  const manual=await runAiPhotoJob('manual-job');
+  assert.equal(manual.variantCount,2);
+  assert.ok(stored.includes('products/p1/creatives/manual-job-0.jpg'));
+  assert.ok(written.every(r=>r.url.startsWith('https://media.example/')));
 });
 
 test('intake status and dispatch require a signed-in catalogue operator', async t=>{
