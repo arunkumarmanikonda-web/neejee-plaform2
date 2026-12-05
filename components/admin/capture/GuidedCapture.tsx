@@ -43,12 +43,4 @@ export default function GuidedCapture({ category, images, max = Infinity, disabl
   </section>;
 }
 
-export async function uploadShot(file: File, folder: string, endpoint = '/api/admin/upload') {
-  const data = new FormData();
-  data.append('folder', folder); data.append('file', file);
-  const res = await fetch(endpoint, {method:'POST', body:data, credentials:'include'});
-  const json = await res.json().catch(() => ({}));
-  const url = json.files?.[0]?.url;
-  if (!res.ok || typeof url !== 'string') throw new Error(json.error || 'Upload did not finish. You can retry this photo.');
-  return url;
-}
+export { uploadCataloguePhoto as uploadShot } from '@/lib/admin/upload-catalogue-photo';

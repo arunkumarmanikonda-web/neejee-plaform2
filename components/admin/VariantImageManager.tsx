@@ -52,24 +52,7 @@ export default function VariantImageManager({
       const urls: string[] = []
 
       for (const file of Array.from(files)) {
-        const fd = new FormData()
-        fd.append('file', file)
-
-        const uploadRes = await fetch('/api/admin/uploads', {
-          method: 'POST',
-          body: fd,
-        })
-
-        if (!uploadRes.ok) {
-          throw new Error('Upload failed')
-        }
-
-        const uploadJson = await uploadRes.json()
-        if (!uploadJson?.url) {
-          throw new Error('Upload did not return url')
-        }
-
-        urls.push(uploadJson.url)
+        urls.push(await uploadShot(file,'products/'+productId+'/variants/'+selectedVariantId))
       }
 
       const saveRes = await fetch(

@@ -36,15 +36,19 @@ export function ImageUploader({ captureCategory, images, onChange, folder = 'pro
     if (!files || files.length === 0) return;
     setError(''); setUploading(true);
     try {
-      const fd = new FormData();
-      fd.append('folder', folder);
-      Array.from(files).forEach(f => fd.append('files', f));
-      const res = await fetch(endpoint, { method: 'POST', body: fd, credentials: 'include' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed');
-      const urls: string[] = data.files.map((f: any) => f.url);
-      const newList = [...latest.current, ...urls].slice(0, max);
-      onChange(newList);
+      const selected = Array.from(files);
+      if (selected.length > max-latest.current.length) throw new Error('There is room for '+(max-latest.current.length)+' more photos in this gallery.');
+      for (let index=0; index<selected.length; index++) {
+        const file = selected[index];
+        try {
+          const url = await uploadShot(file,folder,endpoint);
+          latest.current = [...latest.current,url];
+          onChange(latest.current);
+        } catch (e) {
+          const message = e instanceof Error ? e.message : 'Upload failed.';
+          throw new Error(file.name+' · '+message+' '+index+' of '+selected.length+' selected photos were saved.');
+        }
+      }
     } catch (e: any) { setError(e.message); }
     finally { setUploading(false); if (fileRef.current) fileRef.current.value = ''; }
   };
@@ -130,7 +134,7 @@ export function ImageUploader({ captureCategory, images, onChange, folder = 'pro
             <>
               <Upload className="w-6 h-6 text-mitti mx-auto" />
               <p className="font-ui text-sm text-kohl mt-2">Drop images here or click to upload</p>
-              <p className="font-ui text-xs text-mitti mt-1">JPG, PNG, WEBP up to 10MB · first image is the primary</p>
+              <p className="font-ui text-xs text-mitti mt-1">JPG, PNG, WEBP up to 15 MB each · first image is the primary</p>
             </>
           )}
         </div>

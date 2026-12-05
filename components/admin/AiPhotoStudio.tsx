@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import { Loader2, Sparkles, Camera, RefreshCw, Check, X } from 'lucide-react';
+import { uploadCataloguePhoto } from '@/lib/admin/upload-catalogue-photo';
 import { estimatedStudioCost } from '@/lib/ai-photo-studio/model';
 
 export type AiPhotoStudioProps = {
@@ -109,28 +110,8 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
   async function uploadRawImage(file: File) {
     setUploading(true);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('folder', 'ai-photo-studio/raw');
-      const res = await fetch('/api/admin/upload', { method: 'POST', body: fd, credentials: 'include' });
-      const data = await res.json().catch(() => ({} as any));
-      if (!res.ok) {
-        alert(data?.error || `Upload failed (HTTP ${res.status}). Phone shots above 15 MB are rejected — use a smaller image.`);
-        return;
-      }
-      // The admin upload endpoint returns { success, files: [{ url, ... }] }.
-      // The vendor upload endpoint returns { success, url } directly.
-      // Handle both shapes defensively so future endpoint swaps don't silently fail.
-      const uploadedUrl: string | undefined =
-        data?.url ||
-        data?.files?.[0]?.url ||
-        (Array.isArray(data?.files) && data.files.length > 0 ? data.files[0].url : undefined);
-      if (uploadedUrl) {
-        setSourceUrls(prev => [...prev, uploadedUrl]);
-      } else {
-        console.error('[AiPhotoStudio] Upload returned no URL:', data);
-        alert('Upload succeeded but no URL returned. Check Vercel logs.');
-      }
+      const url = await uploadCataloguePhoto(file,'ai-photo-studio/raw');
+      setSourceUrls(prev => [...prev,url]);
     } catch (e: any) {
       console.error('[AiPhotoStudio] Upload error:', e);
       alert(`Upload error: ${e?.message || 'unknown'}`);
