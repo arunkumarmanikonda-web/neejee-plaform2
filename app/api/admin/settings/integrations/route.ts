@@ -6,6 +6,7 @@ import { fast2smsWebhook } from '@/lib/notifications/fast2sms-webhook';
 import { checkPayoutAccess } from '@/lib/razorpayx';
 import { falKey } from '@/lib/ai/fal-key';
 import { checkShiprocketPickup } from '@/lib/shiprocket';
+import { webhookSecretConfigured } from '@/lib/webhooks/auth';
 import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +31,12 @@ export async function GET() {
   const active = {socialConnection:{status:'ACTIVE',OR:[{tokenExpiresAt:null},{tokenExpiresAt:{gt:new Date()}}]}};
   const providers = await Promise.all([
     checkShiprocketPickup(),
+    {service:'Shiprocket tracking updates', state:webhookSecretConfigured(process.env.SHIPROCKET_WEBHOOK_TOKEN)
+      ? 'Store token configured. Verify a tracking update from Shiprocket.'
+      : 'Set the same tracking token in Shiprocket and Neejee to receive courier updates.'},
+    {service:'AiSensy delivery and read reports', state:webhookSecretConfigured(process.env.AISENSY_WEBHOOK_SECRET)
+      ? 'Store secret configured. Verify an incoming AiSensy delivery report.'
+      : 'Delivery and read reports are available in AiSensy. Pair its callback with Neejee to update the store.'},
     fast2smsWebhook().then(result=>({service:'Fast2SMS',...result})),
     checkPayoutAccess().then(result=>({service:'RazorpayX',...result})),
     read('fal.ai','https://api.fal.ai/v1/models/pricing?endpoint_id=fal-ai/nano-banana-2/edit',fal ? 'Key '+fal : '', d => Array.isArray(d.prices) && d.prices.length ? 'Model pricing available' : 'Model pricing unavailable'),
