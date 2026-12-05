@@ -1,5 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
+import { isTestableOrderEvent, orderWhatsAppCampaigns, type TestableOrderEvent } from '@/lib/notifications/order-whatsapp-campaigns';
 
 type Result = {providers:{service:string;state:string;http?:number}[];facebook:number|null;instagram:number|null};
 export function ProviderChecks({canEdit}:{canEdit:boolean}) {
@@ -8,6 +9,7 @@ export function ProviderChecks({canEdit}:{canEdit:boolean}) {
   const [error,setError]=useState('');
   const [delivery,setDelivery]=useState('');
   const [testPhone,setTestPhone]=useState('');
+  const [event,setEvent]=useState<TestableOrderEvent>('ORDER_PLACED');
   const submittingTest = useRef(false);
   const [confirmId, setConfirmId] = useState('');
   async function testWhatsApp() {
@@ -16,7 +18,7 @@ export function ProviderChecks({canEdit}:{canEdit:boolean}) {
     setBusy(true);setDelivery('');
     try {
       const response=await fetch('/api/admin/settings/integrations/whatsapp',{
-        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:testPhone, requestId:crypto.randomUUID(), confirmedDeliveryId:confirmId || undefined}),
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:testPhone, event, requestId:crypto.randomUUID(), confirmedDeliveryId:confirmId || undefined}),
       });
       const data=await response.json();
       setConfirmId(data.confirmId || '');
@@ -47,6 +49,14 @@ export function ProviderChecks({canEdit}:{canEdit:boolean}) {
     <button type="button" className="btn-outline ml-2" disabled={busy} onClick={()=>runProviderAction()}>Test email with Resend’s simulator</button>
     {canEdit && <button type="button" className="btn-outline ml-2" disabled={busy} onClick={()=>runProviderAction(true)}>Connect Fast2SMS delivery reports</button>}
     {canEdit && <details className="mt-3"><summary>Test an AiSensy order message</summary>
+      <label className="mt-2 block">Order campaign
+        <select className="ml-2 border p-1" value={event} disabled={busy} onChange={e=>{
+          if (isTestableOrderEvent(e.target.value)) setEvent(e.target.value);
+          setConfirmId('');setDelivery('');
+        }}>
+          {Object.entries(orderWhatsAppCampaigns).map(([value, name])=><option key={value} value={value}>{name}</option>)}
+        </select>
+      </label>
       <label className="mt-2 block">Consenting test mobile number
         <input className="ml-2 border p-1" type="tel" autoComplete="off" value={testPhone} disabled={busy} onChange={e=>{setTestPhone(e.target.value);setConfirmId('');}} />
       </label>

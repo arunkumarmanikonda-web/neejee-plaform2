@@ -15,6 +15,7 @@
 // "campaignName" must be the template_name we registered with AiSensy.
 
 import { retryAfterMs } from '../retry-policy';
+import { orderWhatsAppCampaigns } from '../order-whatsapp-campaigns';
 import type { ChannelAdapter, ChannelSendResult, DispatchRecord, NotificationEvent } from '../types';
 
 const TEMPLATE_NAME_MAP: Partial<Record<NotificationEvent, string | null>> = {
@@ -27,12 +28,8 @@ const TEMPLATE_NAME_MAP: Partial<Record<NotificationEvent, string | null>> = {
   OTP_LOGIN:               null,  // SMS-only per locked decision
   OTP_SIGNUP:              null,
   // Order lifecycle
-  ORDER_PLACED:            'order_placed',
-  ORDER_CONFIRMED:         'order_placed',
-  ORDER_SHIPPED:           'order_shipped',
-  ORDER_OUT_FOR_DELIVERY:  'out_for_delivery',
-  ORDER_DELIVERED:         'order_delivered',
-  ORDER_CANCELLED:         'order_cancelled',
+  ...orderWhatsAppCampaigns,
+  ORDER_CONFIRMED:         orderWhatsAppCampaigns.ORDER_PLACED,
 };
 
 // Positional variable order per event — matches the {{1}}, {{2}}, {{3}} slots
