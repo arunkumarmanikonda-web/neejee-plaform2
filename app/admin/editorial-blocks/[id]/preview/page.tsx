@@ -1,10 +1,11 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { getSession, requireRole } from '@/lib/auth';
+import { getPageSession } from '@/lib/admin/page-session';
+import { requireRole } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
 export default async function EditorialPreview({params}:{params:Promise<{id:string}>}) {
-  if (!requireRole(await getSession(),['SUPER_ADMIN','ADMIN','CONTENT_EDITOR'])) notFound();
+  if (!requireRole(await getPageSession(),['SUPER_ADMIN','ADMIN','CONTENT_EDITOR'])) notFound();
   const {id} = await params;
   const block = await prisma.editorialBlock.findUnique({where:{id},select:{title:true,subhead:true,body:true,kicker:true,coverImage:true}});
   if (!block) notFound();

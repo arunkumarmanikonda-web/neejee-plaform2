@@ -1,7 +1,7 @@
 // Finance section layout — adds a top sub-nav across all /admin/finance pages.
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getSession } from '@/lib/auth';
+import { getPageSession } from '@/lib/admin/page-session';
 import { canReadFinance } from '@/lib/finance/roles';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +22,7 @@ const TABS = [
 ];
 
 export default async function FinanceLayout({ children }: { children: React.ReactNode }) {
-  const session = await getSession();
+  const session = await getPageSession();
   if (!canReadFinance(session)) redirect('/admin?error=no_finance_access');
 
   return (

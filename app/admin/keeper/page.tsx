@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getSession, requireRole } from '@/lib/auth';
+import { getPageSession } from '@/lib/admin/page-session';
+import { requireRole } from '@/lib/auth';
 import { inspectShop, keeperChecks } from '@/lib/keeper';
 import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 export default async function KeeperPage() {
-  const user=await getSession();
+  const user=await getPageSession();
   if (!requireRole(user,['ADMIN','SUPER_ADMIN'])) redirect('/login');
   const now=new Date();
   const counts=await inspectShop(prisma,now);

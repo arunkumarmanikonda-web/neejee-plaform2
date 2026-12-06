@@ -17,7 +17,7 @@ import { SakhiDetails } from './SakhiDetails';
 type Turn = { question: string; answer: PitariReply; failed?:boolean; quick?:boolean };
 const eventName = 'neejee:ask-pitari';
 
-export function Pitari({ showLauncher = true, identity, name }: { showLauncher?: boolean; identity?: string | null; name?: string | null } = {}) {
+export function Pitari({ showLauncher = false, identity, name }: { showLauncher?: boolean; identity?: string | null; name?: string | null } = {}) {
   const pathname = usePathname();
   const activeProduct = pathname?.match(/^\/products\/([^/]+)\/?$/)?.[1];
   const dialog = useRef<HTMLDialogElement>(null);
@@ -146,7 +146,7 @@ export function Pitari({ showLauncher = true, identity, name }: { showLauncher?:
   },[activeProduct,clear,reactTo]);
   useEffect(()=>{if(dialog.current?.open) end.current?.scrollIntoView({block:'nearest'});},[turns,pending]);
   return <>
-    {showLauncher && pathname==='/' && <button type="button" className={styles.launch} title="Ask Sakhi" aria-label="Ask Sakhi, shopping help" aria-haspopup="dialog" onClick={()=>window.dispatchEvent(new CustomEvent(eventName))}>
+    {showLauncher && <button type="button" className={styles.launch} title="Ask Sakhi" aria-label="Ask Sakhi, shopping help" aria-haspopup="dialog" onClick={()=>window.dispatchEvent(new CustomEvent(eventName))}>
       <SakhiAvatar size={38}/> Ask Sakhi
     </button>}
     <dialog ref={dialog} onClose={()=>{

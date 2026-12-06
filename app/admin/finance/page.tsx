@@ -1,7 +1,7 @@
 // Finance overview dashboard — KPI cards + quick links.
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getSession } from '@/lib/auth';
+import { getPageSession } from '@/lib/admin/page-session';
 import { prisma } from '@/lib/prisma';
 import { canReadFinance, canAdminFinance } from '@/lib/finance/roles';
 import { computePnl } from '@/lib/finance/pnl';
@@ -18,7 +18,7 @@ async function safeCount(model: () => Promise<number>): Promise<number> {
 }
 
 export default async function FinanceDashboard() {
-  const session = await getSession();
+  const session = await getPageSession();
   if (!canReadFinance(session)) redirect('/admin?error=no_finance_access');
 
   // KPIs (graceful failure if migration missing)

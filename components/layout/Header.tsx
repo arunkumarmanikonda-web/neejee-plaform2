@@ -20,7 +20,7 @@ interface Me { id: string; email: string; name?: string | null; role?: string }
 
 type MobileMain = { slug: string; name: string; subs: any[] };
 
-export function Header({ shop = false }: { shop?: boolean } = {}) {
+export function Header({ shop = false, home = false }: { shop?: boolean; home?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
@@ -154,7 +154,7 @@ export function Header({ shop = false }: { shop?: boolean } = {}) {
           </div>
         </div>
         <MegaMenuNav onNavigate={()=>setOpen(false)}/>
-        <Pitari name={me?.name} identity={me === undefined ? undefined : me?.id || null}/>
+        <Pitari showLauncher={home} name={me?.name} identity={me === undefined ? undefined : me?.id || null}/>
 
         {open && (
           <div id="neejee-shop-menu" className={styles.drawer + " border-t border-beige bg-ivory overflow-y-auto"}>

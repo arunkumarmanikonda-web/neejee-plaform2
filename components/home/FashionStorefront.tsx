@@ -214,7 +214,7 @@ export async function FashionStorefront({review=false}:{review?:boolean}) {
   const email=review ? (await getPublicContact()).email : '';
   return (
     <>
-      <Header shop/>
+      <Header shop home={!review}/>
       <main className="house-front">
         {data.spotlightCard?.buyable && <StockFeature piece={data.spotlightCard} home={data.homeLead} roomHref={data.spotlight?.roomHref} mirrorHref={data.spotlight?.mirrorHref}/>}
         <SakhiInvitation/>
