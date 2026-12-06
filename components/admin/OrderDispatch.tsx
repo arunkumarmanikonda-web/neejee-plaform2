@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { dispatchPayment,reviewable } from '@/lib/shipping/shiprocket-dispatch';
 
-const pickupLabels:Record<string,string>={SCHEDULED:'Pickup scheduled',REQUESTED:'Pickup requested, awaiting a date',REQUESTING:'Pickup request in progress',CHECK_PICKUP:'Pickup request unconfirmed',COLLECTED:'Collected by the courier',ISSUE:'Pickup issue',NOT_CONFIRMED:'Pickup has not been confirmed',UNKNOWN:'Pickup status unavailable'};
+const pickupLabels:Record<string,string>={SCHEDULED:'Pickup scheduled',REQUESTED:'Pickup requested, awaiting a date',REQUESTING:'Pickup request in progress',CHECK_PICKUP:'Pickup request unconfirmed',COLLECTED:'Collected by the courier',ISSUE:'Pickup issue',NOT_CONFIRMED:'Pickup not scheduled',UNKNOWN:'Pickup status unavailable'};
 type InputOrder={pickupState:string|null;pickupDate:string|null;pickupReference:string|null;carrierStatus:string|null;carrierCheckedAt:string|null;orderNumber:string;status:string;paymentMethod:string|null;paymentStatus:string;awbNumber:string|null;
   shiprocketPaymentMode:string|null;shiprocketShipmentId:string|null;shiprocketStage:string|null;shiprocketClaimedAt:string|null};
 export function OrderDispatch({order,onChange,carrierConnected}:{order:InputOrder;carrierConnected:boolean;onChange:()=>Promise<void>}) {
@@ -45,9 +45,10 @@ export function OrderDispatch({order,onChange,carrierConnected}:{order:InputOrde
     {order.shiprocketShipmentId && <section className="space-y-2" aria-label="Carrier pickup">
       <strong>{pickupLabels[order.pickupState||''] || 'Pickup has not been confirmed'}</strong>
       {order.carrierStatus && <p>Shiprocket status · {order.carrierStatus}</p>}
+      {order.carrierCheckedAt && <p>Last checked · {new Date(order.carrierCheckedAt).toLocaleString('en-IN', {timeZone:'Asia/Kolkata'})} IST</p>}
       {order.pickupDate && <p>Pickup date · {order.pickupDate}</p>}
       {order.pickupReference && <p>Pickup reference · {order.pickupReference}</p>}
-      {!order.awbNumber && <p>Awaiting a courier waybill (AWB).</p>}
+      {!order.awbNumber && <p>No courier waybill has been assigned. Assign a waybill before requesting pickup.</p>}
       <button type="button" className="btn-outline" disabled={busy} onClick={()=>void carrier('refresh')}>Check Shiprocket status</button>
       {order.awbNumber && expectedMode && order.pickupState==='NOT_CONFIRMED' && <button type="button" className="btn-primary" disabled={busy} onClick={()=>void carrier('request')}>Request pickup</button>}
     </section>}

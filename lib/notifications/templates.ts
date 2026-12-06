@@ -3,7 +3,7 @@ import { storeOrigin } from '@/lib/store-origin';
 // Shared brand header/footer keeps the visual identity consistent across all
 // transactional mail — same look as lib/email.ts welcome / order templates.
 import type { NotificationEvent } from './types';
-import { paiseToRupees } from '@/lib/money';
+import { formatINR, paiseToRupees } from '@/lib/money';
 
 const PROD_URL = storeOrigin();
 
@@ -63,39 +63,27 @@ type Rendered = { subject: string; html: string; smsText: string };
 export function renderTemplate(event: NotificationEvent, data: Record<string, any>): Rendered {
   switch (event) {
     // ─────────── Customer orders ───────────
-    case 'ORDER_PLACED': {
-      const orderNumber = esc(data.orderNumber);
-      const total = paiseToRupees(data.totalPaise || 0);
-      return {
-        subject: `Order ${orderNumber} received · NEEJEE`,
-        html: wrap(block(
-          'PERSONALLY RECEIVED',
-          `Namaste, ${esc((data.customerName || 'friend').split(' ')[0])}.`,
-          `<p>Your order <strong>${orderNumber}</strong> is in our hands. Total: <strong>₹${total}</strong>.</p>
-           <p>We will inspect, sign, and pack each piece personally before it travels to you.</p>`,
-          { href: data.invoiceUrl || `${PROD_URL}/order-confirmation?order=${encodeURIComponent(orderNumber)}`, label: data.invoiceUrl ? 'VIEW INVOICE' : 'VIEW ORDER' },
-        )),
-        smsText: `NEEJEE: Order ${orderNumber} received. Total ₹${total}. Track at ${PROD_URL}/account`,
-      };
-    }
+    case 'ORDER_PLACED':
     case 'ORDER_CONFIRMED': {
-      // v23.40.18 — include a one-click invoice download link in the email.
-      // Token is passed in from the caller so we don't have to import crypto here.
-      const invoiceLink = data.invoiceUrl
-        ? `<p style="margin-top:16px;font-size:13px;">
-             Your order invoice:
-             <a href="${esc(data.invoiceUrl)}" style="color:#8B2E2A;text-decoration:underline;">Download or print invoice →</a>
-           </p>`
-        : '';
+      const number = String(data.orderNumber);
+      const url = PROD_URL + '/help/track?order=' + encodeURIComponent(number);
+      const firstName = String(data.firstName || data.customerName || '').trim().split(/\s+/)[0];
+      const greeting = firstName && !/^(customer|guest|user)$/i.test(firstName) ? 'Dear ' + esc(firstName) + ',' : 'Hello,';
+      const total = data.totalPaise != null ? formatINR(data.totalPaise) : '';
+      const paid = event === 'ORDER_CONFIRMED';
+      const payment = paid
+        ? (total ? 'We’ve received your payment of ' + total + '.' : 'We’ve received your payment.')
+        : (total ? total + ' is payable on delivery.' : 'You chose cash on delivery.');
+      const invoice = data.invoiceUrl ? '<p><a href="' + esc(data.invoiceUrl) + '">View or print your invoice</a></p>' : '';
+      const items = data.itemsSummary ? '<p><strong>Your pieces</strong><br>' + esc(data.itemsSummary) + '</p>' : '';
       return {
-        subject: `Payment confirmed · invoice for ${esc(data.orderNumber)}`,
-        html: wrap(block(
-          'PAYMENT CONFIRMED',
-          'Thank you.',
-          `<p>Your payment for order <strong>${esc(data.orderNumber)}</strong> has been confirmed. We're preparing it for dispatch.</p>${invoiceLink}`,
-          { href: `${PROD_URL}/account?tab=orders`, label: 'VIEW ORDER & INVOICE' },
-        )),
-        smsText: `NEEJEE: Payment confirmed for ${esc(data.orderNumber)}. Invoice & tracking on your account.`,
+        subject: 'Your Neejee order ' + number + ' is confirmed',
+        html: wrap(block('ORDER CONFIRMATION', greeting,
+          '<p>Thank you for choosing Neejee. Your order <strong>' + esc(number) + '</strong> is confirmed. ' + payment + '</p>' + items +
+          '<p>We hope you enjoy your selection. You can follow your order below, from preparation to delivery. If you need a hand, write to <a href="mailto:hello@neejee.com">hello@neejee.com</a>.</p>' +
+          '<p>Warmly,<br>The Neejee team</p>' + invoice,
+          { href: esc(url), label: 'TRACK MY ORDER' })),
+        smsText: 'NEEJEE: Thank you for your order ' + number + '. ' + payment + ' Track your order: ' + url,
       };
     }
     case 'ORDER_SHIPPED': {

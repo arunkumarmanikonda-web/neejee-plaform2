@@ -1,6 +1,8 @@
 // v26.3f — Customer-facing order details page.
 // Reached via /o/<orderNumber> short URL from SMS, or directly.
 // Requires authenticated session (customer's own order).
+import { customerProgress } from '@/lib/shipping/customer-progress';
+import { OrderProgress } from '@/components/order/OrderProgress';
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -73,6 +75,7 @@ export default async function OrderDetailsPage(
 
         <div className="madder-divider mt-8 mb-10" />
 
+        <OrderProgress progress={customerProgress(order)} />
         <section className="space-y-4">
           {order.items.map((item: any) => (
             <div key={item.id} className="flex gap-4 py-4 border-b border-mitti/15">
@@ -113,18 +116,6 @@ export default async function OrderDetailsPage(
             <span>Total</span><span>{fmtINR(order.total)}</span>
           </div>
         </section>
-
-        {(order.status === 'SHIPPED' || order.status === 'OUT_FOR_DELIVERY') && order.trackingUrl && (
-          <section className="mt-10 p-6 bg-beige text-center">
-            <p className="label text-madder mb-3">SHIPMENT</p>
-            <p className="font-body text-kohl mb-4">
-              AWB {order.awbNumber} via {order.courier || 'courier partner'}
-            </p>
-            <a href={order.trackingUrl} target="_blank" rel="noopener" className="btn-primary inline-block">
-              Track shipment
-            </a>
-          </section>
-        )}
 
         {order.userId === session.id && <OrderReturns orderNumber={order.orderNumber} />}
         {isOwner && !order.userId && <Link href="/help/track" className="btn-secondary mt-8 inline-flex">Look up this guest order for returns</Link>}

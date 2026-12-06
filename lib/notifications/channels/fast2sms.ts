@@ -199,6 +199,15 @@ export const fast2smsAdapter: ChannelAdapter = {
     let messageId = templateIdForEvent(d.event);
     let variables = varOrderForEvent(d.event);
     let templateSender = senderId;
+    // The linked receipt uses a registered fixed URL prefix and repeats the
+    // order reference in its last slot. Activate only with its Fast2SMS ID.
+    const linkedReceipt = d.templateName === 'checkout_receipt'
+      && ['ORDER_PLACED', 'ORDER_CONFIRMED'].includes(d.event)
+      && firstEnv('FAST2SMS_TPL_CHECKOUT_TRACKING');
+    if (linkedReceipt) {
+      messageId = linkedReceipt;
+      variables = ['firstName', 'orderNumber', 'orderNumber'];
+    }
     if (!messageId) {
       const {getTemplate,mapNotificationToSmsEvent} = await import('@/lib/sms-registry');
       const event = mapNotificationToSmsEvent(d.event) || (d.event.startsWith('CART_') ? 'abandoned_cart' : null);

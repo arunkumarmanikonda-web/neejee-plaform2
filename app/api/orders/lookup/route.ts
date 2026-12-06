@@ -1,6 +1,7 @@
 // Guest order lookup: order number + exact checkout email are required before
 // issuing a tokenized invoice URL. Responses intentionally do not reveal which
 // part of the lookup failed.
+import { customerProgress } from '@/lib/shipping/customer-progress';
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
       where: { orderNumber },
       select: {
         id: true,
-        userId: true,
+        userId: true, status:true, pickupState:true, courier:true, awbNumber:true, trackingUrl:true, shiprocketShipmentId:true,
         orderNumber: true,
         guestEmail: true, checkoutEmail:true,
         user: { select: { email: true } },
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
     const token = invoiceTokenFor(order.id);
     const guestReturnAccess = body.returns === true && order.userId === null;
     const response = NextResponse.json({
-      guestReturnAccess,
+      guestReturnAccess, progress: customerProgress(order),
       url: `/api/orders/${encodeURIComponent(order.orderNumber)}/invoice?token=${encodeURIComponent(token)}`,
       orderNumber: order.orderNumber,
     }, { headers: { 'Cache-Control': 'private, no-store' } });
