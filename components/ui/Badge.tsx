@@ -42,12 +42,12 @@ export function Badge({badge,size='md'}:{badge:BadgeRecord;size?:Size}) {
     style={{width:px,height:px,color:colors[badge.key]||'#725640','--seal-paper':'#faf5e9'} as React.CSSProperties}>
     {badge.imageUrl?<img src={badge.imageUrl} alt={badge.label} width={px} height={px} className="h-full w-full object-contain"/>:
       <svg viewBox="0 0 72 72" width={px} height={px} role="img" aria-label={badge.label}>
-        <defs><path id={id+'a'} d="M 10,37 A 26,26 0 0,1 62,37"/><path id={id+'b'} d="M 13,43 A 25,25 0 0,0 59,43"/></defs>
+        <defs><path id={id+'a'} d="M 14,41 A 22.6,22.6 0 1,1 58,41"/><path id={id+'b'} d="M 13,43 A 25,25 0 0,0 59,43"/></defs>
         <path d={rosette} fill="var(--seal-paper)" stroke="currentColor" strokeWidth="1.3"/>
         <circle cx="36" cy="36" r="28.4" fill="none" stroke="currentColor" strokeWidth=".55"/>
         <circle cx="36" cy="36" r="18" fill="none" stroke="currentColor" strokeWidth=".55" strokeDasharray="1.5 2.6"/>
         <g fill="currentColor" fontFamily="Georgia,serif" textAnchor="middle">
-          <text fontSize={badge.label.length>18?'6.6':'7.4'} letterSpacing=".8"><textPath href={'#'+id+'a'} startOffset="50%">{badge.label.toUpperCase()}</textPath></text>
+          <text fontSize={badge.label.length>18?'5.8':'6.7'} letterSpacing=".6"><textPath href={'#'+id+'a'} startOffset="50%">{badge.label.toUpperCase()}</textPath></text>
           <text fontSize="6.8" letterSpacing="2"><textPath href={'#'+id+'b'} startOffset="50%">NEEJEE</textPath></text>
           <circle cx="10.8" cy="37.5" r="1"/><circle cx="61.2" cy="37.5" r="1"/>
         </g>
