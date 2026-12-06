@@ -17,7 +17,8 @@ import { StudioDoors } from '@/components/home/StudioDoors';
 import { studioHref } from '@/lib/studio';
 import { HeroCarousel } from '@/components/home/HeroCarousel';
 import { stockGroup } from '@/lib/catalog/ready-to-shop';
-import { resolveMedia } from '@/lib/catalog/media-read';
+import { dedupeMedia, resolveMedia } from '@/lib/catalog/media-read';
+import { isSourcePhoto } from '@/lib/catalog/raw-photo-reference';
 import { buildPricing } from '@/lib/catalog/pricing-read';
 import { publicProductWhere, readHomeCatalogue, homeProductCard } from '@/lib/home-catalogue';
 import { HomeCatalogue } from './HomeCatalogue';
@@ -143,12 +144,24 @@ async function getHomeData() {
       curated: edit.some(p => p.id === lead.id),
     } : null;
     const founder = edit.filter(p => p.id !== (spotlight && lead?.id)).slice(0, 4).map(homeProductCard);
+    const covers = dedupeMedia(catalogue.products.flatMap(piece=>piece.images.slice(0,1)));
+    const remaining = catalogue.products.flatMap(piece=>piece.images.slice(1));
+    const photoPool = dedupeMedia([...covers,...remaining]);
+    const reserved = new Set(heroBanner.flatMap(banner=>banner.image ? [banner.image] : []));
+    const available = photoPool.filter(src=>!reserved.has(src));
+    const heroBanners = heroBanner.flatMap(banner=>{
+      if (banner.image && !isSourcePhoto(banner.image)) return [banner];
+      // A shop-wide banner can show the current collection. An unrelated campaign needs its own artwork.
+      if (banner.ctaUrl && banner.ctaUrl!=='/products' && banner.ctaUrl!=='/products/') return [];
+      const image=available.shift();
+      return image ? [{...banner,image}] : [];
+    });
     const shown = new Set([spotlight && lead?.id, ...founder.map(p => p.id)]);
     return {
       spotlight, homeLead: Boolean(lead && (lead.category.path?.split('/')[0]==='home' || /^home($|-)/.test(lead.category.slug))), spotlightCard: spotlight && lead ? homeProductCard(lead) : null, founder, saree, suit,
       catalogue,
       newArrivals: catalogue.products.filter(p => !shown.has(p.id)).slice(0, 4),
-      heroBanners: heroBanner,
+      heroBanners,
       founderNoteTitle,
       founderNoteBody,
       founderNoteAlign,
