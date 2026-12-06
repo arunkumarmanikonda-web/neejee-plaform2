@@ -167,7 +167,11 @@ export async function generateAwb(shipmentId:string):Promise<Waybill> {
       if (res.status===401) cachedToken=null;
       return {ok:false,safeToRetry:true,error:'Shipment saved. The carrier rejected the waybill request. Retry this shipment later.'};
     }
-    return {ok:false,safeToRetry:false,error:'Shipment saved. Check its AWB in Shiprocket, then reconcile the waybill.'};
+    const reason=data?.message || data?.response?.data?.awb_assign_error || data?.response?.message;
+    if((data?.awb_assign_status===0 || data?.awb_assign_status==='0') && typeof reason==='string' && reason.trim()) {
+      return {ok:false,safeToRetry:true,error:'Shiprocket could not assign a waybill. '+reason.trim().slice(0,200)};
+    }
+    return {ok:false,safeToRetry:false,error:'Waybill assignment is unconfirmed. Use Check Shiprocket status before retrying.'};
   } catch {
     return {ok:false,safeToRetry:false,error:'Shipment saved. Check whether Shiprocket assigned an AWB before retrying.'};
   }
