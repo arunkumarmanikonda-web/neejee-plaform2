@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
-import { CatalogueGrid, ProductCard, type ProductCardData } from '@/components/product/ProductCard';
+import { CatalogueGrid, ProductCard } from '@/components/product/ProductCard';
 import { editLead, homeEditPieces } from '@/lib/shop-edit-catalog';
 import { shopEdits } from '@/lib/shop-edits';
 import { HomePrint, homeStudyIds } from '@/components/home/HomePrint';
@@ -19,30 +19,10 @@ import { HeroCarousel } from '@/components/home/HeroCarousel';
 import { stockGroup } from '@/lib/catalog/ready-to-shop';
 import { resolveMedia } from '@/lib/catalog/media-read';
 import { buildPricing } from '@/lib/catalog/pricing-read';
-import { isSoldOut } from '@/lib/fulfilment';
+import { publicProductWhere, readHomeCatalogue, homeProductCard } from '@/lib/home-catalogue';
+import { HomeCatalogue } from './HomeCatalogue';
 import { formatINR } from '@/lib/money';
 import type { Prisma } from '@prisma/client';
-
-
-
-
-function publicProductWhere(): Prisma.ProductWhereInput {
-  return {
-    status: 'ACTIVE',
-    takedownAt: null,
-    catalogueExclude: false,
-    category: {active:true,hidden:false},
-    OR: [
-      { catalogueStockVisibility: { in: ['SHOW_ALL', 'SHOW_EXACT', 'HIDE_STOCK'] } },
-      {
-        AND: [
-          { catalogueStockVisibility: { in: ['IN_STOCK_ONLY', 'LOW_STOCK_BADGE'] } },
-          { variants: { some: { inventory: { gt: 0 } } } },
-        ],
-      },
-    ],
-  };
-}
 
 async function getHomeData() {
   try {
@@ -55,7 +35,7 @@ async function getHomeData() {
       { cataloguePinHero: true }, { catalogueFeatured: true }, { catalogueEditorial: true },
       { badges: { hasSome: ["FOUNDER'S EDIT", 'FOUNDERS_EDIT'] } },
     ] };
-    const [lead,edit,arrivals]=await Promise.all([
+    const [lead,edit,catalogue]=await Promise.all([
       prisma.product.findFirst({
       where: { AND: [
         publicWhere,
@@ -77,12 +57,8 @@ async function getHomeData() {
       take: 8,
       include: media,
     }),
-      prisma.product.findMany({
-      where: publicWhere,
-      take: 12,
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      include: media,
-    })]);
+      readHomeCatalogue(),
+    ]);
 
     const [saree,suit]=await Promise.all([editLead(shopEdits[0]),editLead(shopEdits[1])]);
 
@@ -150,24 +126,6 @@ async function getHomeData() {
       }
     }
 
-    type HomeProduct = (typeof arrivals)[number];
-    const mapCard = (p: HomeProduct): ProductCardData => {
-      const media = resolveMedia(p);
-      const photos = [...new Set([media.approvedPrimaryImage, ...media.approvedGallery].filter((src): src is string => Boolean(src)))];
-      return {
-        id:p.id,slug:p.slug,name:p.name,shortName:p.shortName,poeticLine:p.poeticLine,
-        technique:p.technique,state:p.state,colours:[...new Set(p.variants.flatMap(v=>v.color && v.inventory>0?[v.color]:[]))],
-        material:p.material, craft:p.craft, region:p.region, mrp:p.mrp, sellingPrice: p.sellingPrice,
-        salePrice: p.salePrice, saleStartsAt: p.saleStartsAt, saleEndsAt: p.saleEndsAt,
-        images: photos,
-        buyable: (!p.catalogueCtaMode || p.catalogueCtaMode === 'SHOP_NOW') && p.fulfilmentMode !== 'PREORDER' && !isSoldOut(p) && p.variants.some(v => v.inventory > 0),
-        badges: p.badges, aiTryOnEligible: p.aiTryOnEligible && photos.length > 0,
-        inventory: p.catalogueStockVisibility === 'SHOW_ALL'
-          ? p.variants.reduce((sum, v) => sum + v.inventory, 0)
-          : null,
-      };
-    };
-
     const picture = lead && resolveMedia(lead).approvedPrimaryImage;
     const spotlight = lead && picture ? {
       title: lead.name,
@@ -184,11 +142,12 @@ async function getHomeData() {
       href: `/products/${encodeURIComponent(lead.slug)}`,
       curated: edit.some(p => p.id === lead.id),
     } : null;
-    const founder = edit.filter(p => p.id !== (spotlight && lead?.id)).slice(0, 4).map(mapCard);
+    const founder = edit.filter(p => p.id !== (spotlight && lead?.id)).slice(0, 4).map(homeProductCard);
     const shown = new Set([spotlight && lead?.id, ...founder.map(p => p.id)]);
     return {
-      spotlight, homeLead: Boolean(lead && (lead.category.path?.split('/')[0]==='home' || /^home($|-)/.test(lead.category.slug))), spotlightCard: spotlight && lead ? mapCard(lead) : null, founder, saree, suit,
-      newArrivals: arrivals.filter(p => !shown.has(p.id)).slice(0, 4).map(mapCard),
+      spotlight, homeLead: Boolean(lead && (lead.category.path?.split('/')[0]==='home' || /^home($|-)/.test(lead.category.slug))), spotlightCard: spotlight && lead ? homeProductCard(lead) : null, founder, saree, suit,
+      catalogue,
+      newArrivals: catalogue.products.filter(p => !shown.has(p.id)).slice(0, 4),
       heroBanners: heroBanner,
       founderNoteTitle,
       founderNoteBody,
@@ -199,7 +158,7 @@ async function getHomeData() {
     console.warn('[home] DB query failed:', e.message);
     return {
       spotlight: null, homeLead:false, spotlightCard: null,
-      founder: [],
+      catalogue:null, founder: [],
       newArrivals: [],
       saree:null, suit:null,
       heroBanners: [],
@@ -245,20 +204,7 @@ export async function FashionStorefront({review=false}:{review?:boolean}) {
         <StudioDoors roomPiece={data.spotlight?.roomHref ? data.spotlight.slug : undefined} wearable={data.saree?.mirror ? data.saree.slug : data.suit?.mirror ? data.suit.slug : undefined}/>
         {(data.heroBanners.length>0) && <HeroCarousel banners={data.heroBanners} spotlight={null}/>}
 
-        {data.founder.length > 0 && (
-          <section className="max-w-8xl mx-auto px-6 lg:px-12 py-20">
-            <div className="flex items-baseline justify-between mb-10">
-              <div>
-                <h2 className="font-display text-4xl lg:text-5xl text-kohl mt-2">Nidhi’s picks</h2>
-              </div>
-              <Link href="/products" className="font-ui text-xs tracking-widest text-madder">SHOP ALL PIECES</Link>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 lg:gap-8">
-              {data.founder.slice(0, 4).map((p) => <ProductCard key={p.id} product={p} />)}
-            </div>
-          </section>
-        )}
-
+        <HomeCatalogue key={data.catalogue?.products.map(p => p.id).join(',')} initial={data.catalogue}/>
 
         <div className="house-letter">
           <figure><img src="/brand/journey-loom.webp" loading="lazy" alt="Coloured bobbins at a handloom in Varanasi"/><figcaption>Varanasi, 2011 · <a href="https://commons.wikimedia.org/wiki/File:Silk_Looms,_Varanasi.jpg">Dan Ruth</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a> · cropped</figcaption></figure>

@@ -195,3 +195,5 @@
 .loom-swatch-tab img{display:block;width:30px;height:30px;object-fit:cover}
 .loom-card .loom-swatch-tab:focus-visible{outline:2px solid #8b3b50;outline-offset:2px}
 @media(max-width:600px){.loom-card .loom-swatch-tab{left:.35rem;bottom:2.75rem;font-size:.72rem;gap:.28rem;min-height:40px;padding:3px .4rem 3px 3px}.loom-swatch-tab img{width:24px;height:24px}}
+
+#full-catalogue .loom-card .nj-photo{aspect-ratio:4/3}

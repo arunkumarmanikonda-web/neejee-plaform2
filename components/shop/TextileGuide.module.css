@@ -1,27 +1,19 @@
-.guide {position:relative;margin:3rem 0 1.5rem;padding-top:1.6rem;border-top:1px solid #c8baaa;color:#462a33;scroll-margin-top:10rem}
+.guide {position:relative;margin:2.2rem 0 1rem;padding:1rem 0 1.4rem;border-block:1px solid var(--house-hairline,#cfbfaa);color:var(--house-ink,#322a24);scroll-margin-top:10rem}
+.guide summary {display:list-item;width:fit-content;cursor:pointer;font:500 1.5rem/1.25 var(--font-body),Georgia,serif}
 .anchor {position:absolute;top:0;scroll-margin-top:10rem}
-.guide h2,.copy h3 {margin:0;font:500 clamp(2rem,4vw,3rem)/1.1 var(--font-display),Georgia,serif}
-.intro,.cue,.copy p,.search,.foot,.close,.shop {font:400 .96rem/1.5 var(--font-ui),sans-serif}
-.intro {margin:.5rem 0 1.15rem;color:#60524b}
-.grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.35rem .95rem}
-.card {text-align:left;display:flex;flex-direction:column;align-items:stretch;min-width:0;background:transparent;color:inherit}
-.frame {display:block;aspect-ratio:4/3;background:#e6ded1;overflow:hidden;border-radius:3px}
-.frame img,.detail>img {width:100%;height:100%;object-fit:cover;display:block}
-.card strong {font:500 clamp(1.25rem,2.3vw,1.7rem)/1.2 var(--font-display),Georgia,serif;margin-top:.5rem}
-.card:hover strong,.link,.creditLink {text-decoration:underline;text-underline-offset:.22em}
-.cue {color:#65564e;font-size:.88rem}
-.search {display:grid;max-width:30rem;gap:.25rem;margin:0 0 1rem}
-.search input {width:100%;background:#fffdf8;border:1px solid #a6988b;padding:.7rem .8rem;color:#322724}
-.foot {margin-top:1.1rem;display:flex;align-items:center;gap:1.5rem}
-.more,.shop {display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:1px solid #65434c;padding:.45rem 1.05rem;border-radius:3px}
-.creditLink {color:#695c54;font-size:.8rem}
-.dialog {margin:auto;padding:0;width:min(32rem,calc(100% - 2rem));max-height:82dvh;background:#fcf8ef;color:#432a34;border:0;border-radius:5px;overscroll-behavior:contain}
-.dialog::backdrop {background:#21151bc2}
-.detail {position:relative}
-.detail>img {height:auto;aspect-ratio:1.7;max-height:40dvh}
-.close {position:absolute;right:.7rem;top:.7rem;min-height:44px;padding:.4rem .95rem;border-radius:3rem;background:#fffaf1;color:#322228;box-shadow:0 1px 6px #321b2524}
-.copy {padding:1.2rem clamp(1rem,4vw,1.8rem) 1.5rem}
-.copy p {margin:.65rem 0 1.15rem;color:#4e433e}
-.shop {color:#fffaf1;background:#522c39}
-.guide :focus-visible,.dialog :focus-visible {outline:3px solid #985347;outline-offset:3px}
-@media(max-width:650px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem .7rem}.cue{font-size:.83rem}.guide{margin-top:2rem}}
+.search {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem .9rem;margin:1.1rem 0;font:500 .95rem/1.45 var(--font-ui),sans-serif}
+.search input {width:min(100%,19rem);border:1px solid #af9e88;border-radius:3px;color:#362e26;background:#fffcf4;padding:.65rem .8rem}
+.grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.42rem clamp(.9rem,1.8vw,2rem);margin:0}
+.entry {display:grid;grid-row:span 4;grid-template-rows:subgrid;min-width:0;margin-top:.8rem;padding-bottom:.7rem;text-align:start}
+.entry dt {grid-row:span 2;display:grid;grid-template-rows:subgrid}
+.frame {display:block;width:100%;aspect-ratio:2/1;overflow:hidden;background:#e6ded1}
+.frame img {display:block;width:100%;height:100%;object-fit:cover}
+.name {font:500 clamp(1.18rem,1.6vw,1.6rem)/1.2 var(--font-body),Georgia,serif}
+.name small,.description,.region {font:400 .92rem/1.5 var(--font-ui),sans-serif}
+.name small {color:#685a4d;font-size:.8rem}
+.entry dd {margin:0}
+.region {color:#685444}
+.guide :focus-visible {outline:2px solid #7c3c47;outline-offset:3px}
+@media(max-width:1099px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:699px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.search{align-items:flex-start;flex-direction:column}.description,.region{font-size:.875rem}.frame{aspect-ratio:3/2}}
+@media(max-width:399px){.grid{grid-template-columns:1fr}.frame{aspect-ratio:2.5}}
