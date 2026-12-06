@@ -4,7 +4,7 @@ import { submitStudioTask } from '@/lib/ai';
 import { makeStyleImage, openAiStyleAvailable } from '@/lib/ai/openai-image';
 import { falKey } from '@/lib/ai/fal-key';
 import { buildGallery, type GalleryRecipe, type GallerySpec } from './gallery-plan';
-import { buildFullPrompt } from './preserve-prompts';
+import { buildFullPrompt, catalogueShade } from './preserve-prompts';
 import { PHOTO_STUDIO_MODEL } from './model';
 import {providerPhoto,saveStudioPreview} from '@/lib/catalog/raw-photo-storage';
 import { storeStudioImage } from './store-image';
@@ -90,7 +90,8 @@ async function advanceShot(shot:Shot, spec:GallerySpec, prompt:string, folder:st
 }
 
 export async function advanceGallery(id:string) {
-  const job=await prisma.aiPhotoJob.findUniqueOrThrow({where:{id},include:{product:{select:{name:true,craft:true}},variant:{select:{color:true,material:true,size:true}}}});
+  const job=await prisma.aiPhotoJob.findUniqueOrThrow({where:{id},include:{product:{select:{name:true,craft:true,variants:{select:{color:true}}}},variant:{select:{color:true,material:true,size:true}}}});
+  const shade=catalogueShade(job.variant?.color,job.product?.variants);
   const spec=job.gallerySpec as unknown as GallerySpec;
   const result=(n:number,failed:number)=>({ok:n>0,variantCount:n,failedCount:failed});
   if (!['QUEUED','RUNNING'].includes(job.status)) return result(await prisma.aiPhotoVariant.count({where:{jobId:id}}),0);
@@ -109,7 +110,7 @@ export async function advanceGallery(id:string) {
   const folder=job.productId?'products/'+job.productId+'/creatives':'catalogue-photography';
   await Promise.all(shots.map(shot=>{
     const recipe=shot.recipe as unknown as GalleryRecipe;
-    const prompt=buildFullPrompt({composition:recipe.composition,productName:job.product?.name,craft:job.product?.craft,
+    const prompt=buildFullPrompt({catalogueShade:shade,composition:recipe.composition,productName:job.product?.name,craft:job.product?.craft,
       strategyKey:job.strategy,stylePreset:'editorial',regenerationFeedback:[job.variant?.color,job.variant?.material,job.regenerationFeedback].filter(Boolean).join('. ')});
     return advanceShot(shot,spec,prompt,folder);
   }));
@@ -125,7 +126,7 @@ export async function advanceGallery(id:string) {
     const variants=await prisma.aiPhotoVariant.findMany({where:{jobId:id}});
     const candidates=ready.flatMap(s=>{const v=variants.find(v=>v.id===s.id);return v?[{id:v.id,url:v.url,label:v.sceneNote||'',sceneType:v.sceneType}]:[];});
     const refs=[...new Set([job.sourceImageUrls[0],...spec.features.map(f=>f.url),...job.sourceImageUrls])].filter(Boolean);
-    const review=candidates.length?await reviewGallery(refs,candidates):{status:'unavailable',cover:null,items:[]};
+    const review=candidates.length?await reviewGallery(refs,candidates,shade):{status:'unavailable',cover:null,items:[]};
     await prisma.aiPhotoJob.update({where:{id},data:{galleryReview:review,status:failed.length?'FAILED':'COMPLETED',completedAt:new Date(),
       errorMessage:failed.length?ready.length+' of '+states.length+' views saved. '+(failed[0]?.error||'Review missing views.') :null}});
   } else if (job.galleryReview && job.updatedAt < expired()) {

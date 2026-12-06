@@ -69,3 +69,18 @@ test('a home collection alias becomes a physical merchandise title when the cate
   assert.equal(item.name,'Amber glass lamp');
   assert.equal(item.shortName,'Diya');
 });
+
+test('a shopper rewrite validates search copy and protects honest colour information',async()=>{
+  const {resolveSearchCopy}=await import('../../lib/catalog/product-narrative');
+  const {shopperCopy}=await import('../../lib/catalog/shopper-copy');
+  const {catalogueShade,buildFullPrompt}=await import('../../lib/ai-photo-studio/preserve-prompts');
+  const e={name:'Copper-gold Chanderi saree',categoryName:'Sarees',colour:'Copper-gold',border:'deep pink border'};
+  const d=resolveProductNarrative(e);
+  assert.deepEqual(resolveSearchCopy(e,d,{seoTitle:e.name,seoDesc:'The original photographs show a deep pink border.'}),{seoTitle:e.name,seoDesc:'A deep pink border.'});
+  assert.deepEqual(resolveSearchCopy(e,d,{seoDesc:'Certified pure silk from Delhi.'}),{});
+  assert.equal(shopperCopy('The fabric appears lighter in the current studio images.'),'The fabric appears lighter in the current studio images.');
+  assert.equal(shopperCopy('A brass photo frame measures 12.5 cm.'),'A brass photo frame measures 12.5 cm.');
+  assert.equal(catalogueShade(null,[{color:'Red'},{color:'Blue'}]),'');
+  const shade=catalogueShade(null,[{color:'Deep copper-gold'}]);
+  assert.match(buildFullPrompt({catalogueShade:shade,composition:'Full drape.'}),/Deep copper-gold/);
+});

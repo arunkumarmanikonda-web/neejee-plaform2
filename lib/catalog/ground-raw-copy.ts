@@ -1,3 +1,4 @@
+import { shopperCopy } from './shopper-copy';
 import { copyFields } from './raw-copy-fields';
 import type { PieceFacts } from './piece-notes';
 
@@ -25,7 +26,7 @@ function supportedSentence(sentence:string, notes:string) {
 }
 
 function supportedText(value:string, notes:string) {
-  return value.split(/(?<=[.!?])\s+/u)
+  return shopperCopy(value).split(/(?<=[.!?])\s+/u)
     .map(part => part.trim()).filter(part => supportedSentence(part,notes)).join(' ');
 }
 
@@ -65,8 +66,9 @@ export function groundedRawCopy(result:Record<string,unknown>, notes:string, cat
 
 export function groundedRawFacts(facts:PieceFacts, notes:string) {
   for (const key of Object.keys(facts) as (keyof PieceFacts)[]) {
-    const value = facts[key]!;
-    if (!supportedSentence(value,notes) || (quotedFacts.includes(key) && !recorded(notes,value))) delete facts[key];
+    const value = shopperCopy(facts[key]!);
+    if (!value || !supportedSentence(value,notes) || (quotedFacts.includes(key) && !recorded(notes,value))) delete facts[key];
+    else facts[key] = value;
   }
   return facts;
 }
