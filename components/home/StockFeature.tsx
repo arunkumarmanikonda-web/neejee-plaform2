@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { catalogueViews, TileGallery } from '@/components/product/TileGallery';
+import { TileGallery } from '@/components/product/TileGallery';
+import { catalogueViews } from '@/lib/catalog/photo-views';
 import { TileAdd } from '@/components/product/TileAdd';
 import { buildPricing } from '@/lib/catalog/pricing-read';
 import { formatINR } from '@/lib/money';

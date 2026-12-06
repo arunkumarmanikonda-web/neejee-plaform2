@@ -8,12 +8,7 @@ import { usePhotoPlayback } from '@/components/gallery/usePhotoPlayback';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import './tile-gallery.css';
 
-export type PieceView = { src: string; label: string; focus?: string; zoom?: number };
-
-export function catalogueViews(images: string[]): PieceView[] {
-  const photos = [...new Set(images.filter(Boolean))];
-  return photos.map((src,i) => ({ src, label: photos.length === 1 ? 'Product photograph' : i ? 'Photo ' + (i+1) : 'Full view' }));
-}
+import type { PieceView } from '@/lib/catalog/photo-views';
 
 export function TileGallery({name, views, href, onOpen, children, detailView, eager = false, initialView = 0, autoCount = views.length}: {
   name:string; views:PieceView[]; href?:string; onOpen?:(index:number)=>void; children?:ReactNode; detailView?: { index:number; label:string }; eager?:boolean; initialView?:number; autoCount?:number;
