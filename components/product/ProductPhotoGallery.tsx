@@ -12,9 +12,9 @@ export function ProductPhotoGallery({product, galleryImages, activeImage, setAct
   const playback=usePhotoPlayback(galleryImages.length, activeImage, setActiveImage, {intervalMs:9000});
   return (
     <div {...playback.regionProps} role="group" aria-label={product.name+' photographs'} aria-roledescription="carousel">
-          <div className="aspect-[4/5] bg-beige relative overflow-hidden">
+          <div className={(galleryImages.length === 1 ? "aspect-[3/2]" : "aspect-[4/5]")+" bg-beige relative overflow-hidden"}>
             {galleryImages?.[activeImage] ? (
-              <Image src={galleryImages[activeImage]} alt={[product.name,product.galleryLabels?.[galleryImages[activeImage]]].filter(Boolean).join(' · ')} fill priority sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" />
+              <Image src={galleryImages[activeImage]} alt={[product.name,product.galleryLabels?.[galleryImages[activeImage]]].filter(Boolean).join(' · ')} fill priority sizes="(min-width:1024px) 50vw, 100vw" className={galleryImages.length === 1 ? "object-contain" : "object-cover"} />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-mitti italic">Studio photography coming soon</div>
             )}
