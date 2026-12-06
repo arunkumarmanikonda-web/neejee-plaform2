@@ -6,6 +6,7 @@
 //
 // Bare roots are a hardcoded map (small, stable, known SEO surface).
 // /categories/* renames are DB-driven via CategoryRedirect table.
+import {isSourcePhoto} from './lib/catalog/raw-photo-reference';
 import { NextResponse, NextRequest } from 'next/server';
 
 const TRAILING_SLASH = /\/+$/;
@@ -59,6 +60,11 @@ const BARE_ROOT_REDIRECTS: Record<string, string> = {
 
 export async function middleware(request: NextRequest) {
   const { pathname, origin } = request.nextUrl;
+  if (pathname==='/_next/image' || pathname==='/_vercel/image') {
+    const target=request.nextUrl.searchParams.get('url');
+    if (isSourcePhoto(target)) return new NextResponse(null,{status:410,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex, noimageindex'}});
+    return NextResponse.next();
+  }
   if (request.cookies.get('neejee_collection_preview')?.value === '1') {
     if (pathname === '/') {
       const url = request.nextUrl.clone();
@@ -137,7 +143,7 @@ export async function middleware(request: NextRequest) {
 // Bare roots are listed individually so unrelated requests skip the middleware entirely (zero overhead).
 export const config = {
   matcher: [
-    '/', '/payment', '/api/checkout/:path*', '/api/razorpay/:path*', '/api/cart/:path*',
+    '/_next/image', '/_vercel/image', '/', '/payment', '/api/checkout/:path*', '/api/razorpay/:path*', '/api/cart/:path*',
 
     '/categories/:path*',
     '/admin/taxonomy/ai',

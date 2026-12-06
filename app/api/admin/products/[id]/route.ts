@@ -397,7 +397,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       if (!saved.count) throw new Error('This draft changed while you reviewed it. Refresh before publishing.');
       if (selections.length) await applyApprovedVariantsToProduct(intakeJobId(existing.id),selections,user!.id,tx);
       return tx.product.findUniqueOrThrow({where:{id:existing.id},include});
-    }) : await prisma.product.update({where:{id:existing.id},data,include});
+    },{timeout:45000}) : await prisma.product.update({where:{id:existing.id},data,include});
 
     if (publishing) {
       revalidatePath('/');

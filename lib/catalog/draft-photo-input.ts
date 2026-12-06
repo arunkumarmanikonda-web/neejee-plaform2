@@ -1,11 +1,11 @@
 import sharp from 'sharp';
-import { rawPhotoPath } from './raw-photo-reference';
+import { rawPhotoPath,studioPreviewPath } from './raw-photo-reference';
 import { fetchCatalogueUpload, storagePathFromPublicUrl } from '@/lib/storage';
 
 const maxBytes = 15 * 1024 * 1024;
 
 async function preview(url: string) {
-  const rawPath=rawPhotoPath(url);
+  const rawPath=rawPhotoPath(url) || studioPreviewPath(url);
   if (!rawPath && !storagePathFromPublicUrl(url)?.startsWith('products/')) throw new Error('invalid_photo');
   const response = rawPath ? await fetchCatalogueUpload('raw/'+rawPath) : await fetch(url, {redirect:'error', cache:'no-store', signal:AbortSignal.timeout(15000)});
   if (!response.ok || !response.body || Number(response.headers.get('content-length')) > maxBytes) throw new Error('photo_unavailable');

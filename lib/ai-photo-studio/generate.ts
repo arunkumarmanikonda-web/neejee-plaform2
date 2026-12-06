@@ -14,7 +14,7 @@ import type { Prisma } from '@prisma/client';
 //   - It still respects aspect ratio + composition prompts
 
 import { bannerJobId, draftBannerId, intakeJobId, rawBriefSlug, reviewedImages } from '@/lib/catalog/creation-intake';
-import {providerPhoto} from '@/lib/catalog/raw-photo-storage';
+import {providerPhoto,publishStudioPreview} from '@/lib/catalog/raw-photo-storage';
 import { storeStudioImage } from './store-image';
 import { buildGallery, galleryFamily, readDirection } from './gallery-plan';
 import { advanceGallery } from './gallery-worker';
@@ -284,7 +284,9 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
   const cover=(job.galleryReview as unknown as GalleryReview | null)?.cover;
   if (cover) approvedVariants.sort((a,b)=>Number(b.id===cover)-Number(a.id===cover));
   if (approvedVariants.length !== new Set(approvedVariantIds).size) throw new Error('An image does not belong to this photo job.');
-  const newImageUrls = reviewedImages(job.id, approvedVariants.map(v => v.url), await originalPhotos(job,transaction));
+  const promoted=await Promise.all(approvedVariants.map(v=>publishStudioPreview(v.url)));
+  const newImageUrls=reviewedImages(job.id,promoted,await originalPhotos(job,transaction));
+  if (!newImageUrls.length || newImageUrls.length!==promoted.length) throw Error('Select finished studio views for the listing.');
 
   const apply = async (tx:Prisma.TransactionClient) => {
     // Variant-scoped → write to Variant.images. Otherwise → Product.images.
@@ -331,7 +333,7 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
     for (let i = 0; i < approvedVariants.length; i++) {
       await tx.aiPhotoVariant.update({
         where: { id: approvedVariants[i].id },
-        data: { productImageIndex: i },
+        data: { productImageIndex: i, url:promoted[i] },
       });
     }
   };
