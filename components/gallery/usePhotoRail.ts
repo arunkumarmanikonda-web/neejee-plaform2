@@ -19,7 +19,8 @@ export function usePhotoRail(count: number, requested = 0) {
     const left = next * el.clientWidth;
     target.current = Math.abs(left - el.scrollLeft) > 1 ? next : null;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollTo({ left, behavior: reduce ? 'instant' : 'smooth' });
+    const wraps = Math.abs(el.scrollLeft / el.clientWidth - next) > 1.5;
+    el.scrollTo({ left, behavior: reduce || wraps ? 'instant' : 'smooth' });
   }, [count]);
   useEffect(() => {
     const el = track.current;
@@ -40,7 +41,7 @@ export function usePhotoRail(count: number, requested = 0) {
     if (action) action.focus({ preventScroll:true });
     keyboardFocus.current = null;
   }, [active]);
-  const step = (amount: number) => go((target.current ?? active) + amount);
+  const step = (amount: number) => go(((target.current ?? active) + amount + count) % count);
   function sync() {
     const el = track.current;
     if (!el || !el.clientWidth) return;

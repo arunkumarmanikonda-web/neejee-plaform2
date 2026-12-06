@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { usePhotoRail } from '@/components/gallery/usePhotoRail';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { PhotoControls } from '@/components/gallery/PhotoControls';
+import { usePhotoPlayback } from '@/components/gallery/usePhotoPlayback';
 import { ShareFind } from '@/components/product/ShareFind';
 import styles from './HeroCarousel.module.css';
 
@@ -43,19 +44,10 @@ export function HeroCarousel({ banners, spotlight }: { banners: HeroBanner[]; sp
   const { active, go } = rail;
   const piece = spotlight;
   const [photoIndex,setPhotoIndex]=useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [hover, setHover] = useState(false);
-
-  useEffect(() => {
-    if (!playing || hover || count < 2) return;
-    const timer = setTimeout(() => { if (active === count - 1) setPlaying(false); else go(active + 1); }, 7000);
-    return () => clearTimeout(timer);
-  }, [playing, hover, count, active, go]);
+  const playback = usePhotoPlayback(count, active, go, { intervalMs:9000, resumeAfterScroll:true });
 
   return (
-    <section aria-label="Featured at NEEJEE" aria-roledescription="carousel" className={styles.hero}
-      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      onFocusCapture={() => setPlaying(false)} onTouchStart={() => setPlaying(false)} onKeyDown={rail.onKeyDown}>
+    <section {...playback.regionProps} aria-label="Featured at NEEJEE" aria-roledescription="carousel" className={styles.hero} onKeyDown={rail.onKeyDown}>
       <div className="photo-rail" {...rail.props}>
       {piece && (
         <div data-slide="" className={styles.feature} aria-hidden={active!==0}
@@ -78,7 +70,7 @@ export function HeroCarousel({ banners, spotlight }: { banners: HeroBanner[]; sp
 
             </Link>
             {piece.gallery.length>1 && <div className={styles.film} aria-label="Photographs of the featured piece">
-              {piece.gallery.map((src,i)=><button type="button" key={src} aria-label={'View photograph '+(i+1)} aria-pressed={photoIndex===i} onClick={()=>{setPlaying(false);setPhotoIndex(i);}}>
+              {piece.gallery.map((src,i)=><button type="button" key={src} aria-label={'View photograph '+(i+1)} aria-pressed={photoIndex===i} onClick={()=>{setPhotoIndex(i);}}>
                 <img src={src} alt="" loading="lazy"/></button>)}
             </div>}
           </div>
@@ -100,12 +92,7 @@ export function HeroCarousel({ banners, spotlight }: { banners: HeroBanner[]; sp
       </div>
       {count > 1 && (
         <div className={styles.controls}>
-          <button type="button" aria-label="Previous feature" aria-disabled={active===0} onClick={() => rail.step(-1)}><ChevronLeft size={18} /></button>
-          <span aria-live={playing ? 'off' : 'polite'}>{active + 1} / {count}</span>
-          <button type="button" aria-label="Next feature" aria-disabled={active===count-1} onClick={() => rail.step(1)}><ChevronRight size={18} /></button>
-          <button type="button" aria-label={playing ? 'Pause slideshow' : 'Play slideshow'} onClick={() => {if (!playing && active===count-1) go(0);setPlaying(!playing);}}>
-            {playing ? <Pause size={15} /> : <Play size={15} />}
-          </button>
+          <PhotoControls name="Featured at NEEJEE" step={rail.step} playback={playback}/>
         </div>
       )}
     </section>

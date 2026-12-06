@@ -46,7 +46,14 @@ async function Collection({edit,searchParams}: {
   const review = await isCollectionPreview();
   const ids = review ? studyIdsFor(edit.slug) : [];
   const contact = ids.length ? await getPublicContact() : null;
-  const cover = data?.pieces.find(piece => piece.cover);
+  const pieces = data?.pieces ?? [];
+  const urls = new Set<string>();
+  const photos = [...pieces.map(p=>({src:p.cover,alt:p.name})), ...pieces.flatMap(p=>p.images.map(src=>({src,alt:p.name})))]
+    .flatMap(({src,alt})=>{
+      if (!src || urls.has(src)) return [];
+      urls.add(src);
+      return [{src,alt}];
+    }).slice(0,12);
   function url(c=colour, s=sort, page=1) {
     const q = new URLSearchParams();
     if(c) q.set('colour',c);
@@ -56,7 +63,7 @@ async function Collection({edit,searchParams}: {
     return '/edits/'+edit.slug+(q.size?'?'+q:'');
   }
   return <>
-    <ShopSign department={edit.slug} cover={cover?.cover} alt={cover?.name}/><div id="saree-collection" style={{scrollMarginTop:"10rem"}} className="nj-market house-shelf">
+    <ShopSign department={edit.slug} photos={photos}/><div id="saree-collection" style={{scrollMarginTop:"10rem"}} className="nj-market house-shelf">
     {data && data.total > 0 ? <section className="nj-shelf" aria-label="Shop the collection">
       <div className="nj-shelf-head"><div><h2>The collection</h2><p>{data.matches} {data.matches===1?'piece':'pieces'}</p></div></div>
       <div className="nj-tools"><div className="nj-filters" aria-label="Filter by colour"><Link href={url('')} aria-current={!colour}>All</Link>
