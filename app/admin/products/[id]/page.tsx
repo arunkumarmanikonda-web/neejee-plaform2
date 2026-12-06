@@ -131,7 +131,34 @@ export default function AdminProductEdit() {
 
   useEffect(() => { if (productId) load(); }, [productId]);
 
+  const [openingStock,setOpeningStock]=useState<Record<string,string>>({});
   const [approvedPhotoIds,setApprovedPhotoIds]=useState<string[]>([]);
+  useEffect(() => {
+    if (!product || !['queued','running'].includes(product.rawIntake?.copyAttempt)) return;
+    let cancelled=false;
+    const timer=setTimeout(async()=>{
+      try {
+        const response=await fetch('/api/admin/products/'+encodeURIComponent(product.id),{cache:'no-store'});
+        if (!response.ok || cancelled) return;
+        const {product:next}=await response.json();
+        if (!next || cancelled) return;
+        if (next.rawIntake?.copySource==='ai') {
+          setForm((current:any)=> {
+            const updated={...current};
+            for (const field of Object.keys(copyFields)) {
+              if ((current[field]??'')===(product[field]??'')) updated[field]=next[field]??'';
+            }
+            return updated;
+          });
+        }
+        setProduct(next);
+      } catch {
+        if (!cancelled) setProduct((current:any)=>({...current}));
+      }
+    },4500);
+    return ()=>{cancelled=true;clearTimeout(timer);};
+  },[product]);
+
   const [retryingCopy,setRetryingCopy]=useState(false);
   async function retryRawCopy() {
     setRetryingCopy(true);
@@ -171,7 +198,8 @@ export default function AdminProductEdit() {
       const res = await fetch(`/api/admin/products/${productId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(publish?{...form,status:'ACTIVE',publishReviewed:true,reviewedAt:product.updatedAt,approvedPhotoIds}:form),
+        body: JSON.stringify(publish?{...form,status:'ACTIVE',publishReviewed:true,reviewedAt:product.updatedAt,approvedPhotoIds,
+          openingStock:variants.filter(v=>openingStock[v.id]!==undefined && openingStock[v.id]!=='').map(v=>({id:v.id,previous:v.inventory,quantity:openingStock[v.id]}))}:form),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -411,11 +439,23 @@ export default function AdminProductEdit() {
           {product.rawIntake.suggestedCopy ? <button type="button" className="btn-outline mt-2" onClick={()=>{setForm((f:any)=>({...f,...product.rawIntake.suggestedCopy}));setSuccess('Suggested text loaded. Review the fields and save your changes.');}}>Load suggested text for review</button> :
           <button type="button" className="btn-outline mt-2" disabled={retryingCopy} onClick={retryRawCopy}>{retryingCopy ? 'Reading photographs…' : 'Generate copy from saved photos'}</button>}
         </div>}
+        {['DRAFT','PENDING_QC'].includes(product.status) && <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <PriceInput label="MRP" allowNull valuePaise={form.mrp} onChangePaise={v=>setForm((f:any)=>({...f,mrp:v||0}))}/>
+          <PriceInput label="Selling price" allowNull valuePaise={form.sellingPrice} onChangePaise={v=>setForm((f:any)=>({...f,sellingPrice:v||0}))}/>
+          {variants.map(v=><label key={v.id} className="font-ui text-sm">Opening stock on publish · {v.sku}
+            <input type="number" min="0" step="1" value={openingStock[v.id]??''} placeholder={String(v.inventory)} className="block border p-2 mt-1 w-full"
+              onChange={e=>setOpeningStock(values=>({...values,[v.id]:e.target.value}))}/>
+          </label>)}
+        </div>}
+        {['DRAFT','PENDING_QC'].includes(product.status) && <p className="mt-2 font-ui text-sm text-mitti">
+          Publishing uses {approvedPhotoIds.length ? approvedPhotoIds.length+' selected gallery views and the originals' : 'the saved product photos'}.
+          {variants.every(v=>Number(openingStock[v.id] || v.inventory)<=0) ? ' With zero stock, shoppers will see Sold out.' : ''}
+        </p>}
         <details className="mt-2 font-ui text-sm"><summary className="cursor-pointer">Raw notes and photographs</summary>
           <p className="whitespace-pre-wrap my-2">{product.rawIntake.notes}</p>
           <div className="flex flex-wrap gap-2">{product.rawIntake.originals?.map((url:string)=><a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Original product photograph" className="w-16 h-16 object-contain"/></a>)}</div>
         </details>
-        <div className="flex flex-wrap gap-3 mt-3">{(['CATALOGUE','SEO','PRICING','INVENTORY'] as const).map(t=><button key={t} type="button" className="btn-outline" onClick={()=>setTab(t)}>{t==='CATALOGUE' ? 'Review listing card' : t==='SEO' ? 'Review SEO' : t==='PRICING' ? 'Enter pricing' : 'Review variants and stock'}</button>)}</div>
+        <div className="flex flex-wrap gap-3 mt-3">{(['CATALOGUE','SEO','PRICING','INVENTORY'] as const).map(t=><button key={t} type="button" className="btn-outline" onClick={()=>setTab(t)}>{t==='CATALOGUE' ? 'Review listing card' : t==='SEO' ? 'Review SEO and search ads' : t==='PRICING' ? 'Enter pricing' : 'Review variants and stock'}</button>)}</div>
       </section>}
       {product.rawIntake?.includeBanner && <ProductIntakeStatus banner productId={product.id} openStudio={()=>setTab('IMAGES')}/>}
       {product.id.startsWith('njp_') && <ProductIntakeStatus selected={approvedPhotoIds} onSelect={['DRAFT','PENDING_QC'].includes(product.status)?setApprovedPhotoIds:undefined} productId={product.id} openStudio={()=>setTab('IMAGES')} />}

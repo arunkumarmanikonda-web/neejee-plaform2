@@ -1,3 +1,4 @@
+import {validStockQuantity} from '@/lib/catalog/variant-stock';
 import { revalidatePath } from 'next/cache';
 import { applyApprovedVariantsToProduct } from '@/lib/ai-photo-studio/generate';
 import { intakeJobId, rawBriefSlug } from '@/lib/catalog/creation-intake';
@@ -372,7 +373,15 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     const selections=publishing && Array.isArray(body.approvedPhotoIds)?body.approvedPhotoIds:[];
     if (selections.length && (!user || !requireRole(user,['ADMIN','SUPER_ADMIN'])))
       return NextResponse.json({error:'An administrator must approve generated photography.'},{status:403});
+    const openingStock=publishing && Array.isArray(body.openingStock)?body.openingStock:[];
+    if (openingStock.some((v:any)=>!v || typeof v.id!=='string' || !validStockQuantity(v.quantity) || !validStockQuantity(v.previous))) {
+      return NextResponse.json({error:'Enter non-negative whole numbers for opening stock.'},{status:400});
+    }
     const updated=publishing ? await prisma.$transaction(async tx=>{
+      for (const entry of openingStock) {
+        const change=await tx.variant.updateMany({where:{id:entry.id,productId:existing.id,inventory:Number(entry.previous)},data:{inventory:Number(entry.quantity)}});
+        if (!change.count) throw new Error('Stock changed while you reviewed this draft. Refresh before publishing.');
+      }
       const hasStock=await tx.variant.count({where:{productId:existing.id,inventory:{gt:0}}});
       if (!hasStock && (data.catalogueStockVisibility??existing.catalogueStockVisibility)==='IN_STOCK_ONLY') data.catalogueStockVisibility='HIDE_STOCK';
       const saved=await tx.product.updateMany({where:{id:existing.id,status:existing.status,updatedAt:body.reviewedAt ? new Date(body.reviewedAt) : existing.updatedAt,takedownAt:null},

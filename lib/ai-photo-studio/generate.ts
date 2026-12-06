@@ -248,7 +248,7 @@ export async function reapplyApprovedVariantsToProduct(jobId: string) {
 
   await prisma.product.update({
     where: { id: job.productId },
-    data: { images: newImageUrls },
+    data: { images: newImageUrls, cataloguePreferredImage:newImageUrls[0], catalogueImageApproved:true },
   });
   return {
     applied: sorted.length,
@@ -294,8 +294,18 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
     } else {
       await tx.product.update({
         where: { id: targetProductId },
-        data: { images: newImageUrls },
+        data: { images: newImageUrls, cataloguePreferredImage:newImageUrls[0], catalogueImageApproved:true },
       });
+    }
+
+    if (!job.variantId && job.gallerySpec && job.sourceImageUrls.length) {
+      const matching=await tx.variant.findMany({where:{productId:targetProductId,images:{hasSome:job.sourceImageUrls}},select:{id:true,images:true}});
+      for (const variant of matching) {
+        if (variant.images.every(url=>job.sourceImageUrls.includes(url))) await tx.variant.updateMany({
+          where:{id:variant.id,images:{equals:variant.images}},
+          data:{images:[...new Set([...approvedVariants.map(v=>v.url),...variant.images])]},
+        });
+      }
     }
 
     // Mark approved variants
@@ -306,7 +316,7 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
     });
     // Reject the rest
     const rejectedIds = job.variants
-      .filter(v => !approvedVariantIds.includes(v.id) && v.decision === 'PENDING')
+      .filter(v => !approvedVariantIds.includes(v.id) && (v.decision === 'PENDING' || v.decision === 'APPROVED'))
       .map(v => v.id);
     if (rejectedIds.length > 0) {
       await tx.aiPhotoVariant.updateMany({
