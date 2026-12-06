@@ -206,9 +206,9 @@ export async function postOrderToInvoice(
   const invoiceNumber = await nextInvoiceNumber('INV', issuedOn);
 
   const orderSaleType = classifyOrder(saleTypes);
-  const customerName  = order.user?.name || order.guestName || 'Walk-in customer';
-  const customerEmail = order.user?.email || order.guestEmail || null;
-  const customerPhone = order.user?.phone || null;
+  const customerName  = order.address?.name || order.guestName || order.user?.name || 'Walk-in customer';
+  const customerEmail = order.checkoutEmail || order.guestEmail || order.user?.email || null;
+  const customerPhone = order.address?.phone || order.user?.phone || null;
 
   // v23.40.11 — auto-resolve / auto-create a Customer profile so the order
   // flows into the AR customer ledger.

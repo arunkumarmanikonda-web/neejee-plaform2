@@ -172,3 +172,43 @@ export async function generateAwb(shipmentId:string):Promise<Waybill> {
     return {ok:false,safeToRetry:false,error:'Shipment saved. Check whether Shiprocket assigned an AWB before retrying.'};
   }
 }
+
+const carrierText=(value:unknown)=> typeof value==='string' || typeof value==='number' ? String(value).trim().slice(0,150) : '';
+const pickupDate=(value:unknown)=>{const date=carrierText(value);return /^20\d{2}[-/]\d\d[-/]\d\d/.test(date)?date:null;};
+
+export function readShipmentDetails(payload:any,shipmentId:string,carrierOrderId:string|null) {
+  const shipment=payload?.data;
+  if (!shipment || String(shipment.id ?? shipment.shipment_id)!==shipmentId ||
+      (carrierOrderId && shipment.order_id && String(shipment.order_id)!==carrierOrderId)) throw Error('Shiprocket returned a different shipment reference.');
+  const state=carrierText(shipment.status || shipment.shipment_status).toUpperCase().replace(/_/g,' ');
+  const awb=validAwb(shipment.awb || shipment.awb_code)?String(shipment.awb || shipment.awb_code):null;
+  const date=pickupDate(shipment.pickup_scheduled_date || shipment.pickup_scheduled_on);
+  const reference=carrierText(shipment.pickup_token_number)||null;
+  const pickupState=/CANCEL|PICKUP ERROR|PICKUP FAILED/.test(state)?'ISSUE'
+    : /PICKED UP|IN TRANSIT|^SHIPPED$|^DELIVERED$|OUT FOR DELIVERY/.test(state)?'COLLECTED'
+    : /PICKUP (RE)?SCHEDULED/.test(state)||date?'SCHEDULED'
+    : /PICKUP (QUEUE|REQUEST)/.test(state)||reference?'REQUESTED'
+    : awb || /^(NEW|INVOICED|AWB ASSIGNED|READY TO SHIP|PENDING)$/.test(state)?'NOT_CONFIRMED':'UNKNOWN';
+  return {carrierStatus:state || 'Status unavailable',awb,courier:carrierText(shipment.courier_name)||null,pickupState,pickupDate:date,pickupReference:reference};
+}
+
+export async function lookupShipment(shipmentId:string,carrierOrderId:string|null) {
+  const token=await getToken();
+  if(!token || !validShipmentId(shipmentId)) throw Error('Shiprocket lookup unavailable.');
+  const res=await fetch(SR_BASE+'/shipments/'+shipmentId,{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+  if(res.status===401) cachedToken=null;
+  if(!res.ok) throw Error('Shiprocket lookup returned HTTP '+res.status+'.');
+  return readShipmentDetails(await res.json(),shipmentId,carrierOrderId);
+}
+
+export async function requestCarrierPickup(shipmentId:string) {
+  const token=await getToken();
+  if(!token) throw Error('Shiprocket login failed before pickup could be requested.');
+  const res=await fetch(SR_BASE+'/courier/generate/pickup',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify({shipment_id:[Number(shipmentId)]}),signal:AbortSignal.timeout(12000),redirect:'error'});
+  const data=await res.json().catch(()=>null);
+  if(!res.ok || Number(data?.pickup_status)!==1) throw Error('Shiprocket did not confirm the pickup request. Refresh carrier status before retrying.');
+  const details=data.response?.data || data.response || {};
+  const date=pickupDate(details.pickup_scheduled_date || details.pickup_scheduled_on);
+  return {pickupState:date?'SCHEDULED':'REQUESTED',pickupDate:date,pickupReference:carrierText(details.pickup_token_number)||null};
+}

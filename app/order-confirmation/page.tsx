@@ -13,6 +13,8 @@ import { HouseHeading } from '@/components/checkout/HouseHeading';
 function ConfirmationInner() {
   const params = useSearchParams();
   const orderNumber = params.get('order') || params.get('id') || '';
+  const [hasAccount,setHasAccount]=useState(false);
+  useEffect(()=>{fetch('/api/me',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>setHasAccount(Boolean(data?.email))).catch(()=>{});},[]);
   const [status,setStatus] = useState<'loading'|'confirmed'|'lookup'>('loading');
   useEffect(()=>{
     const controller=new AbortController();
@@ -51,13 +53,14 @@ function ConfirmationInner() {
           <div className="madder-divider mt-6"></div>
 
           <div className="mt-6 space-y-3 font-body text-kohl/85">
-            <div className="flex gap-3"><Mail className="w-4 h-4 mt-1 text-mitti flex-shrink-0" aria-hidden="true" /><p>Your secure invoice and order confirmation are sent to the email used at checkout.</p></div>
-            <div className="flex gap-3"><MessageCircle className="w-4 h-4 mt-1 text-mitti flex-shrink-0" aria-hidden="true" /><p>Where messaging is enabled, delivery updates will follow on your verified contact channel.</p></div>
+            <div className="flex gap-3"><Mail className="w-4 h-4 mt-1 text-mitti flex-shrink-0" aria-hidden="true" /><p>Your confirmation email uses the address entered at checkout.</p></div>
+            <div className="flex gap-3"><MessageCircle className="w-4 h-4 mt-1 text-mitti flex-shrink-0" aria-hidden="true" /><p>If you selected SMS or WhatsApp, look for your confirmation on your checkout number.</p></div>
             <div className="flex gap-3"><Check className="w-4 h-4 mt-1 text-mitti flex-shrink-0" aria-hidden="true" /><p>Use your order number and checkout email to retrieve order documents securely.</p></div>
           </div>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-10">
+          <Link href={hasAccount?'/api/orders/'+encodeURIComponent(orderNumber)+'/invoice?auto=0':'/help/track?order='+encodeURIComponent(orderNumber)} target="_blank" className="btn-outline">VIEW INVOICE</Link>
           <Link href="/help/track" className="btn-outline">TRACK MY ORDER</Link>
           <Link href="/" className="btn-primary">CONTINUE FINDING</Link>
         </div>

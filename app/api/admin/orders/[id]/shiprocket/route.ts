@@ -46,7 +46,7 @@ export async function POST(_request:Request, props:{params: Promise<{id:string}>
         return {ok:false,safeToRetry:true,error:'Reconcile order charges before creating this shipment.'};
       return createShipment({
         orderNumber:order.orderNumber,orderDate:order.createdAt,
-        customerName:addr.name||order.user?.name||order.guestName||'Customer',customerEmail:order.user?.email||order.guestEmail||'',customerPhone:addr.phone,
+        customerName:addr.name||order.user?.name||order.guestName||'Customer',customerEmail:order.checkoutEmail||order.guestEmail||order.user?.email||'',customerPhone:addr.phone,
         billing:{address:[addr.line1,addr.line2].filter(Boolean).join(', '),city:addr.city,state:addr.state,pincode:addr.pincode},
         items:order.items.map(i=>({name:i.product.name,sku:i.variant?.sku||i.product.sku||i.productId,quantity:i.quantity,pricePaise:i.price,hsnCode:i.product.hsnCode||undefined})),
         totalPaise:order.total,discountPaise:discount,shippingPaise:order.shipping,giftWrapPaise:giftWrap,paymentMethod:method,

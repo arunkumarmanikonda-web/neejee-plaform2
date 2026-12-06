@@ -420,6 +420,7 @@ export interface RenderOptions {
   autoPrint?: boolean;
   hideToolbar?: boolean;
   backHref?: string;
+  downloadHref?:string;
 }
 
 export async function renderInvoiceHtml(inv: any, opts: RenderOptions = {}): Promise<string> {
@@ -473,7 +474,7 @@ ${
 <div class="nj-toolbar" data-noprint>
   <a class="nj-back" href="${esc(backHref)}">← Back</a>
   <div class="nj-actions">
-    <button class="nj-btn nj-btn-secondary" onclick="window.print()">Save PDF</button>
+    ${opts.downloadHref ? '<a class="nj-btn nj-btn-secondary" href="'+esc(opts.downloadHref)+'" download>Download PDF</a>' : '<button class="nj-btn nj-btn-secondary" onclick="window.print()">Save PDF</button>'}
     <button class="nj-btn" onclick="window.print()">Print</button>
   </div>
 </div>

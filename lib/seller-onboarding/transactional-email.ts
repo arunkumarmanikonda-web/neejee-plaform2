@@ -55,11 +55,13 @@ async function postEmail(input: {
   subject: string;
   html: string;
   replyTo?: string;
+  idempotencyKey?:string;
 }) {
   const response = await fetch(`${RESEND_API}/emails`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${input.key}`,
+      ...(input.idempotencyKey?{'Idempotency-Key':input.idempotencyKey}:{}),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
@@ -96,6 +98,7 @@ export async function sendResendEmail(input: {
   subject: string;
   html: string;
   replyTo?: string;
+  idempotencyKey?:string;
 }): Promise<DeliveryResult> {
   const key = resolveResendKey();
   if (!key) {
@@ -119,7 +122,7 @@ export async function sendResendEmail(input: {
     to: input.to,
     subject: input.subject,
     html: input.html,
-    replyTo:input.replyTo,
+    replyTo:input.replyTo, idempotencyKey:input.idempotencyKey,
   });
 
   if (first.response.ok) {
@@ -155,7 +158,7 @@ export async function sendResendEmail(input: {
         to: input.to,
         subject: input.subject,
         html: input.html,
-        replyTo:input.replyTo,
+        replyTo:input.replyTo, idempotencyKey:input.idempotencyKey,
       });
 
       if (retry.response.ok) {

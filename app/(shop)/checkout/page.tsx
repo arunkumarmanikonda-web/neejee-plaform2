@@ -67,6 +67,8 @@ function CheckoutInner() {
     return () => ctrl.abort();
   }, [accountId]);
 
+  const [smsUpdates,setSmsUpdates]=useState(false);
+  const [whatsappUpdates,setWhatsappUpdates]=useState(false);
   const [contact, setContact] = useState({ email: '', phone: '' });
   const [address, setAddress] = useState({
     name: '',
@@ -452,7 +454,7 @@ function CheckoutInner() {
             quantity: i.quantity,
             price: i.product.sellingPrice,
           })),
-          contact,
+          contact:{...contact,smsUpdates,whatsappUpdates},
           address,
           shipping,
           expectedTotal: quote.total,
@@ -580,6 +582,11 @@ function CheckoutInner() {
                   />
                 </div>
 
+                <p className="mt-3 font-ui text-sm">Your confirmation and invoice will go to the email above.</p>
+                <div className="mt-3 space-y-2 text-sm">
+                  <label className="flex gap-2"><input type="checkbox" checked={smsUpdates} onChange={e=>setSmsUpdates(e.target.checked)}/>Send my order confirmation by SMS</label>
+                  <label className="flex gap-2"><input type="checkbox" checked={whatsappUpdates} onChange={e=>setWhatsappUpdates(e.target.checked)}/>Send my order confirmation on WhatsApp</label>
+                </div>
                 <p className="label text-madder mt-8 mb-4">SHIPPING ADDRESS</p>
                 {savedAddresses.length > 0 && <label className="block mb-4">Use a saved address
                   <select className="block w-full border p-2 mt-1" value="" onChange={e => {
