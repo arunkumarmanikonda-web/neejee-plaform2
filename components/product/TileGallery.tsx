@@ -1,6 +1,7 @@
 'use client';
 
 import { type ReactNode } from 'react';
+import { PublicShopImage } from './PublicShopImage';
 import Link from 'next/link';
 import { usePhotoRail } from '@/components/gallery/usePhotoRail';
 import { usePhotoPlayback } from '@/components/gallery/usePhotoPlayback';
@@ -23,8 +24,10 @@ export function TileGallery({name, views, href, onOpen, children, detailView, ea
     aria-label={'Photographs of '+name} onKeyDown={rail.onKeyDown}>
     <div className="photo-rail nj-photo-rail" {...rail.props}>
       {views.map((view, i) => {
-        const picture = <img src={view.src} loading={eager && i===0 ? 'eager' : 'lazy'} decoding="async"
-          alt={name+' · '+view.label} draggable={false}
+        const picture = Math.abs(i-rail.active)<=1 && <PublicShopImage src={view.src} width={640} height={840}
+          sizes={eager?'(max-width: 640px) 100vw, 55vw':'(max-width: 640px) 50vw, (max-width: 1000px) 33vw, 420px'}
+          priority={eager && i===0}
+          alt={name+' · '+view.label}
           style={{transform:view.zoom?'scale('+view.zoom+')':undefined,transformOrigin:view.focus,objectPosition:view.focus}}/>;
         return <div data-slide="" key={view.src+'-'+i} aria-hidden={rail.active!==i}>
           {href ? <Link className="nj-image-open" href={href} tabIndex={rail.active===i ? 0 : -1} aria-label={'View '+name}>{picture}</Link>
@@ -40,7 +43,7 @@ export function TileGallery({name, views, href, onOpen, children, detailView, ea
     {detailView && views[detailView.index] && <button type="button" className="loom-swatch-tab"
       aria-label={(rail.active===detailView.index ? 'Return to full view of ' : detailView.label+' of ')+name}
       onClick={()=>rail.go(rail.active===detailView.index ? 0 : detailView.index)}>
-      <img src={views[rail.active===detailView.index ? 0 : detailView.index].src} width={32} height={32} alt="" loading="lazy" decoding="async"/>
+      <PublicShopImage src={views[rail.active===detailView.index ? 0 : detailView.index].src} width={32} height={32} sizes="32px" alt="" loading="lazy"/>
       <span>{rail.active===detailView.index ? 'Full view' : detailView.label}</span>
     </button>}
     {views.length>1 && <div className="loom-gallery-nav">

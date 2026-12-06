@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getSession } from '@/lib/auth';
+import { getPageSession } from '@/lib/admin/page-session';
 import { canOpenAdminPage } from '@/lib/admin/shop-access';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +26,7 @@ const work = [
 ];
 
 export default async function AdminDashboard() {
-  const user = await getSession();
+  const user = await getPageSession();
   if (!user) return null;
   const sections = work.map(group=>({...group,links:group.links.filter(([,href])=>canOpenAdminPage(user.role,href))})).filter(group=>group.links.length);
   return <div className="max-w-6xl mx-auto">
@@ -34,7 +34,7 @@ export default async function AdminDashboard() {
       <p className="font-ui text-mitti mt-2">Welcome, {user.name?.trim().split(/\s+/)[0] || user.email.split('@')[0]}.</p></header>
     <div className="grid gap-6 lg:grid-cols-2">{sections.map(group=><section key={group.title} className="border border-beige bg-ivory p-5">
       <h2 className="font-display text-2xl mb-2">{group.title}</h2>
-      {group.links.map(([title,href,detail])=><Link href={href} key={href} className="block rounded py-3 px-2 hover:bg-beige focus-visible:outline">
+      {group.links.map(([title,href,detail])=><Link prefetch={false} href={href} key={href} className="block rounded py-3 px-2 hover:bg-beige focus-visible:outline">
         <span className="font-ui font-semibold text-banarasi">{title}</span><span className="block mt-1 font-ui text-sm text-mitti">{detail}</span>
       </Link>)}</section>)}</div>
   </div>;

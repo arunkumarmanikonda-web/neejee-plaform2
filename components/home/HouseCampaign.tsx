@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Check, ShoppingBag, ZoomIn } from 'lucide-react';
 import { StudyPurchase } from '@/components/shop/StudyPurchase';
 import { ClothViewer } from './ClothViewer';
+import { PublicShopImage } from '@/components/product/PublicShopImage';
 import { usePhotoRail } from '@/components/gallery/usePhotoRail';
 import { studies } from '@/lib/shop-studies';
 import { studyTextiles } from '@/lib/study-textiles';
@@ -63,6 +64,9 @@ function RailPhoto({photo,first,preview}: {photo:Photograph;first:boolean;previe
     <span>{photo.label} photograph unavailable</span><button type="button" onClick={()=>setFailure(undefined)}>Retry photo</button>
   </div>;
   const source = failure ? photo.src : preview || photo.display || photo.src;
+  if (!failure && /^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\//.test(source)) {
+    return <PublicShopImage className={styles.photo} src={source} width={1200} height={800} sizes="(max-width: 760px) 100vw, 55vw" alt={photo.alt} loading="lazy" onError={()=>setFailure('original')}/>;
+  }
   return <img className={styles.photo} src={source} srcSet={failure || preview ? undefined : photo.srcSet}
     sizes={photo.srcSet ? '(max-width: 760px) 100vw, (max-width: 1600px) 55vw, 880px' : undefined}
     alt={photo.alt} width={1200} height={800} draggable={false} loading={first ? 'eager' : 'lazy'}
@@ -77,7 +81,7 @@ function FeatureGallery({piece,onInspect}: {piece:Feature;onInspect:()=>void}) {
     <div className={styles.frame}>
       <div className={'photo-rail '+styles.track} {...rail.props} onKeyDown={rail.onKeyDown} role="group" aria-label={'Photographs of '+piece.name}>
         {piece.photos.map((photo,i)=><div data-slide="" key={photo.src} aria-hidden={rail.active!==i}>
-          <RailPhoto photo={photo} first={i===0} preview={i>0 && rail.active!==i ? piece.swatch : undefined}/>
+          {Math.abs(i-rail.active)<=1 && <RailPhoto photo={photo} first={i===0} preview={i>0 && rail.active!==i ? piece.swatch : undefined}/>}
         </div>)}
       </div>
     </div>

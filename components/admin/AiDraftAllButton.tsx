@@ -29,6 +29,7 @@ type Brief = {
   material?: string;
   technique?: string;
   occasion?: string;
+  semHeadline?:string; semDescription?:string; semKeywords?:string;
   seoTitle?: string;
   seoDesc?: string;
   // Manual-only (AI never writes here):

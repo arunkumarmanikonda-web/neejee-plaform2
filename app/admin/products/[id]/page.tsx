@@ -1,4 +1,5 @@
 'use client';
+import { readPieceFacts } from '@/lib/catalog/piece-notes';
 import { copyFields } from '@/lib/catalog/raw-copy-fields';
 import { PieceNotesEditor } from '@/components/admin/PieceNotesEditor';
 import { useEffect, useState } from 'react';
@@ -42,7 +43,7 @@ export default function AdminProductEdit() {
   const [tab, setTab] = useState<Tab>('BASIC');
 
   useEffect(() => {
-    fetch('/api/categories').then(r => r.json()).then(d => setCategories(d.categories || []));
+    fetch('/api/categories?counts=false').then(r => r.json()).then(d => setCategories(d.categories || []));
   }, []);
 
   const load = async () => {
@@ -69,6 +70,7 @@ export default function AdminProductEdit() {
       if (!p) throw new Error(`API returned no product object — id: ${productId}`);
       setProduct(p);
       setForm({
+        pieceFacts:p.pieceFacts || {},
         name: p.name || '',
         shortName: p.shortName || '',
         slug: p.slug || '',
@@ -123,6 +125,7 @@ export default function AdminProductEdit() {
         catalogueImageApproved: !!p.catalogueImageApproved,
         catalogueImageQualityScore: p.catalogueImageQualityScore ?? null,
         catalogueStockVisibility: p.catalogueStockVisibility || 'IN_STOCK_ONLY',
+        ...p.suggestions,
       });
       setVariants(p.variants || []);
     } catch (e: any) { setError(e.message); }
@@ -131,6 +134,7 @@ export default function AdminProductEdit() {
 
   useEffect(() => { if (productId) load(); }, [productId]);
 
+  const [showOriginals,setShowOriginals]=useState(false);
   const [openingStock,setOpeningStock]=useState<Record<string,string>>({});
   const [approvedPhotoIds,setApprovedPhotoIds]=useState<string[]>([]);
   useEffect(() => {
@@ -146,8 +150,9 @@ export default function AdminProductEdit() {
           setForm((current:any)=> {
             const updated={...current};
             for (const field of Object.keys(copyFields)) {
-              if ((current[field]??'')===(product[field]??'')) updated[field]=next[field]??'';
+              if ((current[field]??'')===(product[field]??'')) updated[field]=next.suggestions?.[field] || next[field] || '';
             }
+            updated.pieceFacts={...next.suggestions?.pieceFacts,...next.pieceFacts,...current.pieceFacts};
             return updated;
           });
         }
@@ -195,11 +200,15 @@ export default function AdminProductEdit() {
   const save = async (publish=false) => {
     setSaving(true); setError(''); setSuccess('');
     try {
+      const {pieceFacts,...fields}=form;
+      const facts=readPieceFacts(pieceFacts);
+      const payload=JSON.stringify(facts)===JSON.stringify(readPieceFacts(product.pieceFacts)) ? fields :
+        {...fields,pieceFacts:facts,pieceNotesVersion:product.pieceNotesVersion??null};
       const res = await fetch(`/api/admin/products/${productId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(publish?{...form,status:'ACTIVE',publishReviewed:true,reviewedAt:product.updatedAt,approvedPhotoIds,
-          openingStock:variants.filter(v=>openingStock[v.id]!==undefined && openingStock[v.id]!=='').map(v=>({id:v.id,previous:v.inventory,quantity:openingStock[v.id]}))}:form),
+        body: JSON.stringify(publish?{...payload,status:'ACTIVE',publishReviewed:true,reviewedAt:product.updatedAt,approvedPhotoIds,
+          openingStock:variants.filter(v=>openingStock[v.id]!==undefined && openingStock[v.id]!=='').map(v=>({id:v.id,previous:v.inventory,quantity:openingStock[v.id]}))}:payload),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -411,6 +420,7 @@ export default function AdminProductEdit() {
           <AiDraftAllButton
             form={{
               productId: product.id,
+              pieceFacts:form.pieceFacts,semHeadline:form.semHeadline,semDescription:form.semDescription,semKeywords:form.semKeywords,
               categoryPath: categories.find(c=>c.id===form.categoryId)?.path || product?.category?.path,
               name: form.name,
               shortName: form.shortName,
@@ -474,9 +484,9 @@ export default function AdminProductEdit() {
           Publishing uses {approvedPhotoIds.length ? approvedPhotoIds.length+' selected studio views' : 'previously approved listing photos'}.
           {variants.every(v=>Number(openingStock[v.id] || v.inventory)<=0) ? ' With zero stock, shoppers will see Sold out.' : ''}
         </p>}
-        <details className="mt-2 font-ui text-sm"><summary className="cursor-pointer">Private source photos and notes</summary>
+        <details className="mt-2 font-ui text-sm" onToggle={e=>setShowOriginals(e.currentTarget.open)}><summary className="cursor-pointer">Private source photos and notes</summary>
           <p className="whitespace-pre-wrap my-2">{product.rawIntake.notes}</p>
-          <div className="flex flex-wrap gap-2">{product.rawIntake.originals?.map((url:string)=><a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Original product photograph" className="w-16 h-16 object-contain"/></a>)}</div>
+          <div className="flex flex-wrap gap-2">{showOriginals && product.rawIntake.originals?.map((url:string)=><a key={url} href={url} target="_blank" rel="noreferrer"><img loading="lazy" decoding="async" src={url} alt="Original product photograph" className="w-16 h-16 object-contain"/></a>)}</div>
         </details>
         <div className="flex flex-wrap gap-3 mt-3">{(['CATALOGUE','SEO','PRICING','INVENTORY'] as const).map(t=><button key={t} type="button" className="btn-outline" onClick={()=>setTab(t)}>{t==='CATALOGUE' ? 'Review listing card' : t==='SEO' ? 'Review SEO and search ads' : t==='PRICING' ? 'Enter pricing' : 'Review variants and stock'}</button>)}</div>
       </section>}
@@ -876,20 +886,20 @@ export default function AdminProductEdit() {
               <div>
                 <Field label="Story" value={form.story} onChange={(v: string) => setForm((f: any) => ({...f, story: v}))} multiline rows={5} help="The narrative shown in the PDP 'Craft Story' tab" />
                 <div className="mt-1">
-                  <AiCopyButton field="story" brief={{ name: form.name, craft: form.craft, region: form.region, artisanName: form.artisanName, material: form.material, technique: form.technique, occasion: form.occasion }} onApply={(d: any) => setForm((f: any) => ({ ...f, story: d.text }))} />
+                  <AiCopyButton field="story" brief={{ productId:product.id, pieceFacts:form.pieceFacts, categoryName:product.category?.name, poeticLine:form.poeticLine, description:form.description, name: form.name, craft: form.craft, region: form.region, artisanName: form.artisanName, material: form.material, technique: form.technique, occasion: form.occasion }} onApply={(d: any) => setForm((f: any) => ({ ...f, story: d.text }))} />
                 </div>
               </div>
               <div>
                 <Field label="Craft Note" value={form.craftNote} onChange={(v: string) => setForm((f: any) => ({...f, craftNote: v}))} multiline rows={3} help="Technique-specific notes" />
                 <div className="mt-1">
-                  <AiCopyButton field="craftNote" brief={{ name: form.name, craft: form.craft, region: form.region, artisanName: form.artisanName, material: form.material, technique: form.technique, occasion: form.occasion }} onApply={(d: any) => setForm((f: any) => ({ ...f, craftNote: d.text }))} />
+                  <AiCopyButton field="craftNote" brief={{ productId:product.id, pieceFacts:form.pieceFacts, categoryName:product.category?.name, poeticLine:form.poeticLine, description:form.description, name: form.name, craft: form.craft, region: form.region, artisanName: form.artisanName, material: form.material, technique: form.technique, occasion: form.occasion }} onApply={(d: any) => setForm((f: any) => ({ ...f, craftNote: d.text }))} />
                 </div>
               </div>
               <div>
-                <PieceNotesEditor id={product.id}/>
+                <PieceNotesEditor facts={form.pieceFacts || {}} onChange={pieceFacts=>setForm((f:any)=>({...f,pieceFacts}))}/>
                 <Field label="Care Instructions" value={form.careInstructions} onChange={(v: string) => setForm((f: any) => ({...f, careInstructions: v}))} multiline rows={3} />
                 <div className="mt-1">
-                  <AiCopyButton field="careInstructions" brief={{ name: form.name, craft: form.craft, region: form.region, artisanName: form.artisanName, material: form.material, technique: form.technique, occasion: form.occasion }} onApply={(d: any) => setForm((f: any) => ({ ...f, careInstructions: d.text }))} />
+                  <AiCopyButton field="careInstructions" brief={{ productId:product.id, pieceFacts:form.pieceFacts, categoryName:product.category?.name, poeticLine:form.poeticLine, description:form.description, name: form.name, craft: form.craft, region: form.region, artisanName: form.artisanName, material: form.material, technique: form.technique, occasion: form.occasion }} onApply={(d: any) => setForm((f: any) => ({ ...f, careInstructions: d.text }))} />
                 </div>
               </div>
               <Field label="Sustainability Note" value={form.sustainabilityNote} onChange={(v: string) => setForm((f: any) => ({...f, sustainabilityNote: v}))} multiline rows={2} />
@@ -908,7 +918,7 @@ export default function AdminProductEdit() {
               <div className="mt-1">
                 <AiCopyButton
                   field="seo"
-                  brief={{ name: form.name, craft: form.craft, region: form.region, artisanName: form.artisanName, material: form.material, technique: form.technique, occasion: form.occasion }}
+                  brief={{ productId:product.id, pieceFacts:form.pieceFacts, categoryName:product.category?.name, poeticLine:form.poeticLine, description:form.description, name: form.name, craft: form.craft, region: form.region, artisanName: form.artisanName, material: form.material, technique: form.technique, occasion: form.occasion }}
                   onApply={(d: any) => setForm((f: any) => ({ ...f, seoTitle: d.seoTitle, seoDesc: d.seoDesc }))}
                   label="DRAFT SEO WITH AI"
                 />
@@ -1085,7 +1095,7 @@ export default function AdminProductEdit() {
                 <div className="mt-1">
                   <AiCopyButton
                     field="returnPolicy"
-                    brief={{ name: form.name, craft: form.craft, region: form.region, material: form.material, returnEligible: true }}
+                    brief={{ productId:product.id, pieceFacts:form.pieceFacts, categoryName:product.category?.name, poeticLine:form.poeticLine, description:form.description, name: form.name, craft: form.craft, region: form.region, material: form.material, returnEligible: true }}
                     onApply={(d: any) => setForm((f: any) => ({ ...f, returnPolicy: d.text }))}
                     label="DRAFT POLICY WITH AI"
                   />

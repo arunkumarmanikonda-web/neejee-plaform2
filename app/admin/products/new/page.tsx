@@ -1,4 +1,5 @@
 'use client';
+import { productSlug } from '@/lib/catalog/product-slug';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -96,7 +97,7 @@ export default function AdminNewProduct() {
   });
 
   useEffect(() => {
-    fetch('/api/categories')
+    fetch('/api/categories?counts=false')
       .then(r => r.json())
       .then(d => setCategories(d.categories || []))
       .catch(() => {});
@@ -104,12 +105,7 @@ export default function AdminNewProduct() {
 
   useEffect(() => {
     if (!slugManuallyEdited && form.name) {
-      const auto = form.name
-        .toLowerCase()
-        .trim()
-        .replace(/[^\w\s-]/g, '')
-        .replace(/[\s_-]+/g, '-')
-        .replace(/^-+|-+$/g, '');
+      const auto = productSlug(form.name);
       setForm((f: any) => ({ ...f, slug: auto }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -62,3 +62,17 @@ test('workbook drafts only use colours from the matching product',()=>{
   ];
   assert.deepEqual([...workbookColours(rows)],[[2,['Indigo','Ivory']],[4,['Wine']]]);
 });
+
+test('one product draft fills the missing review fields and protects existing merchant edits',async()=>{
+  const {editorSuggestions,listingOrigin}=await import('../../lib/catalog/listing-editorial');
+  const {productSlug}=await import('../../lib/catalog/product-slug');
+  const product={name:'Golden Yellow Chanderi Saree with Pink Border',material:'Tissue silk',region:'Chanderi',story:'Place of making: Chanderi.',categoryName:'Chanderi'};
+  const suggestions=editorSuggestions(product,{notes:'Tissue silk saree from Chanderi',suggestedCopy:{story:'Narrow stripes follow the edge.'},suggestedPieceFacts:{border:'Pink',motif:'Small dots'}},{border:'Deep pink'}) as any;
+  assert.equal(suggestions.state,'Madhya Pradesh');assert.equal(suggestions.craft,'Chanderi');
+  assert.equal(suggestions.story,'Narrow stripes follow the edge.');assert.ok(suggestions.careInstructions);
+  assert.ok(suggestions.craftNote);assert.ok(suggestions.sustainabilityNote);
+  assert.deepEqual(suggestions.pieceFacts,{border:'Deep pink',motif:'Small dots'});
+  assert.equal((editorSuggestions({...product,story:'Merchant story'}, {notes:'From Chanderi'}, {}) as any).story,undefined);
+  assert.equal(listingOrigin({name:'Chanderi-inspired saree',notes:'Not made in Chanderi'}).state,'');
+  assert.equal(productSlug(product.name),'golden-yellow-chanderi-saree');
+});

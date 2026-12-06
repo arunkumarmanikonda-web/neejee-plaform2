@@ -1,4 +1,4 @@
-import { draftMerchandise, editorialExtras, savedProductFacts } from '@/lib/catalog/narrative-service';
+import { draftMerchandise, editorialExtras, listingEvidence } from '@/lib/catalog/narrative-service';
 // AI Content Assistant — admin tool to draft product story, care notes, SEO copy
 // from artisan-supplied metadata.
 import { NextResponse } from 'next/server';
@@ -146,10 +146,9 @@ export async function POST(request: Request) {
     if (!isEditorRole && !(isMarketingField && isMarketingRole)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    const copyFields = ['productName','shortName','nameSuggestions','poeticLine','description','seo','story','craftNote'];
+    const copyFields = ['productName','shortName','nameSuggestions','poeticLine','description','seo','story','craftNote','careInstructions','sustainabilityNote'];
     if (copyFields.includes(brief.field)) {
-      const saved=await savedProductFacts(brief.productId);
-      const input={...brief, name:brief.workingName || (brief.name==='PRODUCT_NAME_SUGGESTION' ? '' : brief.name), pieceFacts:{...saved,...brief.pieceFacts}};
+      const input=await listingEvidence({...brief,name:brief.workingName || (brief.name==='PRODUCT_NAME_SUGGESTION' ? '' : brief.name)});
       const {draft,source}=await draftMerchandise(input,{rewrite:true,feedback:brief.feedback});
       const extras=editorialExtras(input,draft);
       const response={ok:true,configured:source==='ai',source};
@@ -161,7 +160,7 @@ export async function POST(request: Request) {
       const fields:Record<string,string>={...draft,...extras,productName:draft.name};
       return NextResponse.json({...response,text:fields[brief.field]});
     }
-    if (['material','technique','craftLabel','careInstructions','sustainabilityNote'].includes(brief.field)) {
+    if (['material','technique','craftLabel'].includes(brief.field)) {
       const field=brief.field==='craftLabel' ? 'craft' : brief.field;
       const recorded=brief[field] || brief.currentValue;
       return NextResponse.json({ok:true,source:'facts',text:typeof recorded==='string' ? recorded.trim() : '',message:'Enter a confirmed value for this piece.'});

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSession, requireRole } from '@/lib/auth';
-import { draftMerchandise, editorialExtras, savedProductFacts } from '@/lib/catalog/narrative-service';
+import { draftMerchandise, editorialExtras, listingEvidence } from '@/lib/catalog/narrative-service';
 import { narrativeTitleIsFinal } from '@/lib/catalog/narrative-fields';
 
 export const dynamic = 'force-dynamic';
@@ -15,8 +15,7 @@ export async function POST(request:Request) {
   if (![body.name,body.categoryName,body.craft,body.material].some(v=>typeof v==='string' && v.trim())) {
     return NextResponse.json({error:'Add a working name, category, material or craft first.'},{status:400});
   }
-  const facts=await savedProductFacts(body.productId);
-  const input={...body,pieceFacts:{...facts,...body.pieceFacts}};
+  const input=await listingEvidence(body);
   const {draft,source}=await draftMerchandise(input,{rewrite:body.overwrite===true,feedback:body.feedback});
   const fields={...draft,...editorialExtras(input,draft)};
   const filled: string[]=[];
@@ -29,5 +28,5 @@ export async function POST(request:Request) {
     changes[field]=text;
     filled.push(field);
   }
-  return NextResponse.json({ok:true,source,configured:source==='ai',draft:changes,filled,skipped});
+  return NextResponse.json({ok:true,source,configured:source==='ai',draft:{...changes,pieceFacts:input.pieceFacts || {}},filled,skipped});
 }

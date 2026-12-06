@@ -1,3 +1,5 @@
+import { listingEditorial, mergePieceFacts } from './listing-editorial';
+import { rawBriefSlug } from './creation-intake';
 import { aiTextConfigured, openaiChat } from '@/lib/ai';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
@@ -47,12 +49,13 @@ export async function authorNewProduct(input:Input, options:Options = {}) {
 }
 
 export function editorialExtras(input:Input,draft:ProductNarrative) {
-  const facts=readNarrativeEvidence(input);
-  return {
-    seoTitle:draft.name.slice(0,100), seoDesc:(draft.poeticLine || draft.description).slice(0,160),
-    craftNote:facts.designReference ? 'Design reference: '+facts.designReference : '',
-    story:[facts.artisanName ? 'Made by '+facts.artisanName+'.' : '', facts.region || facts.state ? 'Place of making: '+[...new Set([facts.region,facts.state].filter(Boolean))].join(', ')+'.' : ''].filter(Boolean).join(' '),
-  };
+  const extras=listingEditorial({...draft,...input,description:value(input.description) || draft.description});
+  const line=(s:string,n:number)=>s.length<=n?s:s.slice(0,n+1).replace(/\s+\S*$/,'').slice(0,n).trim();
+  return {...extras,story:value(input.story) && !value(input.story).startsWith('Place of making:') ? value(input.story) : extras.story,
+    craftNote:value(input.craftNote) || extras.craftNote,seoTitle:line(draft.name,70),seoDesc:line(draft.poeticLine || draft.description,160),
+    semHeadline:line(draft.shortName || draft.name,30),semDescription:line(draft.poeticLine || draft.description,90),
+    semKeywords:[draft.name,value(input.categoryName),[extras.craft,value(input.material)].filter(Boolean).join(' ')].filter(Boolean).join(', ')};
+
 }
 
 /** Persist source details atomically with the new product using the existing piece-notes store. */
@@ -67,4 +70,13 @@ export async function savedProductFacts(productId:unknown):Promise<PieceFacts> {
   if (typeof productId!=='string' || !productId || productId.length>150) return {};
   const note=await prisma.cmsPage.findFirst({where:{slug:notesSlug(productId),pageType:notesPageType,template:notesTemplate},select:{sections:true}});
   return readPieceFacts(note?.sections);
+}
+
+export async function listingEvidence(input:Input):Promise<Input> {
+  const id=value(input.productId);
+  if (!id || id.length>150) return input;
+  const [saved,brief]=await Promise.all([savedProductFacts(id),prisma.cmsPage.findUnique({where:{slug:rawBriefSlug(id)},select:{sections:true}})]);
+  const raw=brief?.sections && typeof brief.sections==='object' && !Array.isArray(brief.sections) ? brief.sections : {};
+  const suggestions=raw.suggestedCopy && typeof raw.suggestedCopy==='object' && !Array.isArray(raw.suggestedCopy) ? raw.suggestedCopy : {};
+  return {...input,...Object.fromEntries(Object.entries(suggestions).filter(([key,v])=>value(v) && !value(input[key]))),notes:value(raw.notes),pieceFacts:mergePieceFacts(raw.suggestedPieceFacts,saved,input.pieceFacts)};
 }

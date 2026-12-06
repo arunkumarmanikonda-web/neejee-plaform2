@@ -7,7 +7,7 @@ const claims = [
   /\b(?:zari|artisan[s]?|organic|certified|sustainable|sustainability|recycled|biodegradable)\b/gi,
   /\b(?:natural fib(?:re|er)s?|minimal chemical processing|dry[\s-]?clean(?:ing)?|machine wash(?:able)?)\b/gi,
 ];
-const quotedFields = new Set(['craft','material','region','technique','careInstructions','sustainabilityNote']);
+const quotedFields = new Set(['craft','material','region','state','cluster','technique','careInstructions','sustainabilityNote']);
 const quotedFacts: (keyof PieceFacts)[] = ['cloth','weave','handfeel','fit','dimensions','contents','variation'];
 
 const normal = (text:string) => text.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,' ').trim();

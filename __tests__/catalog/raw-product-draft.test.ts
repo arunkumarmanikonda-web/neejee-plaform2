@@ -121,7 +121,9 @@ test('saree drafts keep visible design, finish SEO cleanly and withhold undocume
   assert.equal(copy.description,'A golden body with a pink border.');
   assert.equal(copy.seoTitle,name);
   assert.ok(copy.seoDesc.length<=160 && /[.!?…]$/.test(copy.seoDesc));
-  assert.equal(copy.careInstructions,'');assert.equal(copy.sustainabilityNote,'');assert.equal(copy.craft,'');
+  assert.match(copy.careInstructions,/care label/);assert.doesNotMatch(copy.careInstructions,/dry clean/i);
+  assert.match(copy.sustainabilityNote,/extend the life/);assert.doesNotMatch(copy.sustainabilityNote,/chemical|organic|certified/i);
+  assert.equal(copy.craft,'Chanderi');assert.equal(copy.state,'Madhya Pradesh');assert.equal(copy.cluster,'');
   assert.equal(copy.material,'Tissue silk');assert.equal(copy.catalogueStoryBlock,'Deep pink stripes on gold.');
   assert.equal(pieceFacts.weave,undefined);assert.equal(pieceFacts.border,'deep pink');
   const documented=readRawDraft(input,[category],'Handloom weaving. Dry clean only.');

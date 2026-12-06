@@ -32,6 +32,8 @@ const nextConfig = {
 
   async redirects() {
     return [
+      { source:'/products/gold-chanderi-saree-magenta-border-f88af', destination:'/products/gold-chanderi-tissue-silk-saree', permanent:true },
+      { source:'/api/products/gold-chanderi-saree-magenta-border-f88af', destination:'/api/products/gold-chanderi-tissue-silk-saree', permanent:true },
       { source: '/track/:awb', destination: '/help/track', permanent: false },
       { source: '/seller/orders/:number', destination: '/seller/orders#order-:number', permanent: false },
       { source: '/sellers/apply', destination: '/sell/apply', permanent: true },

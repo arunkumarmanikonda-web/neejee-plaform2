@@ -1,3 +1,4 @@
+import { productSlug } from '@/lib/catalog/product-slug';
 import { galleryFamily, gallerySize, readDirection, readFeaturePhotos, type FeaturePhoto } from '@/lib/ai-photo-studio/gallery-plan';
 import { intakeCategories } from '@/lib/catalog/intake-categories';
 import { draftFromOriginals, IntakeError } from '@/lib/catalog/raw-product-draft';
@@ -77,7 +78,7 @@ function sanitizeSlug(input: string): string {
   return input
     .toLowerCase()
     .trim()
-    .replace(/[^\w\s-]/g, '')
+    .normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
     .replace(/[\s_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
@@ -116,26 +117,10 @@ function choosePrimaryImage(product: any): string | null {
 }
 
 async function buildUniqueSlug(name: string, incomingSlug?: unknown): Promise<string> {
-  let slug = sanitizeSlug(String(incomingSlug || '').trim());
-
-  if (!slug) {
-    slug = sanitizeSlug(name);
-  }
-
-  if (!slug) {
-    slug = `product-${Date.now()}`;
-  }
-
-  const baseSlug = slug;
-  let suffix = 2;
-
-  while (await prisma.product.findUnique({ where: { slug } })) {
-    slug = `${baseSlug}-${suffix++}`;
-    if (suffix > 50) {
-      slug = `${baseSlug}-${Date.now()}`;
-      break;
-    }
-  }
+  const baseSlug=sanitizeSlug(String(incomingSlug || '')) || productSlug(name);
+  let slug=baseSlug;
+  let suffix=2;
+  while (await prisma.product.findUnique({where:{slug},select:{id:true}})) slug=baseSlug+'-'+suffix++;
 
   return slug;
 }
@@ -271,11 +256,12 @@ export async function GET(request: Request) {
     if (excluded === 'false') where.catalogueExclude = false;
     if (hero === 'true') where.cataloguePinHero = true;
 
-    const products = await prisma.product.findMany({
+    const [products,counts] = await Promise.all([prisma.product.findMany({
       where,
       take: 200,
       orderBy: [{ cataloguePinHero: 'desc' }, { createdAt: 'desc' }],
-      include: {
+      select: {
+        aiRoomEligible:true, aiTryOnEligible:true, arTryOnEligible:true, catalogueAudienceTag:true, catalogueBestseller:true, catalogueCtaMode:true, catalogueEditorial:true, catalogueExclude:true, catalogueFeatured:true, catalogueImageApproved:true, catalogueImageQualityScore:true, cataloguePinHero:true, cataloguePreferredImage:true, catalogueStockVisibility:true, catalogueStoryBlock:true, craft:true, depositPercent:true, editionSize:true, editionSold:true, fulfilmentMode:true, id:true, images:true, material:true, mrp:true, name:true, occasion:true, region:true, releaseDate:true, saleEndsAt:true, salePrice:true, saleStartsAt:true, sellingPrice:true, shortName:true, sku:true, slug:true, status:true,
         category: {
           select: {
             id: true,
@@ -294,12 +280,10 @@ export async function GET(request: Request) {
           },
         },
       },
-    });
-
-    const counts = await prisma.product.groupBy({
+    }),prisma.product.groupBy({
       by: ['status'],
       _count: { _all: true },
-    });
+    })]);
 
     const statusCounts = counts.reduce((acc, row) => {
       acc[row.status] = row._count._all;
@@ -524,7 +508,7 @@ export async function POST(request: Request) {
         }
 
         if (isSlugCollision) {
-          slug = `${sanitizeSlug(String(body.name))}-${Date.now()}`;
+          slug = await buildUniqueSlug(String(body.name),body.slug);
           continue;
         }
 
