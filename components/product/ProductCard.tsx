@@ -47,12 +47,15 @@ export function ProductCard({ product, closeUp = false }: { product: ProductCard
   const alias = product.shortName?.trim();
   const label = alias && !product.name.toLowerCase().includes(alias.toLowerCase()) ? alias : location;
   const descriptor = [...new Set([(product.colours || []).slice(0,2).join(' / '), product.craft || product.technique, product.material, label!==location ? location : ''].filter(Boolean))].join(' · ');
-  return <article className="nj-tile loom-card">
-    <TileGallery autoCount={closeUp ? 0 : views.length} initialView={closeUp ? Math.max(0, views.length-1) : 0} name={product.name} views={views} href={href}>
+  const cardActions = <>
       <div className="nj-live-badges">{info.salePrice && <span className="nj-stock">On sale</span>}<BadgeChipRow badges={product.badges}/>
         {product.inventory === 0 ? <span className="nj-stock">Sold out</span> : product.inventory != null && product.inventory <= 3 && <span className="nj-stock">Only {product.inventory} left</span>}</div>
       <button className="nj-save" aria-pressed={saved} aria-label={(saved?'Remove from wishlist: ':'Add to wishlist: ')+product.name} onClick={() => toggle(product.id,product.slug)}><Bookmark size={17} fill={saved?'currentColor':'none'}/></button>
-    </TileGallery>
+  </>;
+  return <article className="nj-tile loom-card">
+    {views.length > 0 ? <TileGallery autoCount={closeUp ? 0 : views.length} initialView={closeUp ? Math.max(0, views.length-1) : 0} name={product.name} views={views} href={href}>
+      {cardActions}
+    </TileGallery> : <div className="loom-no-photo">{cardActions}</div>}
     <div className="loom-ticket">
       <div className={ticket.label}>
         {label && <span>{label}</span>}
@@ -73,12 +76,12 @@ export function ProductCard({ product, closeUp = false }: { product: ProductCard
 export function CatalogueGrid({ products, textiles }: { products: ProductCardData[]; textiles: boolean }) {
   const [closeUp, setCloseUp] = useState(false);
   return <>
-    <div className="loom-tools">
+    {products.some(product => catalogueViews(product.images).length > 1) && <div className="loom-tools">
       <div className="loom-presentation" role="group" aria-label="Collection photographs">
         <button type="button" aria-pressed={!closeUp} onClick={() => setCloseUp(false)}>Full view</button>
         <button type="button" aria-pressed={closeUp} onClick={() => setCloseUp(true)}>{textiles ? 'Fabric close-up' : 'See the details'}</button>
       </div>
-    </div>
+    </div>}
     <div className="nj-grid">{products.map(product => <ProductCard key={product.id} product={product} closeUp={closeUp}/>)}</div>
   </>;
 }

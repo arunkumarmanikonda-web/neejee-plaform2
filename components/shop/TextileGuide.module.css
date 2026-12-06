@@ -1,25 +1,27 @@
-.guide {margin:2.5rem 0 1rem;border-block:1px solid #c8baaa;color:#462a33;scroll-margin-top:9rem}
-.guide summary {list-style:none;cursor:pointer}
-.guide summary::-webkit-details-marker {display:none}
-.guide>summary {display:flex;justify-content:space-between;align-items:center;padding:1.2rem .2rem;font:500 clamp(1.6rem,3.4vw,2.5rem)/1.2 var(--font-display),serif}
-.expand::before {content:'+'}
-.guide[open]>summary>.expand::before,.card[open] .name .expand::before {content:'−'}
-.expand {font:400 1.2rem var(--font-ui),sans-serif;color:#794545}
-.body {padding:0 0 1.6rem}
-.search {display:grid;gap:.35rem;max-width:32rem;font:500 .86rem var(--font-ui),sans-serif}
-.search input {border:1px solid #b7a89a;background:#fffdf7;color:#312724;padding:.75rem}
-.filters {display:flex;flex-wrap:wrap;gap:.4rem;margin:.85rem 0}
-.filters button,.more {font:500 .8rem var(--font-ui),sans-serif;border:1px solid #9e8d7f;padding:.6rem .85rem}
-.filters button[aria-pressed=true] {background:#502b37;color:#fffaf1;border-color:#502b37}
-.count,.origin,.note small {font:.8rem/1.5 var(--font-ui),sans-serif;color:#66584d}
-.grid {display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));align-items:start}
-.card {min-width:0;background:#faf6ec;border:1px solid #dacdbd}
-.card img {width:100%;height:auto;aspect-ratio:16/11;object-fit:cover;display:block}
-.name {display:flex;align-items:center;justify-content:space-between;padding:.65rem .8rem .2rem;font:500 1.35rem var(--font-display),serif}
-.origin {display:block;padding:0 .8rem .75rem}
-.note {padding:0 .8rem .9rem;line-height:1.5}
-.shop {display:inline-block;margin:.65rem 0;text-decoration:underline;text-underline-offset:.2em}
-.note small {display:block;font-size:.68rem;overflow-wrap:anywhere}
-.note small a {text-decoration:underline}
-.more {margin-top:1rem}
-.guide :focus-visible {outline:2px solid #7c3c47;outline-offset:3px}
+.guide {position:relative;margin:3rem 0 1.5rem;padding-top:1.6rem;border-top:1px solid #c8baaa;color:#462a33;scroll-margin-top:10rem}
+.anchor {position:absolute;top:0;scroll-margin-top:10rem}
+.guide h2,.copy h3 {margin:0;font:500 clamp(2rem,4vw,3rem)/1.1 var(--font-display),Georgia,serif}
+.intro,.cue,.copy p,.search,.foot,.close,.shop {font:400 .96rem/1.5 var(--font-ui),sans-serif}
+.intro {margin:.5rem 0 1.15rem;color:#60524b}
+.grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.35rem .95rem}
+.card {text-align:left;display:flex;flex-direction:column;align-items:stretch;min-width:0;background:transparent;color:inherit}
+.frame {display:block;aspect-ratio:4/3;background:#e6ded1;overflow:hidden;border-radius:3px}
+.frame img,.detail>img {width:100%;height:100%;object-fit:cover;display:block}
+.card strong {font:500 clamp(1.25rem,2.3vw,1.7rem)/1.2 var(--font-display),Georgia,serif;margin-top:.5rem}
+.card:hover strong,.link,.creditLink {text-decoration:underline;text-underline-offset:.22em}
+.cue {color:#65564e;font-size:.88rem}
+.search {display:grid;max-width:30rem;gap:.25rem;margin:0 0 1rem}
+.search input {width:100%;background:#fffdf8;border:1px solid #a6988b;padding:.7rem .8rem;color:#322724}
+.foot {margin-top:1.1rem;display:flex;align-items:center;gap:1.5rem}
+.more,.shop {display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:1px solid #65434c;padding:.45rem 1.05rem;border-radius:3px}
+.creditLink {color:#695c54;font-size:.8rem}
+.dialog {margin:auto;padding:0;width:min(32rem,calc(100% - 2rem));max-height:82dvh;background:#fcf8ef;color:#432a34;border:0;border-radius:5px;overscroll-behavior:contain}
+.dialog::backdrop {background:#21151bc2}
+.detail {position:relative}
+.detail>img {height:auto;aspect-ratio:1.7;max-height:40dvh}
+.close {position:absolute;right:.7rem;top:.7rem;min-height:44px;padding:.4rem .95rem;border-radius:3rem;background:#fffaf1;color:#322228;box-shadow:0 1px 6px #321b2524}
+.copy {padding:1.2rem clamp(1rem,4vw,1.8rem) 1.5rem}
+.copy p {margin:.65rem 0 1.15rem;color:#4e433e}
+.shop {color:#fffaf1;background:#522c39}
+.guide :focus-visible,.dialog :focus-visible {outline:3px solid #985347;outline-offset:3px}
+@media(max-width:650px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem .7rem}.cue{font-size:.83rem}.guide{margin-top:2rem}}

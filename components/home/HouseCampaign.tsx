@@ -64,8 +64,8 @@ function RailPhoto({photo,first,preview}: {photo:Photograph;first:boolean;previe
     <span>{photo.label} photograph unavailable</span><button type="button" onClick={()=>setFailure(undefined)}>Retry photo</button>
   </div>;
   const source = failure ? photo.src : preview || photo.display || photo.src;
-  if (!failure && /^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\//.test(source)) {
-    return <PublicShopImage className={styles.photo} src={source} width={1200} height={800} sizes="(max-width: 760px) 100vw, 55vw" alt={photo.alt} loading="lazy" onError={()=>setFailure('original')}/>;
+  if (!failure && (source.startsWith('/') && !photo.srcSet || /^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\//.test(source))) {
+    return <PublicShopImage className={styles.photo} src={source} width={1200} height={800} sizes="(max-width: 760px) 100vw, 55vw" alt={photo.alt} loading={first ? 'eager' : 'lazy'} onError={()=>setFailure('original')}/>;
   }
   return <img className={styles.photo} src={source} srcSet={failure || preview ? undefined : photo.srcSet}
     sizes={photo.srcSet ? '(max-width: 760px) 100vw, (max-width: 1600px) 55vw, 880px' : undefined}

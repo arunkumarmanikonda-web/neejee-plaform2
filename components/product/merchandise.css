@@ -44,3 +44,7 @@
 .nj-purchase-buttons>button{min-height:44px}
 .nj-buy-immediate{background:var(--banarasi,#681e32);color:#fff9ef;border:1px solid transparent;border-radius:3px;padding:.55rem .9rem;font-weight:600}
 .nj-buy-immediate:disabled{opacity:.55}
+
+.loom-no-photo{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.loom-no-photo .nj-live-badges,.loom-no-photo .nj-save{position:static}
+.loom-no-photo .nj-save{margin-left:auto;flex-shrink:0}
