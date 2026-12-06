@@ -25,9 +25,9 @@ test('assortments adapt to source coverage and editorial feedback',()=>{
 });
 test('review withholds mismatched scenes and prevents an unchecked close-up from becoming the cover',()=>{
   const candidates=[{id:'hero',url:'1',label:'full',sceneType:'hero'},{id:'macro',url:'2',label:'edge',sceneType:'detail'}];
-  const review=parseReview({cover:2,images:[{number:1,framing:'whole',verdict:'recommend',reason:'Faithful colour'},{number:2,framing:'detail',verdict:'check',reason:'Border changed'}]},candidates);
+  const review=parseReview({cover:2,images:[{number:1,framing:'whole',sourceMatch:true,sameProduct:true,verdict:'recommend',reason:'Faithful colour'},{number:2,framing:'detail',verdict:'check',reason:'Border changed'}]},candidates);
   assert.equal(review.cover,'hero');assert.equal(review.items[1].verdict,'check');
-  assert.throws(()=>parseReview({images:[{number:1,verdict:'recommend'}]},candidates));
+  assert.throws(()=>parseReview({images:[{number:1,sourceMatch:true,sameProduct:true,verdict:'recommend'}]},candidates));
 });
 test('cover selection follows the observed framing even when a planned lifestyle view is a close-up',()=>{
   const candidates=[
@@ -35,8 +35,8 @@ test('cover selection follows the observed framing even when a planned lifestyle
     {id:'pallu',url:'2',label:'Pallu spread',sceneType:'lifestyle'},
   ];
   const images=[
-    {number:1,verdict:'recommend',framing:'detail'},
-    {number:2,verdict:'recommend',framing:'whole'},
+    {number:1,sourceMatch:true,sameProduct:true,verdict:'recommend',framing:'detail'},
+    {number:2,sourceMatch:true,sameProduct:true,verdict:'recommend',framing:'whole'},
   ];
   assert.equal(parseReview({cover:1,images},candidates).cover,'pallu');
   assert.equal(parseReview({cover:null,images},candidates).cover,null);
@@ -50,4 +50,14 @@ test('assigned colour and running border apply to every shot and override the pa
   assert.equal(plan.length,8);
   assert.ok(plan.some(view=>view.label==='Running border along the drape'));
   assert.ok(plan.every(view=>view.composition.includes('Reference '+(view.refs.indexOf(urls[3])+1)+' (Colour)') && view.composition.includes('Runs lengthwise')));
+});
+
+test('a visually attractive but unsupported end panel cannot enter the published selection',()=>{
+  const candidates=[{id:'front',url:'1',label:'Full drape',sceneType:'hero'},{id:'edge',url:'2',label:'Shoulder',sceneType:'detail'}];
+  const images=[{number:1,sourceMatch:true,sameProduct:true,verdict:'recommend',framing:'whole'},
+    {number:2,sourceMatch:true,sameProduct:false,verdict:'recommend',framing:'whole'}];
+  const review=parseReview({cover:2,images},candidates);
+  assert.equal(review.cover,'front');
+  assert.equal(review.items[1].verdict,'check');
+  assert.equal(parseReview({cover:1,images:[{...images[0],sourceMatch:undefined},images[1]]},candidates).cover,null);
 });
