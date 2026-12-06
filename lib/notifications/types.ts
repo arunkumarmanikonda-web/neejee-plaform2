@@ -57,6 +57,7 @@ export interface NotificationRecipient {
 }
 
 export interface NotifyArgs {
+  orderContact?: {email:string;name?:string};
   event: NotificationEvent;
   recipient?: NotificationRecipient;
   recipients?: NotificationRecipient[];

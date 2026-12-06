@@ -15,7 +15,7 @@ test('courier callbacks keep terminal orders closed, accept duplicates and retry
     },
   };
   const replacements: Record<string, unknown> = {
-    '@/lib/prisma': {prisma:{order}},
+    '@/lib/prisma': {prisma:{order,$transaction:(work:any)=>work({order})}},
     '@/lib/webhooks/auth': {verifyShiprocketWebhook:()=>true,webhookSecretConfigured:()=>true},
   };
   const prototype = Module.prototype as unknown as {require:(id:string)=>any};

@@ -92,6 +92,12 @@ export default function AdminOrderDetailPage() {
         <ul className="space-y-2 font-ui text-sm">{order.confirmations?.map((receipt:any,index:number)=><li key={receipt.channel+index}>
           <strong>{({WHATSAPP:'WhatsApp', EMAIL:'Email', SMS:'SMS'} as Record<string,string>)[receipt.channel] || receipt.channel}</strong> · {({sent:'Accepted by provider',delivered:'Delivered',read:'Read',sending:'Submitting',pending:'Queued',skipped:'Skipped',failed:'Failed',review:'Needs review'} as Record<string,string>)[receipt.status]||receipt.status}
           <div className="break-words">{receipt.recipient}{receipt.errorMessage && ['failed','review','skipped'].includes(receipt.status)?' · '+receipt.errorMessage:''}</div></li>)}</ul>
+        {order.whatsappUpdates?.length > 0 && <section className="border-t mt-3 pt-3">
+          <p className="label mb-2">WhatsApp order updates</p>
+          <ul>{order.whatsappUpdates.map((r:{event:string;status:string;errorMessage?:string})=><li key={r.event} className="mb-2">
+            {({ORDER_CONFIRMED:'Payment received',ORDER_PACKED:'Ready for dispatch',ORDER_SHIPPED:'Shipped'} as Record<string,string>)[r.event]} · {({sent:'Accepted by provider',pending:'Queued',read:'Read',delivered:'Delivered',skipped:'Skipped',review:'Needs review',sending:'Submitting',failed:'Failed'} as Record<string,string>)[r.status] || r.status}
+            {r.errorMessage && ['failed','skipped','review'].includes(r.status) && <p>{r.errorMessage}</p>}
+          </li>)}</ul></section>}
         {!order.confirmations?.length && <p>No confirmation attempts recorded.</p>}
         <button type="button" className="underline mt-3" onClick={()=>void load(true)}>Refresh status</button>
       </section><div className="bg-beige p-6"><p className="label text-madder mb-3">CUSTOMER</p><p className="font-display text-lg">{order.address?.name || order.guestName || order.user?.name || 'Guest'}</p><p className="text-sm text-monsoon mt-1">{order.checkoutEmail || order.guestEmail || order.user?.email}</p>{order.user?.phone && <p className="text-sm text-monsoon">{order.user.phone}</p>}</div>{order.address && <div className="bg-beige p-6"><p className="label text-madder mb-3">SHIP TO</p><p className="font-body text-sm text-kohl/85">{order.address.line1}<br />{order.address.line2 && <>{order.address.line2}<br /></>}{order.address.city}, {order.address.state}<br />{order.address.pincode}, India</p></div>}

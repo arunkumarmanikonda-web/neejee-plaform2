@@ -1,3 +1,5 @@
+import { queueOrderUpdate } from '@/lib/notifications/whatsapp-milestones';
+import { flushOrderUpdates } from '@/lib/notifications/checkout-receipt';
 // Admin single order endpoint - GET detail, PATCH status
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -32,16 +34,17 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
       },
     });
     if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
-    const [receipts,legacy]=await Promise.all([
+    const [receipts,legacy,whatsappUpdates]=await Promise.all([
       prisma.notificationDispatch.findMany({where:{orderId:order.id,templateName:'checkout_receipt'},orderBy:{createdAt:'asc'},select:{channel:true,status:true,recipient:true,errorMessage:true}}),
       prisma.notificationLog.findMany({where:{contextId:order.id,contextType:'ORDER',event:{in:['ORDER_CONFIRMED','ORDER_PLACED']}},orderBy:{createdAt:'desc'},take:12,select:{channel:true,status:true,recipient:true,errorMessage:true}}),
+      prisma.notificationDispatch.findMany({where:{orderId:order.id,channel:'WHATSAPP',templateName:{startsWith:'order_update_'}},orderBy:{createdAt:'asc'},select:{event:true,status:true,errorMessage:true}}),
     ]);
     const byChannel = new Map(receipts.map(receipt => [receipt.channel, receipt]));
     for (const previous of legacy) {
       if (!byChannel.has(previous.channel)) byChannel.set(previous.channel, previous);
     }
     const confirmations = [...byChannel.values()].map(r => ({ ...r, status: r.status.toLowerCase() }));
-    return NextResponse.json({ order:{...order,confirmations}, shiprocketConfigured: shiprocketConfigured() });
+    return NextResponse.json({ order:{...order,confirmations,whatsappUpdates}, shiprocketConfigured: shiprocketConfigured() });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
@@ -80,11 +83,13 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       if (Object.keys(data).length) {
         const changed = await tx.order.updateMany({where: {id: existing.id, status: existing.status}, data});
         if (!changed.count) return null;
+        if (status==='PACKED' || status==='SHIPPED') await queueOrderUpdate(tx,existing.id,status==='PACKED'?'packed':'shipped');
       }
-      return tx.order.findUnique({where: {id: existing.id}, include: {user: true}});
+      return tx.order.findUnique({where: {id: existing.id}, include: {user: true,address:{select:{name:true}}}});
     });
     if (!updated) return NextResponse.json({ error: 'Order changed. Refresh before saving.' }, { status: 409 });
 
+    if (status==='PACKED' || status==='SHIPPED') await flushOrderUpdates(updated.id);
     // v23.40.9 — Auto-post to revenue ledger on CONFIRMED or DELIVERED.
     // Idempotent (SalesInvoice.orderId unique). COD orders typically become
     // PAID when delivered, so DELIVERED is the more reliable hook for COD.
@@ -157,10 +162,10 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
           REFUNDED:  'ORDER_REFUNDED',
           CONFIRMED: 'ORDER_CONFIRMED',
         };
-        const recipientEmail = updated.user?.email || updated.guestEmail;
+        const recipientEmail = updated.checkoutEmail || updated.guestEmail || updated.user?.email;
         const recipients = updated.userId
-          ? { userId: updated.userId }
-          : recipientEmail ? { recipients: [{ email: recipientEmail }] } : null;
+          ? { userId: updated.userId, ...(recipientEmail ? {orderContact:{email:recipientEmail,name:updated.address?.name || updated.guestName || undefined}} : {}) }
+          : recipientEmail ? { recipients: [{ email: recipientEmail, name:updated.address?.name || updated.guestName || undefined }] } : null;
         if (recipients) {
           // v23.37.2: include phone for SMS (defensive string cast)
           const rawPhone = (updated as any).guestPhone || (updated.user as any)?.phone;
