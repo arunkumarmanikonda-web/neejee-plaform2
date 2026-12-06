@@ -1,3 +1,4 @@
+import { queueOrderUpdate } from '@/lib/notifications/whatsapp-milestones';
 import { queueCheckoutReceipt, deliverCheckoutReceipts } from '@/lib/notifications/checkout-receipt';
 import { razorpayCredentials, liveCheckoutUnavailable } from '@/lib/payments/razorpay-credentials';
 // Verify Razorpay signature, bind it to the exact stored gateway order,
@@ -427,6 +428,7 @@ export async function POST(request: Request) {
         data:{paymentStatus:'PAID',razorpayPaymentId:razorpay_payment_id},
       });
       if (!changed.count) return null;
+      await queueOrderUpdate(tx,existingLegacyOrder.id,'paid');
       await tx.order.updateMany({where:{id:existingLegacyOrder.id,status:'PLACED'},data:{status:'CONFIRMED'}});
       return tx.order.findUnique({where:{id:existingLegacyOrder.id}});
     });

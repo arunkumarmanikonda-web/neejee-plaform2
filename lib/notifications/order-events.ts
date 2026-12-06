@@ -1,3 +1,4 @@
+import { milestonesLive } from './whatsapp-milestones';
 import { orderWhatsAppEnabled, orderWhatsAppPhone } from './order-whatsapp';
 import { storeOrigin } from '@/lib/store-origin';
 // lib/notifications/order-events.ts
@@ -64,6 +65,9 @@ export async function fireOrderEvent(opts: {
   const userId = order.userId;
   const recipient = orderWhatsAppPhone(order.user);
   async function whatsapp(event: NotificationEvent, variables: Record<string,string>) {
+    if (milestonesLive() && ['ORDER_SHIPPED','ORDER_CONFIRMED','ORDER_PLACED'].includes(event)) {
+      return {ok:false, skipped:'Handled by the order update queue'};
+    }
     if (!orderWhatsAppEnabled() || !recipient || !userId || (opts.whatsappForUser && opts.whatsappForUser !== userId)) {
       return { ok: false, skipped: 'No eligible WhatsApp subscriber' };
     }

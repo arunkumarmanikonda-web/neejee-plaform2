@@ -61,6 +61,10 @@ function esc(s: any): string {
 type Rendered = { subject: string; html: string; smsText: string };
 
 export function renderTemplate(event: NotificationEvent, data: Record<string, any>): Rendered {
+  const name = String(data.firstName || data.customerName || '').trim().split(/\s+/)[0];
+  const first = name && !/^(customer|guest|user)$/i.test(name) ? esc(name) : '';
+  const hello = first ? 'Hi ' + first + ',' : 'Hello,';
+  const orderLink = PROD_URL + '/help/track?order=' + encodeURIComponent(String(data.orderNumber || ''));
   switch (event) {
     // ─────────── Customer orders ───────────
     case 'ORDER_PLACED':
@@ -79,45 +83,29 @@ export function renderTemplate(event: NotificationEvent, data: Record<string, an
       return {
         subject: 'Your Neejee order ' + number + ' is confirmed',
         html: wrap(block('ORDER CONFIRMATION', greeting,
-          '<p>Thank you for choosing Neejee. Your order <strong>' + esc(number) + '</strong> is confirmed. ' + payment + '</p>' + items +
+          '<p>You picked it. We’ve got it. Thank you for choosing Neejee. Your order <strong>' + esc(number) + '</strong> is confirmed. ' + payment + '</p>' + items +
           '<p>We hope you enjoy your selection. You can follow your order below, from preparation to delivery. If you need a hand, write to <a href="mailto:hello@neejee.com">hello@neejee.com</a>.</p>' +
           '<p>Warmly,<br>The Neejee team</p>' + invoice,
           { href: esc(url), label: 'TRACK MY ORDER' })),
         smsText: 'NEEJEE: Thank you for your order ' + number + '. ' + payment + ' Track your order: ' + url,
       };
     }
-    case 'ORDER_SHIPPED': {
-      const tracking = data.trackingNumber ? `<p>Tracking: <strong>${esc(data.trackingNumber)}</strong></p>` : '';
-      return {
-        subject: `Your order is travelling · ${esc(data.orderNumber)}`,
-        html: wrap(block(
-          'ON ITS WAY',
-          'Your order is travelling.',
-          `<p>Order <strong>${esc(data.orderNumber)}</strong> shipped via <strong>${esc(data.courier || 'our partner courier')}</strong>.</p>${tracking}`,
-          data.trackingUrl ? { href: data.trackingUrl, label: 'TRACK SHIPMENT' } : undefined,
-        )),
-        smsText: `NEEJEE: Order ${esc(data.orderNumber)} shipped. ${data.trackingNumber ? `Track: ${esc(data.trackingNumber)}` : ''}`,
-      };
-    }
-    case 'ORDER_OUT_FOR_DELIVERY': {
-      const orderNumber = esc(data.orderNumber);
-      return {
-        subject: `Out for delivery · ${orderNumber}`,
-        html: wrap(block('OUT FOR DELIVERY', 'Your parcel is on its way.', `<p>The courier has your Neejee order <strong>${orderNumber}</strong> out for delivery.</p>`)),
-        smsText: `NEEJEE: Order ${orderNumber} is out for delivery.`,
-      };
-    }
+    case 'ORDER_SHIPPED':
+    case 'ORDER_OUT_FOR_DELIVERY':
     case 'ORDER_DELIVERED': {
+      const shipped = event === 'ORDER_SHIPPED';
+      const delivered = event === 'ORDER_DELIVERED';
+      const headline = delivered ? 'Welcome home.' : shipped ? 'Next stop: you.' : 'Today’s the day.';
+      const update = delivered ? 'has been delivered. We hope you enjoy what you chose.'
+        : shipped ? 'is on its way with ' + esc(data.courier || 'our courier partner') + '.' : 'is out for delivery.';
+      const description = 'Your Neejee order <strong>' + esc(data.orderNumber) + '</strong> ' + update;
+      const waybill = shipped && data.trackingNumber ? '<p>Waybill · ' + esc(data.trackingNumber) + '</p>' : '';
       return {
-        subject: `Welcome home · ${esc(data.orderNumber)}`,
-        html: wrap(block(
-          'ARRIVED',
-          'Welcome home.',
-          `<p>Order <strong>${esc(data.orderNumber)}</strong> has been delivered. We hope the piece settles into your life with quiet grace.</p>
-           <p style="margin-top:16px;">If you have a moment, we'd treasure your reflections.</p>`,
-          { href: `${PROD_URL}/account?tab=orders`, label: 'WRITE A REVIEW' },
-        )),
-        smsText: `NEEJEE: Your order ${esc(data.orderNumber)} has been delivered. Welcome home.`,
+        subject: 'Your Neejee order ' + String(data.orderNumber) + (delivered ? ' has arrived' : shipped ? ' has shipped' : ' is out for delivery'),
+        html: wrap(block('YOUR ORDER', headline, '<p>' + hello + '</p><p>' + description + '</p>' + waybill +
+          '<p>If you need us, write to <a href="mailto:hello@neejee.com">hello@neejee.com</a>.</p><p>Warmly,<br>The Neejee team</p>',
+          {href:esc(orderLink),label:'TRACK MY ORDER'})),
+        smsText: 'Neejee order ' + data.orderNumber + (delivered ? ' delivered.' : shipped ? ' shipped.' : ' out for delivery.') + ' ' + orderLink,
       };
     }
     case 'ORDER_CANCELLED': {
@@ -126,7 +114,7 @@ export function renderTemplate(event: NotificationEvent, data: Record<string, an
         html: wrap(block(
           'ORDER CANCELLED',
           'Your order has been cancelled.',
-          `<p>Order <strong>${esc(data.orderNumber)}</strong> has been cancelled.${data.reason ? ` Reason: ${esc(data.reason)}.` : ''}</p>
+          `<p>${hello}</p><p>Order <strong>${esc(data.orderNumber)}</strong> has been cancelled.${data.reason ? ` Reason: ${esc(data.reason)}.` : ''}</p>
            <p>If a payment was made, the refund will be initiated within 5-7 business days.</p>`,
         )),
         smsText: `NEEJEE: Order ${esc(data.orderNumber)} has been cancelled. Refund (if applicable) initiated.`,
@@ -139,7 +127,7 @@ export function renderTemplate(event: NotificationEvent, data: Record<string, an
         html: wrap(block(
           'REFUND ISSUED',
           'Refund processed.',
-          `<p>A refund of <strong>₹${amt}</strong> has been initiated for order <strong>${esc(data.orderNumber)}</strong>.</p>
+          `<p>${hello}</p><p>A refund of <strong>₹${amt}</strong> has been initiated for order <strong>${esc(data.orderNumber)}</strong>.</p>
            <p>It typically reflects in 5-7 business days, depending on your bank.</p>`,
         )),
         smsText: `NEEJEE: Refund of ₹${amt} initiated for ${esc(data.orderNumber)}. Reflects in 5-7 days.`,

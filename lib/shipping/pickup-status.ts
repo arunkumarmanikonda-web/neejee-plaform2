@@ -1,3 +1,4 @@
+import { queueOrderUpdate } from '@/lib/notifications/whatsapp-milestones';
 import { prisma } from '@/lib/prisma';
 import { lookupShipment, requestCarrierPickup } from '@/lib/shiprocket';
 import { dispatchPayment, trackingLink } from './shiprocket-dispatch';
@@ -13,13 +14,18 @@ export async function refreshCarrierStatus(id:string) {
   const inconclusive=['UNKNOWN','NOT_CONFIRMED'].includes(details.pickupState);
   const resolveAwb=order.shiprocketStage==='CHECK_AWB' && details.awb && order.shiprocketPaymentMode===dispatchPayment(order);
   const safeRetry=order.shiprocketStage==='CHECK_AWB' && !details.awb && ['NEW','INVOICED'].includes(details.carrierStatus) && order.shiprocketPaymentMode===dispatchPayment(order);
-  const stored=await prisma.order.updateMany({where:{id,shiprocketShipmentId:order.shiprocketShipmentId,awbNumber:order.awbNumber,pickupState:order.pickupState,shiprocketStage:order.shiprocketStage,status:order.status},data:{
+  const handoff=details.pickupState==='COLLECTED' && order.pickupState!=='COLLECTED' && ['PLACED','CONFIRMED','PACKED'].includes(order.status);
+  const stored=await prisma.$transaction(async tx=>{
+    const changed=await tx.order.updateMany({where:{id,shiprocketShipmentId:order.shiprocketShipmentId,awbNumber:order.awbNumber,pickupState:order.pickupState,shiprocketStage:order.shiprocketStage,status:order.status},data:{
     carrierStatus:details.carrierStatus,carrierCheckedAt:new Date(),
     ...(!held || !inconclusive?{pickupState:details.pickupState,pickupDate:details.pickupDate,pickupReference:details.pickupReference}:{}),
     ...(clearCopiedWaybill?{awbNumber:null,trackingUrl:null,courier:null}:{}),
     ...(details.awb?{awbNumber:details.awb,trackingUrl:trackingLink(details.awb),...(details.courier?{courier:details.courier}:{})}:{}),
     ...(resolveAwb||safeRetry?{shiprocketStage:null,shiprocketClaimedAt:null}:{}),
   }});
+    if(changed.count && handoff && !['DELIVERED','OUT FOR DELIVERY'].includes(details.carrierStatus)) await queueOrderUpdate(tx,id,'shipped');
+    return changed;
+  });
   if(!stored.count) throw Error('Dispatch changed. Refresh the order to see its latest status.');
   return details;
 }

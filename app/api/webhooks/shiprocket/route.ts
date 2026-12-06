@@ -1,3 +1,5 @@
+import { queueOrderUpdate } from '@/lib/notifications/whatsapp-milestones';
+import { flushOrderUpdates } from '@/lib/notifications/checkout-receipt';
 // Shiprocket tracking webhook.
 // Shiprocket's configured security token is delivered in the `x-api-key`
 // header. Reject unsigned traffic before reading or acting on the payload.
@@ -9,6 +11,7 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 const SHIPROCKET_STATUS_MAP: Record<string, string> = {
+  SHIPPED: 'SHIPPED',
   'PICKED UP': 'SHIPPED',
   'IN TRANSIT': 'SHIPPED',
   'OUT FOR DELIVERY': 'OUT_FOR_DELIVERY',
@@ -81,11 +84,16 @@ export async function POST(req: Request) {
     }
     if (ourStatus === 'DELIVERED' && !order.deliveredAt) updateData.deliveredAt = new Date();
 
-    const changed = await prisma.order.updateMany({
-      where: { id: order.id, status: order.status, awbNumber: awb }, data: updateData,
+    const changed = await prisma.$transaction(async tx => {
+      const result = await tx.order.updateMany({
+        where: { id: order.id, status: order.status, awbNumber: awb }, data: updateData,
+      });
+      if (result.count && ourStatus==='SHIPPED') await queueOrderUpdate(tx,order.id,'shipped');
+      return result;
     });
     if (!changed.count) return NextResponse.json({ error: 'Order changed. Retry this tracking event.' }, { status: 503 });
 
+    if (ourStatus==='SHIPPED') await flushOrderUpdates(order.id);
     const event = EVENT_MAP[ourStatus];
     if (event) {
       try {

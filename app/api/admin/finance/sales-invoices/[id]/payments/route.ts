@@ -1,3 +1,4 @@
+import { queueOrderUpdate } from '@/lib/notifications/whatsapp-milestones';
 // v23.40.5 — Record a payment against a Sales Invoice and realize the revenue.
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -68,6 +69,10 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
         where: { id: params.id },
         data: { paidPaise: newPaid, paymentStatus: newStatus },
       });
+      if (updatedInvoice.orderId && newStatus==='PAID' && invoice.paymentStatus!=='PAID') {
+        const linkedOrder = await tx.order.findUnique({where:{id:updatedInvoice.orderId},select:{paymentMethod:true,total:true}});
+        if (linkedOrder?.paymentMethod==='COD' && linkedOrder.total===invoice.totalPaise) await queueOrderUpdate(tx,updatedInvoice.orderId,'paid');
+      }
       return { payment, invoice: updatedInvoice };
     });
 

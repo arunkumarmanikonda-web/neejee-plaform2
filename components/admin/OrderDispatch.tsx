@@ -64,6 +64,7 @@ export function OrderDispatch({order,onChange,carrierConnected}:{order:InputOrde
     </details> : order.awbNumber ? <p>AWB {order.awbNumber}</p> : order.shiprocketStage ? <button className="btn-outline" type="button" onClick={()=>void onChange()}>Refresh dispatch status</button> :
     !carrierConnected ? <p>Enter the courier and waybill above to record a manual dispatch. Connect Shiprocket in Settings to book a shipment here.</p> :
     <button type="button" onClick={()=>void submit()} disabled={!dispatchPayment(order)||busy} className="btn-outline w-full disabled:opacity-50">{busy?'Contacting Shiprocket…':order.shiprocketShipmentId?'Assign AWB to saved shipment':'Book with Shiprocket'}</button>}
+    {/wallet|minimum required balance/i.test(message || '') && <p><a className="underline" href="https://app.shiprocket.in/" target="_blank" rel="noopener noreferrer">Open Shiprocket to recharge</a>. Once the balance is credited, assign the waybill to this saved shipment.</p>}
     {message && <p role="status">{message}</p>}
   </div>;
 }

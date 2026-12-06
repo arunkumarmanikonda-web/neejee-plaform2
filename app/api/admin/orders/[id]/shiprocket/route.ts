@@ -1,3 +1,5 @@
+import { queueOrderUpdate } from '@/lib/notifications/whatsapp-milestones';
+import { flushOrderUpdates } from '@/lib/notifications/checkout-receipt';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession, requireRole } from '@/lib/auth';
@@ -33,7 +35,12 @@ export async function POST(_request:Request, props:{params: Promise<{id:string}>
       },data:change});
       return result.count===1;
     },
-    async markPacked(id,awb){await prisma.order.updateMany({where:{id,awbNumber:awb,...eligibleWhere},data:{status:'PACKED'}});},
+    async markPacked(id,awb){
+      await prisma.$transaction(async tx=>{
+        const changed=await tx.order.updateMany({where:{id,awbNumber:awb,...eligibleWhere,NOT:{status:'PACKED'}},data:{status:'PACKED'}});
+        if(changed.count) await queueOrderUpdate(tx,id,'packed');
+      });
+    },
   };
   try {
     const result=await bookDispatch(store,{assign:generateAwb,create:async method=>{
@@ -53,6 +60,7 @@ export async function POST(_request:Request, props:{params: Promise<{id:string}>
         weight:order.items.reduce((sum,i)=>sum+((i.variant?.weight||500)*i.quantity)/1000,0)||.5,
       });
     }});
+    if (result.awb) await flushOrderUpdates(order.id);
     return NextResponse.json({success:result.code===200,message:result.message,shipmentId:result.shipmentId,
       ...(result.code!==200?{error:result.message}:{}),...(result.awb?{awb:{ok:true,awb:result.awb,courier:result.courier}}:{})},{status:result.code});
   } catch {return fail('Dispatch could not be confirmed. Refresh the order and check Shiprocket before retrying.',503);}
@@ -88,11 +96,15 @@ export async function PATCH(request:Request, props:{params: Promise<{id:string}>
     const success=await prisma.$transaction(async tx=>{
       const updated=await tx.order.updateMany({where:{...stateWhere(order),awbNumber:order.awbNumber,paymentStatus:order.paymentStatus,paymentMethod:order.paymentMethod,status:order.status},data:change});
       if (!updated.count) return false;
-      if (awb && dispatchPayment(order)) await tx.order.updateMany({where:{id:order.id,...eligibleWhere},data:{status:'PACKED'}});
+      if (awb && dispatchPayment(order) && order.status!=='PACKED') {
+        const packed=await tx.order.updateMany({where:{id:order.id,...eligibleWhere},data:{status:'PACKED'}});
+        if(packed.count) await queueOrderUpdate(tx,order.id,'packed');
+      }
       await tx.financeAuditLog.create({data:{action:'UPDATE',entityType:'CarrierReconciliation',entityId:order.id,
         userId:user.id,userRole:user.role,fullSnapshot:JSON.stringify({stage:order.shiprocketStage,result:body.action,carrierPaymentMode:change.shiprocketPaymentMode||null,shipmentId:change.shiprocketShipmentId||order.shiprocketShipmentId,awb:awb||null})}});
       return true;
     });
+    if (success && awb) await flushOrderUpdates(order.id);
     return success?NextResponse.json({success:true}):fail('Dispatch changed. Refresh before reconciling.',409);
   } catch {return fail('Could not save. Verify that the shipment belongs only to this order.',409);}
 }

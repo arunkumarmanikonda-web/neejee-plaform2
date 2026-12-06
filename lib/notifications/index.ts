@@ -18,11 +18,16 @@ const FAST2SMS_KEY     = process.env.FAST2SMS_API_KEY || '';
 export async function notify(args: NotifyArgs): Promise<{ results: SendResult[] }> {
   try {
     const recipients = await resolveRecipients(args);
-    const rendered = renderTemplate(args.event, args.data || {});
+
     const isCritical = CRITICAL_EVENTS.has(args.event);
 
     const all: SendResult[] = [];
     for (const r of recipients) {
+      if (args.orderContact && args.context?.type === 'ORDER' && r.userId === args.userId) {
+        r.email = args.orderContact.email;
+        r.name = args.orderContact.name || r.name;
+      }
+      const rendered = renderTemplate(args.event, {customerName:r.name,...args.data});
       // Email: always for critical events; respects opt-in for non-critical
       if (r.email) {
         const allow = isCritical || (r.emailOptIn !== false);

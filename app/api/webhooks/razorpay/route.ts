@@ -1,3 +1,4 @@
+import { queueOrderUpdate } from '@/lib/notifications/whatsapp-milestones';
 import { razorpayCredentials, liveCheckoutUnavailable } from '@/lib/payments/razorpay-credentials';
 // Razorpay webhook handler.
 //
@@ -179,6 +180,7 @@ async function reconcileCapturedPayment(payment: any) {
       where:{id:order.id,razorpayOrderId,paymentStatus:{in:['PENDING','FAILED']},status:{notIn:['CANCELLED','CANCELLED_BUG','REFUNDED','RETURNED']}},
       data:{paymentStatus:'PAID',razorpayPaymentId:paymentId},
     });
+    if (changed.count) await queueOrderUpdate(tx,order.id,'paid');
     if (changed.count) await tx.order.updateMany({where:{id:order.id,status:'PLACED'},data:{status:'CONFIRMED'}});
     return changed;
   });
