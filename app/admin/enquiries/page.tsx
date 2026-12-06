@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getSession,requireRole } from '@/lib/auth';
+import { getPageSession } from '@/lib/admin/page-session';
+import { requireRole } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { deletionKeyPrefix } from '@/lib/account-deletion';
 import { studies } from '@/lib/shop-studies';
 import { HandleEnquiry } from './HandleEnquiry';
 export const dynamic='force-dynamic';
 export default async function Enquiries({searchParams}:{searchParams:Promise<{page?:string;view?:string}>}){
-  const user=await getSession();
+  const user=await getPageSession();
   if(!requireRole(user,['ADMIN','SUPER_ADMIN'])) redirect('/admin');
   const query=await searchParams,handled=query.view==='handled';
   const page=Math.max(1,Math.min(100000,parseInt(query.page||'1',10)||1));

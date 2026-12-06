@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
-import { getSession, requireRole } from '@/lib/auth';
+import { getPageSession } from '@/lib/admin/page-session';
+import { requireRole } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { formatINR } from '@/lib/money';
 import { Mail, Check } from 'lucide-react';
@@ -32,7 +33,7 @@ async function getData() {
 }
 
 export default async function AdminAbandoned() {
-  const user = await getSession();
+  const user = await getPageSession();
   if (!requireRole(user, ['ADMIN', 'SUPER_ADMIN', 'CONTENT_EDITOR'])) redirect('/login');
 
   const { carts, totalCount, totalValue, recoveredCount, recoveryRate } = await getData();

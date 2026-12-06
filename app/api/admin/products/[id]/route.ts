@@ -275,7 +275,11 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
         data.slug = null;
       } else {
         const cleaned = sanitizeSlug(String(body.slug));
-        data.slug = cleaned || null;
+        // An editor may still have the previous address open during the canonical URL change.
+        const oldChanderiSlug='gold-chanderi-saree-magenta-border-f88af';
+        if (cleaned===oldChanderiSlug && existing.slug!==oldChanderiSlug) {
+          if (existing.id!=='njp_restored_8eba2d6801cf19b2698054af88af') return NextResponse.json({error:'This URL redirects to an existing piece. Choose another URL.'},{status:409});
+        } else data.slug = cleaned || null;
       }
     }
 

@@ -2,7 +2,7 @@
 // Provides one navigation hub linking to every ledger surface across the app.
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getSession } from '@/lib/auth';
+import { getPageSession } from '@/lib/admin/page-session';
 import { canReadFinance } from '@/lib/finance/roles';
 import { prisma } from '@/lib/prisma';
 import { formatINRShort } from '@/lib/money';
@@ -19,7 +19,7 @@ async function safe<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
 }
 
 export default async function LedgersHub() {
-  const session = await getSession();
+  const session = await getPageSession();
   if (!canReadFinance(session)) redirect('/admin?error=no_finance_access');
 
   // Aggregate counts / open balances for each ledger card

@@ -33,3 +33,19 @@ export async function readSakhiAnswer(response:Response, showDraft:(draft:string
   }
   throw Error('Reply interrupted');
 }
+
+// Expose only the answer string from the structured catalogue response. Hold incomplete
+// words and escape sequences until they arrive; source indices are resolved on the server.
+export function streamCatalogueText(show:(delta:string)=>void) {
+  let json='', shown=0;
+  return (delta:string)=>{
+    json+=delta;
+    const match=/^\s*\{\s*"text"\s*:\s*"((?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-f]{4}))*)/i.exec(json);
+    if (!match) return;
+    const decoded:string=JSON.parse('"'+match[1]+'"');
+    const complete=json[match[0].length]==='"';
+    const safe=(complete?decoded:decoded.replace(/\S+$/u,'')).slice(0,1150);
+    if (safe.length<=shown || /https?:\/\/|\]\(/i.test(safe)) return;
+    show(safe.slice(shown));shown=safe.length;
+  };
+}

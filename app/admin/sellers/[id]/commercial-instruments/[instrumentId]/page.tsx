@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { getSession, requireRole } from '@/lib/auth';
+import { getPageSession } from '@/lib/admin/page-session';
+import { requireRole } from '@/lib/auth';
 import { getInstrument, listCommercialInstruments } from '@/lib/seller-commercial-lifecycle';
 import { prisma } from '@/lib/prisma';
 
@@ -20,7 +21,7 @@ export default async function CommercialInstrumentRecordPage(
   }
 ) {
   const params = await props.params;
-  const user = await getSession();
+  const user = await getPageSession();
   if (!user) redirect(`/login?next=/admin/sellers/${params.id}/commercial-instruments/${params.instrumentId}`);
   if (!requireRole(user, ['ADMIN', 'SUPER_ADMIN'])) redirect('/admin');
 
