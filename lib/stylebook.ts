@@ -71,5 +71,5 @@ export function allAccessoriesPresent(s:Styling,stock:StyleOption[]) {
 export function getEditorialPiece(style:Styling) {
   const look=editorialLooks.find(item=>item.id===style.look)!;
   return {id:'look-'+look.id,slug:'look-'+look.id,name:look.name,image:look.image,images:[look.image],material:null,craft:null,category:'Saree styling study',mrp:0,sellingPrice:0,
-    variants:[{id:'study-'+look.id,size:null,color:look.shade,image:look.image,inStock:false}]};
+    variants:[{fittingReady:true,id:'study-'+look.id,size:null,color:look.shade,image:look.image,inStock:false}]};
 }

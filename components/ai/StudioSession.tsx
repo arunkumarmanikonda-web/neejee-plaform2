@@ -21,8 +21,8 @@ export function StudioSession({mode,piece,initialVariant,signedIn,configured,sty
   const mirror=mode==='mirror';
   const router=useRouter();
   const variant=piece.variants.find(v=>v.id===initialVariant) || (piece.variants.length===1?piece.variants[0]:undefined);
-  const missingVariantPhoto = mirror && !!variant && !variant.image;
-  const displayedImage = missingVariantPhoto ? null : variant?.image || piece.image;
+  const missingVariantPhoto = mirror && !!variant && !(variant.fittingReady ?? variant.image);
+  const displayedImage = variant?.image || piece.image;
   const fittingLink=(id?:string)=>styling ? lookUrl('/ai/mirror',styling,editorial?undefined:piece.slug,editorial?undefined:id) : studioHref(mode,piece.slug,id);
   const bagUrl=fromBag==='sample'?'/cart?bag=sample':'/cart';
   const bagQuery=fromBag?'&fromBag='+fromBag+(ownSlots.length?'&own='+ownSlots.join(','):''):'';
@@ -50,8 +50,6 @@ export function StudioSession({mode,piece,initialVariant,signedIn,configured,sty
   const [error,setError]=useState('');
   const [result,setResult]=useState('');
   const [previewId,setPreviewId]=useState('');
-  const [renderer,setRenderer]=useState('');
-  const [falStatus,setFalStatus]=useState<number>();
   const [showOriginal,setShowOriginal]=useState(false);
   const pending=useRef(false);
   const cachedPhoto=useRef('');
@@ -82,8 +80,6 @@ export function StudioSession({mode,piece,initialVariant,signedIn,configured,sty
       const job=await res.json();
       if (!res.ok || job.configured===false) throw Error(job.error || 'The studio is unavailable right now.');
       setPreviewId(job.previewId||'');
-      setRenderer(job.provider || '');
-      setFalStatus(job.falStatus);
       if(job.outputUrl){setResult(job.outputUrl);return;}
       if(!job.pollUrl?.startsWith('/api/ai/')) throw Error('The preview could not start. Please try again.');
       const deadline=Date.now()+300000;
@@ -113,14 +109,13 @@ export function StudioSession({mode,piece,initialVariant,signedIn,configured,sty
         <div className={styles.compare} aria-label="Compare photographs">
           <button aria-pressed={showOriginal} onClick={()=>setShowOriginal(true)}>Original photo</button>
           <button aria-pressed={!showOriginal} onClick={()=>setShowOriginal(false)}>With the piece</button></div>
-        <img className={styles.result} data-renderer={renderer} src={showOriginal?photo:result} alt={showOriginal?'Your original photograph':'Your generated preview with '+piece.name}/>
+        <img className={styles.result} src={showOriginal?photo:result} alt={showOriginal?'Your original photograph':'Your generated preview with '+piece.name}/>
         <p className={styles.note}>{mirror?'The preview shows styling. Check garment measurements before ordering.':'Perspective, scale and colour are approximate. Check the product dimensions before ordering.'}</p>
-        {typeof falStatus === 'number' && <small>Staff diagnostic · OpenAI rendered this fitting. {falStatus ? 'fal.ai returned HTTP '+falStatus+'.' : 'The fal.ai key is missing.'}</small>}
         <DeleteAiPreviewButton previewId={previewId} onDeleted={()=>{setFile(null);setConsent(false);setResult('');setShowOriginal(false);setPreviewId('');cachedPhoto.current='';}}/>
         {!editorial&&<AiCommerceCompletion mode={mirror?'mirror':'space'} sourceProduct={piece} sourceVariantId={variant?.id}/>}
       </> : <>
         <h2>{mirror?'Try it on your photo':'See it in your room'}</h2>
-        <p>{mirror?'Use a full-length, front-facing photo with your feet in frame to see the shoes.':'A daylight photo works best. Include the surface or corner where you would put the piece.'}</p>
+        <p>{mirror?'Choose a photo that clearly shows your shoulders and waist. Include your feet for a full-length fitting.':'A daylight photo works best. Include the surface or corner where you would put the piece.'}</p>
         {!fromBag && piece.variants.length>1 && <label className={styles.field}>Colour or size
           <select value={initialVariant} disabled={!!status} onChange={e=>router.replace(fittingLink(e.target.value),{scroll:false})}>
             <option value="">Choose an option</option>{piece.variants.map((v,i)=><option key={v.id} value={v.id}>{[v.color,v.size].filter(Boolean).join(' / ') || 'Option '+(i+1)}</option>)}</select></label>}
@@ -129,7 +124,7 @@ export function StudioSession({mode,piece,initialVariant,signedIn,configured,sty
             <><label className={styles.field}>{file?'Change your photo':'Choose a photo'}<input disabled={!!status} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>selectPhoto(e.target.files?.[0])}/></label>
               {photo && <img className={styles.inputPhoto} src={photo} alt={mirror?'Your fitting photo':'Your room photo'}/>}
               <p className={styles.note}>JPG, PNG or WebP, up to 15 MB. Your photo uploads when you request the preview.</p>
-              {file && <label className={styles.consent}><input type="checkbox" disabled={!!status} checked={consent} onChange={e=>setConsent(e.target.checked)}/>I agree to send my photo{ownSlots.length?' and the personal item photos shown here':''} to fal.ai or OpenAI to create this preview.</label>}
+              {file && <label className={styles.consent}><input type="checkbox" disabled={!!status} checked={consent} onChange={e=>setConsent(e.target.checked)}/>I agree to send my photo{ownSlots.length?' and the personal item photos shown here':''} to Neejee’s image-processing partners to create and check my preview.</label>}
               <button className={styles.primary} onClick={generate} disabled={!file||!variant||!consent||!!status||missing}>Create my preview</button>
               {status && <p role="status" className={styles.note}>{status}</p>}
               {error && <p role="alert" className={styles.notice}>{error}</p>}</>}

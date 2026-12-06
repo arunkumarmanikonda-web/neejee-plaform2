@@ -141,7 +141,7 @@ export default function GiftConciergePage() {
           {intro && !loading && (
             <div className="mb-8 p-6 bg-beige/40 border-l-2 border-madder">
               {configured === false && (
-                <p className="text-[10px] tracking-wider text-madder mb-2">A QUIET DEFAULT · ADD OPENAI KEY FOR PERSONAL RECOMMENDATIONS</p>
+                <p className="text-[10px] tracking-wider text-madder mb-2">Suggested gifts</p>
               )}
               <p className="font-display text-lg text-kohl leading-relaxed">{intro}</p>
             </div>

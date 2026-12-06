@@ -16,7 +16,7 @@ export const pairingSlots = {
 } as const;
 export type PairSlot = keyof typeof pairingSlots;
 export type PairPiece = {id:string; slug:string; variant:string; name:string; image:string; price:number; option:string; reason?:string};
-export type PairBoard = {anchor:PairPiece; mode:'fashion'|'room'; slots:PairSlot[]; options:Partial<Record<PairSlot,PairPiece[]>>; study:boolean};
+export type PairBoard = {anchor:PairPiece; mode:'fashion'|'room'; slots:PairSlot[]; options:Partial<Record<PairSlot,PairPiece[]>>; study:boolean; saree?:boolean; fittingReady?:boolean};
 export const wordsFor = (text:string) => text.toLowerCase().replace(/[-_/]/g,' ');
 export function slotFor(text:string): PairSlot | undefined {
   const value=wordsFor(text);

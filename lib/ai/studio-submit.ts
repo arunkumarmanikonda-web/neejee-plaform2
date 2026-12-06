@@ -1,3 +1,6 @@
+import {galleryFamily} from '@/lib/ai-photo-studio/gallery-plan';
+import {checkedSareeFitting,FittingMismatch} from './saree-fitting';
+import {providerSareeReferences} from './saree-sources';
 import { getStyleAccessories } from '@/lib/style-accessories';
 import { allAccessoriesPresent, getEditorialPiece, readStyling, selectedAccessories, stockStyling } from '@/lib/stylebook';
 import { buildStyledInput, readOwnPhotos } from './styled-fitting';
@@ -41,50 +44,54 @@ export async function submitStudio(request:Request,mode:StudioMode) {
   try {
     const accessories=styling ? await getStyleAccessories([styling.shoe,styling.jewel,styling.blouse||'none'],true) : [];
     if(styling && !allAccessoriesPresent(styling,accessories)) return NextResponse.json({error:'A chosen accessory is no longer available. Please choose a new pairing.'},{status:404});
-    const mainImage = option.image || (!mirror ? piece.image : '');
-    if (!mainImage) return NextResponse.json({error:'A fitting photo for this colour or size is not available yet.'},{status:422});
+    const saree=mirror && galleryFamily(piece.category+' '+piece.name)==='saree';
+    const evidence=saree && !study ? await providerSareeReferences(piece.id,option.id,request.url) : null;
+    const mainImage = saree && !study ? evidence?.primary : option.image || (!mirror ? piece.image : '');
+    if (!mainImage) return NextResponse.json({error:'A full garment photo for this colour or size is not available yet.'},{status:422});
     const reference = new URL(mainImage,request.url).href;
-    const fabricDetails = study && styling
+    const fabricDetails = evidence?.details || (study && styling
       ? [{role:'border' as const, image:'/brand/study-views/'+styling.look+'.webp'}]
-      : ('fabricDetails' in option ? option.fabricDetails : undefined) || [];
+      : ('fabricDetails' in option ? option.fabricDetails : undefined) || []);
     const input=await privateStudioReadUrl(proof.path);
     const styled = styling && (study || selectedAccessories(styling,accessories).length || Object.keys(own).length);
-    const styledInput = styled || fabricDetails.length
-      ? await buildStyledInput(input, study ? study.image : reference, styling, accessories, request.url, own, fabricDetails)
+    const styledInput = saree || styled || fabricDetails.length
+      ? await buildStyledInput(input, study ? study.image : reference, styling, accessories, request.url, own, fabricDetails,saree)
       : null;
     const description = [piece.craft, piece.material, piece.name, option.color].filter(Boolean).join(' ');
-    const submit = styledInput ? await submitStudioTask('fal-ai/nano-banana-2/edit', styledInput)
-      : mirror ? await falSubmitTryOn(input, reference) : await submitRoomPlacement(input, reference, description);
     const preview = {
       userId: session.id, type: mirror ? 'MIRROR' as const : 'SPACE' as const, sourceImage: canonicalSource,
       productIds: [...new Set([...(study ? [] : [piece.id]), ...accessories.map(item => item.productId).filter((id): id is string => !!id)])],
       consentLogged: true, deleteAt: new Date(Date.now() + 30 * 86400000),
     };
-    if (!submit.ok) console.warn('[studio] fal submission declined', {mode, status: submit.providerStatus ?? 'unconfirmed'});
-    if (submit.credentialRejected && openAiStyleAvailable()) {
+    const submit = saree ? null : styledInput ? await submitStudioTask('fal-ai/nano-banana-2/edit', styledInput)
+      : mirror ? await falSubmitTryOn(input, reference) : await submitRoomPlacement(input, reference, description);
+    if (saree || (submit?.credentialRejected && openAiStyleAvailable())) {
       const prompt = styledInput?.prompt || (mirror
         ? 'Dress the person in image 1 in the exact garment from image 2. Preserve their appearance, pose and surroundings, and the colour, motifs and drape of the garment.'
         : 'Place the exact object from image 2 in the room from image 1. Match the existing perspective and lighting and preserve the room. Object: ' + description);
-      const jpg = await makeStyleImage(prompt, styledInput?.image_urls || [input, reference], undefined, mirror);
+      const refs=styledInput?.image_urls || [input,reference];
+      const jpg = saree ? await checkedSareeFitting(prompt+' Selected saree: '+description,refs,fabricDetails.length)
+        : await makeStyleImage(prompt,refs,undefined,mirror);
       const path = makeUploadPath((mirror ? 'ai-mirror/' : 'ai-space/') + session.id, 'preview.jpg');
       const outputUrl = createPrivateAiMediaUrl(new URL(request.url).origin, path);
       await uploadPrivateAiFile(path, jpg, 'image/jpeg');
       try {
         const saved = await prisma.aiPreview.create({ data: { ...preview, outputImage: outputUrl } });
-        return NextResponse.json({ ok: true, done: true, configured: true, provider: 'openai', ...(session.role === 'SUPER_ADMIN' ? {falStatus: submit.providerStatus} : {}), previewId: saved.id, outputUrl });
+        return NextResponse.json({ ok: true, done: true, configured: true, previewId: saved.id, outputUrl });
       } catch (error) {
         await deleteFile('private-ai:' + path).catch(() => {});
         throw error;
       }
     }
-    if (!submit.ok || !submit.requestId || !submit.endpoint) return NextResponse.json({error:'The studio could not start the preview. Please try again.'},{status:502});
+    if (!submit?.ok || !submit.requestId || !submit.endpoint) return NextResponse.json({error:'The studio could not start the preview. Please try again.'},{status:502});
     const pending = await prisma.aiPreview.create({ data: preview });
     const query=new URLSearchParams({id:submit.requestId,previewId:pending.id,endpoint:submit.endpoint});
     if(submit.statusUrl)query.set('statusUrl',submit.statusUrl);
     if(submit.responseUrl)query.set('responseUrl',submit.responseUrl);
     signStudioJob(session.id,query);
-    return NextResponse.json({ok:true,done:false,configured:true,provider:'fal',previewId:pending.id,pollUrl:'/api/ai/mirror/status?'+query.toString()});
-  } catch {
+    return NextResponse.json({ok:true,done:false,configured:true,previewId:pending.id,pollUrl:'/api/ai/mirror/status?'+query.toString()});
+  } catch (error) {
+    if(error instanceof FittingMismatch)return NextResponse.json({error:error.message},{status:422});
     return NextResponse.json({error:'The photo service could not finish this request. Please try again.'},{status:502});
   }
 }
