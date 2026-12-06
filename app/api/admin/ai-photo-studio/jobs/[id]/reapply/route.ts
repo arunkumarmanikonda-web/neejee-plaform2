@@ -8,6 +8,7 @@
 //   2. Admin wants to revert to a previous approved set
 //   3. Admin deleted Product.images by hand and wants the AI photos back
 
+import {refreshPhotoListing} from '@/lib/ai-photo-studio/refresh-listing';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { reapplyApprovedVariantsToProduct } from '@/lib/ai-photo-studio/generate';
@@ -26,6 +27,7 @@ export async function POST(_req: NextRequest, props: { params: Promise<{ id: str
   }
   try {
     const result = await reapplyApprovedVariantsToProduct(params.id);
+    await refreshPhotoListing(params.id);
     return NextResponse.json({ ok: true, ...result });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'Failed' }, { status: 500 });

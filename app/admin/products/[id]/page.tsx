@@ -210,6 +210,20 @@ export default function AdminProductEdit() {
     finally { setSaving(false); }
   };
 
+  async function applyLiveGallery() {
+    setSaving(true);setError('');
+    try {
+      const response=await fetch('/api/admin/ai-photo-studio/jobs/intake-'+encodeURIComponent(product.id)+'/apply',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({approvedVariantIds:approvedPhotoIds})});
+      const result=await response.json();
+      if (!response.ok) throw Error(result.error || 'Could not apply the selected photos.');
+      const gallery={images:result.newImages,cataloguePreferredImage:result.newImages[0],catalogueImageApproved:true};
+      setForm((current:any)=>({...current,...gallery}));setProduct((current:any)=>({...current,...gallery}));
+      setApprovedPhotoIds([]);setSuccess('Selected photos are now in the storefront gallery.');
+    } catch(error) {setError(error instanceof Error?error.message:'Could not update the gallery.');}
+    finally {setSaving(false);}
+  }
+
   const archive = async () => {
     if (!confirm('Archive this product? It will not be visible to customers.')) return;
     try {
@@ -377,6 +391,9 @@ export default function AdminProductEdit() {
   const eff = effectivePricePaise(form.sellingPrice, form.salePrice, form.saleStartsAt, form.saleEndsAt);
   const dp = discountPct(form.mrp, eff.price);
 
+  const proposedCopy=Object.fromEntries(Object.entries(product.rawIntake?.suggestedCopy || {}).filter(([key,value])=>
+    Object.hasOwn(copyFields,key) && typeof value==='string' && value!==product[key]));
+
   return (
     <>
       <Link href="/admin/products" className="label text-mitti hover:text-madder">← BACK TO PRODUCTS</Link>
@@ -439,6 +456,12 @@ export default function AdminProductEdit() {
           {product.rawIntake.suggestedCopy ? <button type="button" className="btn-outline mt-2" onClick={()=>{setForm((f:any)=>({...f,...product.rawIntake.suggestedCopy}));setSuccess('Suggested text loaded. Review the fields and save your changes.');}}>Load suggested text for review</button> :
           <button type="button" className="btn-outline mt-2" disabled={retryingCopy} onClick={retryRawCopy}>{retryingCopy ? 'Reading photographs…' : 'Generate copy from saved photos'}</button>}
         </div>}
+        {product.status==='ACTIVE' && Object.keys(proposedCopy).length>0 && <details className="my-3 font-ui text-sm">
+          <summary className="cursor-pointer">Review suggested listing copy</summary>
+          <dl className="my-3 space-y-2">{Object.entries(proposedCopy).map(([key,value])=><div key={key}>
+            <dt className="font-medium">{key.replace(/([A-Z])/g,' $1').replace(/^(seo|sem)/,s=>s.toUpperCase())}</dt><dd>{String(value)}</dd></div>)}</dl>
+          <button type="button" className="btn-outline" onClick={()=>{setForm((f:any)=>({...f,...proposedCopy}));setSuccess('Suggested copy loaded into the editor. Review it and save when ready.');}}>Load these edits</button>
+        </details>}
         {['DRAFT','PENDING_QC'].includes(product.status) && <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <PriceInput label="MRP" allowNull valuePaise={form.mrp} onChangePaise={v=>setForm((f:any)=>({...f,mrp:v||0}))}/>
           <PriceInput label="Selling price" allowNull valuePaise={form.sellingPrice} onChangePaise={v=>setForm((f:any)=>({...f,sellingPrice:v||0}))}/>
@@ -458,7 +481,7 @@ export default function AdminProductEdit() {
         <div className="flex flex-wrap gap-3 mt-3">{(['CATALOGUE','SEO','PRICING','INVENTORY'] as const).map(t=><button key={t} type="button" className="btn-outline" onClick={()=>setTab(t)}>{t==='CATALOGUE' ? 'Review listing card' : t==='SEO' ? 'Review SEO and search ads' : t==='PRICING' ? 'Enter pricing' : 'Review variants and stock'}</button>)}</div>
       </section>}
       {product.rawIntake?.includeBanner && <ProductIntakeStatus banner productId={product.id} openStudio={()=>setTab('IMAGES')}/>}
-      {product.id.startsWith('njp_') && <ProductIntakeStatus selected={approvedPhotoIds} onSelect={['DRAFT','PENDING_QC'].includes(product.status)?setApprovedPhotoIds:undefined} productId={product.id} openStudio={()=>setTab('IMAGES')} />}
+      {product.id.startsWith('njp_') && <ProductIntakeStatus selected={approvedPhotoIds} onSelect={['ACTIVE','DRAFT','PENDING_QC'].includes(product.status)?setApprovedPhotoIds:undefined} onApply={product.status==='ACTIVE'?applyLiveGallery:undefined} saving={saving} productId={product.id} openStudio={()=>setTab('IMAGES')} />}
 
       {error && <p className="mt-4 font-ui text-sm text-madder bg-madder/10 p-3">{error}</p>}
       {success && <p className="mt-4 font-ui text-sm text-neem bg-neem/10 p-3">{success}</p>}
