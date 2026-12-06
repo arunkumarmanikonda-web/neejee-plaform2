@@ -151,18 +151,22 @@ async function getHomeData() {
     }
 
     type HomeProduct = (typeof arrivals)[number];
-    const mapCard = (p: HomeProduct): ProductCardData => ({
-      id:p.id,slug:p.slug,name:p.name,shortName:p.shortName,poeticLine:p.poeticLine,
-      technique:p.technique,state:p.state,colours:[...new Set(p.variants.flatMap(v=>v.color && v.inventory>0?[v.color]:[]))],
-      material:p.material, craft:p.craft, region:p.region, mrp:p.mrp, sellingPrice: p.sellingPrice,
-      salePrice: p.salePrice, saleStartsAt: p.saleStartsAt, saleEndsAt: p.saleEndsAt,
-      images: resolveMedia(p).gallery,
-      buyable: (!p.catalogueCtaMode || p.catalogueCtaMode === 'SHOP_NOW') && p.fulfilmentMode !== 'PREORDER' && !isSoldOut(p) && p.variants.some(v => v.inventory > 0),
-      badges: p.badges, aiTryOnEligible: p.aiTryOnEligible,
-      inventory: p.catalogueStockVisibility === 'SHOW_ALL'
-        ? p.variants.reduce((sum, v) => sum + v.inventory, 0)
-        : null,
-    });
+    const mapCard = (p: HomeProduct): ProductCardData => {
+      const media = resolveMedia(p);
+      const photos = [...new Set([media.approvedPrimaryImage, ...media.approvedGallery].filter((src): src is string => Boolean(src)))];
+      return {
+        id:p.id,slug:p.slug,name:p.name,shortName:p.shortName,poeticLine:p.poeticLine,
+        technique:p.technique,state:p.state,colours:[...new Set(p.variants.flatMap(v=>v.color && v.inventory>0?[v.color]:[]))],
+        material:p.material, craft:p.craft, region:p.region, mrp:p.mrp, sellingPrice: p.sellingPrice,
+        salePrice: p.salePrice, saleStartsAt: p.saleStartsAt, saleEndsAt: p.saleEndsAt,
+        images: photos,
+        buyable: (!p.catalogueCtaMode || p.catalogueCtaMode === 'SHOP_NOW') && p.fulfilmentMode !== 'PREORDER' && !isSoldOut(p) && p.variants.some(v => v.inventory > 0),
+        badges: p.badges, aiTryOnEligible: p.aiTryOnEligible && photos.length > 0,
+        inventory: p.catalogueStockVisibility === 'SHOW_ALL'
+          ? p.variants.reduce((sum, v) => sum + v.inventory, 0)
+          : null,
+      };
+    };
 
     const picture = lead && resolveMedia(lead).approvedPrimaryImage;
     const spotlight = lead && picture ? {

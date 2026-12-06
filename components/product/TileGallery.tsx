@@ -12,7 +12,7 @@ export type PieceView = { src: string; label: string; focus?: string; zoom?: num
 
 export function catalogueViews(images: string[]): PieceView[] {
   const photos = [...new Set(images.filter(Boolean))];
-  return photos.map((src,i) => ({ src, label: i ? 'Photo ' + (i+1) : 'Full view' }));
+  return photos.map((src,i) => ({ src, label: photos.length === 1 ? 'Product photograph' : i ? 'Photo ' + (i+1) : 'Full view' }));
 }
 
 export function TileGallery({name, views, href, onOpen, children, detailView, eager = false, initialView = 0, autoCount = views.length}: {
@@ -20,7 +20,7 @@ export function TileGallery({name, views, href, onOpen, children, detailView, ea
 }) {
   const rail = usePhotoRail(views.length, initialView);
   const playback = usePhotoPlayback(Math.min(autoCount, views.length), rail.active, rail.go, { resumeAfterScroll: true, intervalMs: 9000 });
-  return <div {...playback.regionProps} className="nj-photo nj-gallery" role="group" aria-roledescription="carousel"
+  return <div {...playback.regionProps} className="nj-photo nj-gallery" data-single={views.length===1 || undefined} role="group" aria-roledescription="carousel"
     aria-label={'Photographs of '+name} onKeyDown={rail.onKeyDown}>
     <div className="photo-rail nj-photo-rail" {...rail.props}>
       {views.map((view, i) => {

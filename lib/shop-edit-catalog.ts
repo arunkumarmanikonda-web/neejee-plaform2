@@ -51,15 +51,18 @@ export async function homeEditPieces(edit:Edit) {
   const rows=await prisma.product.findMany({where:editListingWhere(edit),select:pick,orderBy:order,take:5});
   return rows.map(card);
 }
+export function sareeStyleWhere(textile:string):Prisma.ProductWhereInput {
+  const terms=findSareeTerms(textile).filter(t=>!['silk','cotton'].includes(t.id));
+  const words=[...new Set([textile.trim(), ...terms.flatMap(t=>[t.name,...t.aliases])])];
+  const fields=['name','craft','material','technique','region','state','cluster'] as const;
+  return {OR:words.flatMap(word=>fields.map(field=>({[field]:{contains:word,mode:'insensitive'}})))};
+}
 export async function readEdit(edit:Edit,requestedPage:number,colour = '',sort = 'featured',textile = '') {
   const base = editListingWhere(edit);
   const filters:Prisma.ProductWhereInput[]=[base];
   if(colour) filters.push({variants:{some:{color:colour}}});
   if(textile.trim()) {
-    const terms=findSareeTerms(textile).filter(t=>!['silk','cotton'].includes(t.id));
-    const words=[...new Set([textile.trim(), ...terms.flatMap(t=>[t.name,...t.aliases])])];
-    const fields=['name','craft','material','technique','region','state','cluster'] as const;
-    filters.push({OR:words.flatMap(word=>fields.map(field=>({[field]:{contains:word,mode:'insensitive'}})))});
+    filters.push(sareeStyleWhere(textile));
   }
   const where:Prisma.ProductWhereInput={AND:filters};
   const ordered: Prisma.ProductOrderByWithRelationInput[] = sort === 'name' ? [{name:'asc'},{id:'asc'}] : sort === 'newest' ? [{createdAt:'desc'},{id:'asc'}] : order;

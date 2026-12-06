@@ -10,3 +10,5 @@
 @media(max-width:600px){.nj-gallery-nav{bottom:6px;font-size:11px}.nj-gallery-nav button{width:31px;height:32px}.nj-add-tile{width:100%;padding:7px 9px;min-height:42px}.nj-gallery-nav span i{font-size:9px}}
 
 .nj-photo-playback{position:absolute;left:.5rem;bottom:.5rem;z-index:3;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#fff9ed;color:#432b23;border:1px solid #a58966}.nj-gallery:has(.loom-gallery-nav)>.nj-photo-playback{bottom:3.3rem}
+
+.nj-gallery[data-single] .nj-image-open img{object-fit:contain}
