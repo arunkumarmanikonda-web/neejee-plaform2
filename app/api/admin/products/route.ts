@@ -1,9 +1,11 @@
+import { galleryFamily, gallerySize, readDirection, readFeaturePhotos, type FeaturePhoto } from '@/lib/ai-photo-studio/gallery-plan';
 import { intakeCategories } from '@/lib/catalog/intake-categories';
 import { draftFromOriginals, IntakeError } from '@/lib/catalog/raw-product-draft';
 import { bannerJobId, draftBannerId, rawBriefSlug, restoredDraftId, creationProductId, intakeJobId, intakeReferences } from '@/lib/catalog/creation-intake';
 import { storagePathFromPublicUrl } from '@/lib/storage';
 import { detectStrategy } from '@/lib/ai-photo-studio/category-strategies';
 import { authorNewProduct, saveCreationFacts } from '@/lib/catalog/narrative-service';
+import {isSourcePhoto} from '@/lib/catalog/raw-photo-reference';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession, requireRole } from '@/lib/auth';
@@ -220,6 +222,7 @@ function buildCreateData(body: any, slug: string, sku: string): any {
   setIfPresent(data, 'video', normalizeText(body.video));
 
   setIfPresent(data, 'seoTitle', normalizeText(body.seoTitle));
+  for (const key of ['semHeadline','semDescription','semKeywords']) setIfPresent(data,key,normalizeText(body[key]));
   setIfPresent(data, 'seoDesc', normalizeText(body.seoDesc));
 
   setIfPresent(data, 'returnPolicy', normalizeText(body.returnPolicy));
@@ -405,17 +408,21 @@ export async function POST(request: Request) {
     if (previous) return previous;
     let intake: Awaited<ReturnType<typeof draftFromOriginals>> | undefined;
     let notes = '', includeBanner = false;
+    let features:FeaturePhoto[]=[];
     if (raw) {
       const originals = intakeReferences(body.images, storagePathFromPublicUrl);
       notes = typeof body.notes === 'string' ? body.notes.trim() : '';
       if (!productId || !originals.length || originals.length !== body.images?.length || !notes || notes.length > 6000)
-        return NextResponse.json({error:'Upload 1–10 product photos and enter up to 6,000 characters of product notes.'},{status:400});
+        return NextResponse.json({error:'Upload product photos and enter up to 6,000 characters of product notes.'},{status:400});
+      features=readFeaturePhotos(body.featurePhotos,originals);
+      if (body.featurePhotos !== undefined && (!Array.isArray(body.featurePhotos) || features.length!==body.featurePhotos.length || originals.length-features.length>10 || originals.length===features.length))
+        return NextResponse.json({error:'Attach 1–10 main photos and up to 8 additional feature photos.'},{status:400});
       const restored=await prisma.product.findUnique({where:{id:restoredDraftId(originals,notes)}});
       if (restored?.status==='DRAFT' && (!body.categoryId || body.categoryId===restored.categoryId) && body.includeBanner!==true)
         return NextResponse.json({success:true,product:restored});
       includeBanner = body.includeBanner === true;
       const leaves = await intakeCategories(typeof body.categoryId === 'string' ? body.categoryId : undefined);
-      intake = await draftFromOriginals(notes, originals, leaves);
+      intake = await draftFromOriginals(notes, originals, leaves,{features});
       // Commercial fields and publication decisions come exclusively from subsequent admin edits.
       body = {...intake.copy, categoryId:intake.category.id, pieceFacts:intake.pieceFacts, images:originals,
         generateCreatives:true, status:'DRAFT', mrp:0, sellingPrice:0, codEligible:true};
@@ -463,21 +470,29 @@ export async function POST(request: Request) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const data: any = buildCreateData(body, slug, sku);
+        data.images=(data.images || []).filter((url:string)=>!refs.includes(url) && !isSourcePhoto(url));
+        if (isSourcePhoto(data.cataloguePreferredImage)||refs.includes(data.cataloguePreferredImage)) data.cataloguePreferredImage=null;
         createdProduct = await prisma.$transaction(async tx=>{
           const item=await tx.product.create({data: productId ? {...data,id:productId} : data});
           if (refs.length && user) {
             const category=await tx.category.findUnique({where:{id:item.categoryId},select:{name:true,slug:true,path:true}});
             const strategy=detectStrategy({categoryName:[category?.name,category?.path].filter(Boolean).join(' '),categorySlug:category?.slug,
               productName:item.name,craft:item.craft});
+            const family=galleryFamily([category?.slug,category?.path,category?.name,item.name].filter(Boolean).join(' '));
+            const sourceUrls=intake?.studioReferences ?? refs;
+            const direction=intake?.direction ?? readDirection(null);
+            const gallerySpec={version:1,family,features:features.filter(f=>sourceUrls.includes(f.url)),direction:{
+              ...direction,detail:direction.detail.map(n=>sourceUrls.indexOf(refs[n-1])+1).filter(n=>n>0)}};
             await tx.aiPhotoJob.create({data:{id:intakeJobId(item.id),productId:item.id,sourceImageUrls:intake?.studioReferences ?? refs,categorySlug:category?.slug,
-              strategy,requestedByUserId:user.id,status:'QUEUED',variantCount:2,modelArchetype:'mixed',stylePreset:'editorial'}});
+              strategy,requestedByUserId:user.id,status:'QUEUED',gallerySpec,variantCount:gallerySize(family,sourceUrls.length),modelArchetype:'mixed',stylePreset:'editorial'}});
           }
           if (intake && user) {
             const options = intake.variants.length ? intake.variants : [{size:null,color:null}];
-            await tx.variant.createMany({data:options.map((option,i)=>({...option, productId:item.id,
+            await tx.variant.createMany({data:options.map((option,i)=>({size:option.size,color:option.color,images:[],productId:item.id,
               sku:item.sku+'-V'+String(i+1).padStart(2,'0'), inventory:0}))});
             await tx.cmsPage.create({data:{slug:rawBriefSlug(item.id),title:'Product intake · '+item.sku,
-              pageType:'product-intake',template:'SYSTEM_JSON',status:'DRAFT',sections:{notes,originals:refs,includeBanner,copySource:intake.copySource}}});
+              pageType:'product-intake',template:'SYSTEM_JSON',status:'DRAFT',tags:intake.copySource==='notes'?['raw-copy-queued']:[],sections:{notes,originals:refs,variantSources:Object.fromEntries(intake.variants.map((v,i)=>[item.sku+'-V'+String(i+1).padStart(2,'0'),v.images])),features,includeBanner,copySource:intake.copySource,
+                ...(intake.copySource==='notes'?{copyAttempt:'queued',copyBaseAt:item.updatedAt.toISOString()}: {})}}});
             if (includeBanner) {
               await tx.banner.create({data:{id:draftBannerId(item.id),position:'hero',title:item.name,subtitle:item.poeticLine,
                 ctaText:'View piece',ctaUrl:'/products/'+item.slug,linkProductId:item.id,active:false}});

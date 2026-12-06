@@ -281,10 +281,14 @@ export async function createSignedUploadUrl(
   };
 }
 
-export async function privateStudioReadUrl(filePath:string):Promise<string> {
+export async function saveCatalogueSource(path:string, bytes:Buffer, type:string) {
+  await uploadToBucket(CATALOGUE_STAGING_BUCKET,'raw/'+path,bytes,type);
+}
+
+export async function privateStudioReadUrl(filePath:string,bucket=PRIVATE_AI_STORAGE_BUCKET):Promise<string> {
   const path=safeObjectPath(filePath);
   if (!path || !storageConfigured()) throw Error('Private photo unavailable');
-  const endpoint=SUPABASE_URL+'/storage/v1/object/sign/'+encodeURIComponent(PRIVATE_AI_STORAGE_BUCKET)+'/'+path.split('/').map(encodeURIComponent).join('/');
+  const endpoint=SUPABASE_URL+'/storage/v1/object/sign/'+encodeURIComponent(bucket)+'/'+path.split('/').map(encodeURIComponent).join('/');
   const res=await fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+SUPABASE_SERVICE_KEY, apikey:SUPABASE_SERVICE_KEY,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:1800}),cache:'no-store'});
   if (!res.ok) throw Error('Could not prepare the private photo');
   const data=await res.json();

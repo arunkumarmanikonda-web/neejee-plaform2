@@ -1,0 +1,113 @@
+import { STRATEGIES, type ScenePreset, type StrategyKey } from './category-strategies';
+
+export const featureTypes = ['Motif or buti', 'Colour', 'Border or edge', 'Texture or finish', 'Construction', 'Included piece', 'Other detail'] as const;
+export type FeaturePhoto = {url:string; label:string; note:string};
+export const maxExtraPhotos = 8;
+export const maxIntakePhotos = 10 + maxExtraPhotos;
+export const looks = {
+  studio:'Soft neutral studio daylight, quiet backdrop, sparse styling.',
+  interior:'An understated lived-in interior, window light and muted furniture. Keep props visually subordinate.',
+  courtyard:'A shaded courtyard, uncluttered stone surfaces and soft reflected daylight.',
+  occasion:'A restrained occasion setting, neutral light on the product and one understated styling accent.',
+};
+export type Look = keyof typeof looks;
+export type Direction = {look:Look; alternate:Look; detail:number[]};
+export function readDirection(value:any):Direction {
+  const valid=(s:unknown):s is Look=>typeof s==='string' && Object.hasOwn(looks,s);
+  return {look:valid(value?.look)?value.look:'studio',alternate:valid(value?.alternate)?value.alternate:'interior',
+    detail:Array.isArray(value?.detail)?value.detail.filter((i:unknown)=>typeof i==='number'&&Number.isInteger(i)&&i>=1&&i<=maxIntakePhotos):[]};
+}
+
+export function readFeaturePhotos(input:unknown, originals:string[]):FeaturePhoto[] {
+  if (!Array.isArray(input)) return [];
+  const used = new Set<string>();
+  return input.flatMap(row=>{
+    if (!row || !originals.includes(row.url) || used.has(row.url)) return [];
+    used.add(row.url);
+    return [{url:row.url,label:featureTypes.includes(row.label)?row.label:'Other detail',
+      note:typeof row.note==='string'?row.note.trim().slice(0,120):''}];
+  }).slice(0,maxExtraPhotos);
+}
+
+export function galleryFamily(category:string) {
+  const name=category.toLowerCase().replace(/[-_/]/g,' ');
+  if (/\bunstitched\b|dress material|semi stitched/.test(name)) return 'unstitched';
+  if (/\bsarees?\b|\bsari[s]?\b/.test(name)) return 'saree';
+  if (/\bsuits?\b|kurta sets?|salwar|kameez|anarkali|sharara sets?/.test(name)) return 'suit';
+  return 'other';
+}
+export type Family=ReturnType<typeof galleryFamily>;
+export function gallerySize(family:Family, references:number) {
+  return (family==='other'?4:6) + (references>=2?1:0) + (references>=4?1:0);
+}
+export type GallerySpec = {version:1; family:Family; direction:Direction; features:FeaturePhoto[]; falOnly?:boolean};
+export type GalleryRecipe = {label:string; sceneType:ScenePreset['sceneType']; aspect:ScenePreset['aspectRatio']; composition:string; refs:string[]; look:Look};
+type View=[label:string, type:ScenePreset['sceneType'], composition:string, reference?:string];
+
+const saree:View[]=[
+  ['Full drape','hero','Full-length three-quarter standing pose with the shoulder, pleats and hem in frame. Style the adult model simply.'],
+  ['Pallu spread','detail','Show the photographed pallu spread across an arm with the change of pattern and finished edge clearly visible.','pallu'],
+  ['Border detail','detail','Use a perpendicular close-up of the body meeting its border. Preserve the true border width, stripes and repeats.','border'],
+  ['Seated drape','lifestyle','Use a seated editorial pose with the fabric falling naturally over the knee and the pallu visible.'],
+  ['Motif close-up','detail','Frame the most distinctive visible pattern at the scale shown in the relevant original. For plain cloth show its surface.','motif'],
+  ['Pleats in motion','lifestyle','A measured walking pose seen from the front, with clear pleat fall and an unobstructed hem.'],
+  ['Shoulder and finish','detail','Frame the shoulder diagonally to show the documented edge and surface. Keep accessories outside the detail.','texture'],
+  ['Fabric laid open','scale','Show a larger uninterrupted section of the actual body laid open to convey repeat spacing and colour.','body'],
+];
+const suit:View[]=[
+  ['Complete look','hero','Full-length front view of the photographed outfit on an adult model. Include only components evidenced in the references.'],
+  ['Neckline and front','detail','Frame the actual neckline and front construction, with a perpendicular view of the finish.','front'],
+  ['Side silhouette','lifestyle','Three-quarter standing pose. Show the cut, sleeve length and fall visible in the source.'],
+  ['Set laid out','scale','Arrange the documented pieces separately on a neutral surface, with edges visible.','set'],
+  ['Surface detail','detail','Show the exact featured motif, stitch or plain surface as photographed.','motif'],
+  ['Seated styling','lifestyle','A seated editorial composition with the front and sleeves unobstructed.'],
+  ['Hem and sleeve','detail','Frame the observed sleeve or hem finish against a neutral background.','border'],
+  ['Component detail','detail','Show the photographed coordinating component separately. If only a top is shown, use a close view of its side.','dupatta'],
+];
+const unstitched:View[]=[
+  ['All fabric cuts','hero','Arrange the supplied unstitched cuts in a single overhead composition with their edges visible.'],
+  ['Front panel','detail','Show the documented front panel and its design placement.','panel'],
+  ['Colour pairing','lifestyle','Arrange the cut fabrics loosely side by side in daylight.'],
+  ['Edge finish','detail','Show the documented panel edge and repeat.','border'],
+  ['Motif close-up','detail','Photograph the best-evidenced motif or plain surface.','motif'],
+  ['Fabric fall','lifestyle','Hang the uncut lengths loosely to show their fall.'],
+  ['Component detail','detail','Isolate one photographed coordinating fabric.','dupatta'],
+  ['Panel layout','scale','Display the physical panel laid open from another angle, keeping its proportions.','set'],
+];
+export type Vote = {sceneNote:string|null;decision:string;look?:string};
+export function chooseLook(direction:Direction,votes:Vote[]):Look {
+  const score=(look:Look)=>votes.filter(v=>v.look===look).reduce((sum,v)=>sum+(v.decision==='APPROVED'?1:-1),0);
+  return votes.filter(v=>v.look===direction.alternate).length>=3 && score(direction.alternate)>score(direction.look)+2 ? direction.alternate:direction.look;
+}
+export function buildGallery(spec:GallerySpec,strategy:StrategyKey,urls:string[],count:number,votes:Vote[]=[]):GalleryRecipe[] {
+  const look=chooseLook(spec.direction,votes);
+  const group=spec.family==='saree'?saree:spec.family==='suit'?suit:spec.family==='unstitched'?unstitched:null;
+  const presets=STRATEGIES[strategy].scenes;
+  const objectViews:View[]=[
+    [presets[0].sceneNote,'hero',presets[0].composition],
+    ['Surface detail','detail','Show the most useful documented detail or finish, with sharp focus and natural colour.','texture'],
+    ['Styled in context','lifestyle',presets.find(s=>s.sceneType==='lifestyle')?.composition || 'Show the product in an appropriate uncluttered setting.'],
+    ['Shape and scale','scale','Show the whole product from an angle supported by the source. Use a familiar neutral setting for scale; omit numerical measurements.'],
+    ['Feature close-up','detail','Make the identified construction, hardware, motif or edge easy to inspect.','motif'],
+    ['Alternate arrangement','lifestyle','Use a different three-quarter composition showing how the product sits or is worn, as appropriate to its category.'],
+  ];
+  const views=group || objectViews;
+  const score=(label:string)=>votes.filter(v=>v.sceneNote===label).reduce((n,v)=>n+(v.decision==='APPROVED'?1:-1),0);
+  // Keep essential coverage. Choose secondary compositions using actual editor decisions.
+  const core=group?6:4;
+  const ordered=[...views.slice(0,core),...views.slice(core).sort((a,b)=>score(b[0])-score(a[0]))].slice(0,count);
+  const features=spec.features.filter(f=>urls.includes(f.url));
+  const preferred=spec.direction.detail.map(i=>urls[i-1]).filter(Boolean);
+  return ordered.map(([label,sceneType,composition,focus],index)=>{
+    const feature=features.find(f=>focus && (f.label+' '+f.note).toLowerCase().includes(focus)) ||
+      (focus==='motif'||focus==='texture'?features[index%Math.max(1,features.length)]:undefined);
+    const guide=focus && urls.find(u=>u.toLowerCase().includes('-'+focus+'.'));
+    const refs=[...new Set([urls[0],feature?.url,guide,...(focus?preferred:[]),...urls].filter((u):u is string=>!!u))].slice(0,8);
+    const featureContext=feature ? 'Reference '+(refs.indexOf(feature.url)+1)+' is the merchant’s feature close-up ('+feature.label+'). Match its visible detail.' : '';
+    const styling=sceneType==='detail'?'True-colour neutral daylight, clean tight composition.':looks[look];
+    const consistency=spec.family==='unstitched'?'Show fabric lengths only. Keep every cut unstitched.':
+      'Use consistent styling across the set. Keep the product unobscured and accessories understated. Never imply a styling prop is included.';
+    return {label,sceneType,aspect:sceneType==='detail'?'1:1':'4:5',composition:[composition,styling,featureContext,consistency,
+      'Image one establishes the product identity and colourway. All other references are details of that same item. Only depict features visible in the originals.'].join(' '),refs,look};
+  });
+}

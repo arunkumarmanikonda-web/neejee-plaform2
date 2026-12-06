@@ -6,6 +6,7 @@ import { Upload, X, MoveUp, MoveDown, Loader2 } from 'lucide-react';
 interface Props {
   captureCategory?: string;
   compactCapture?: boolean;
+  detailOnly?: boolean;
   images: string[];
   onChange: (images: string[]) => void;
   folder?: string;
@@ -15,7 +16,7 @@ interface Props {
   onBusyChange?: (busy: boolean) => void;
 }
 
-export function ImageUploader({ captureCategory, compactCapture, images, onChange, onBusyChange, folder = 'products', max = 10, label = 'PRODUCT IMAGES', endpoint = '/api/admin/upload' }: Props) {
+export function ImageUploader({ captureCategory, compactCapture, detailOnly, images, onChange, onBusyChange, folder = 'products', max = 10, label = 'PRODUCT IMAGES', endpoint = '/api/admin/upload' }: Props) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const latest = useRef(images);
@@ -95,7 +96,7 @@ export function ImageUploader({ captureCategory, compactCapture, images, onChang
           {images.map((url, i) => (
             <div key={url + i} className="relative group bg-ivory border border-mitti/20 aspect-square overflow-hidden">
               <img src={url} alt={`Image ${i + 1}`} className="w-full h-full object-cover" />
-              {i === 0 && (
+              {i === 0 && !detailOnly && (
                 <span className="absolute top-1 left-1 bg-madder text-ivory text-[10px] px-2 py-0.5 tracking-widest font-ui">
                   PRIMARY
                 </span>
@@ -125,7 +126,7 @@ export function ImageUploader({ captureCategory, compactCapture, images, onChang
           onDragOver={e => { e.preventDefault(); e.stopPropagation(); }}
           onDrop={onDrop}
           role="button" tabIndex={uploading ? -1 : 0} aria-disabled={uploading}
-          aria-label="Upload product photos"
+          aria-label={detailOnly ? "Upload additional feature photos" : "Upload product photos"}
           onKeyDown={e=>{ if (!uploading && (e.key==='Enter' || e.key===' ')) { e.preventDefault(); fileRef.current?.click(); } }}
           onClick={() => { if (!uploading) fileRef.current?.click(); }}
           className="border-2 border-dashed border-mitti/30 hover:border-madder transition-colors cursor-pointer p-8 text-center bg-beige/50">
@@ -146,7 +147,7 @@ export function ImageUploader({ captureCategory, compactCapture, images, onChang
             <>
               <Upload className="w-6 h-6 text-mitti mx-auto" />
               <p className="font-ui text-sm text-kohl mt-2">Drop images here or click to upload</p>
-              <p className="font-ui text-xs text-mitti mt-1">JPG, PNG, WEBP up to 15 MB each · first image is the primary</p>
+              <p className="font-ui text-xs text-mitti mt-1">JPG, PNG, WEBP up to 15 MB each{detailOnly ? '' : ' · first image is the primary'}</p>
             </>
           )}
         </div>

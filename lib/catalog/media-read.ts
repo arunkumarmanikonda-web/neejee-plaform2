@@ -1,4 +1,5 @@
-﻿import type { ProductReadMedia } from './contracts';
+import {isSourcePhoto} from './raw-photo-reference';
+import type { ProductReadMedia } from './contracts';
 
 export type MediaReadSourceRow = {
   id: string;
@@ -61,7 +62,7 @@ export function toStringArray(value: unknown): string[] {
 }
 
 export function dedupeMedia(values: string[]): string[] {
-  return Array.from(new Set(values.filter(Boolean)));
+  return Array.from(new Set(values.filter(url=>url && !isSourcePhoto(url))));
 }
 
 export function collectProductImages(row: MediaReadSourceRow): string[] {
@@ -122,7 +123,7 @@ function buildResolvedImages(
 }
 
 export function resolveMedia(row: MediaReadSourceRow): ResolvedMedia {
-  const preferredImage = asCleanString(row.cataloguePreferredImage);
+  const preferredImage = isSourcePhoto(row.cataloguePreferredImage)?null:asCleanString(row.cataloguePreferredImage);
   const productImages = collectProductImages(row);
   const variantImages = collectVariantImages(row);
   const gallery = dedupeMedia([...productImages, ...variantImages]);

@@ -29,10 +29,11 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     const newJob = await prisma.aiPhotoJob.create({
       data: {
         productId: original.productId,
+        variantId: original.variantId,
         categorySlug: original.categorySlug,
         strategy: (body.strategy || original.strategy) as any,
         sourceImageUrls: original.sourceImageUrls,
-        variantCount: Math.min(Math.max(Number(body.variantCount || original.variantCount), 1), 6),
+        variantCount: Math.min(Math.max(Number(body.variantCount || original.variantCount), 1), 8),
         modelArchetype: body.modelArchetype || original.modelArchetype,
         stylePreset: body.stylePreset || original.stylePreset,
         addScaleShot: body.addScaleShot ?? original.addScaleShot,

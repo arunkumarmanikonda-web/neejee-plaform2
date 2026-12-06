@@ -810,9 +810,9 @@ export function detectStrategy(args: {
 
   // Order matters — most specific first.
   // Apparel
-  if (/\b(saree|sari|dupatta)\b/.test(corpus)) return 'SAREE_ON_MODEL';
+  if (/\b(sarees?|saris?)\b/.test(corpus)) return 'SAREE_ON_MODEL';
   if (/\b(lehenga|lehnga|ghagra|sharara|gharara)\b/.test(corpus)) return 'LEHENGA_ON_MODEL';
-  if (/\b(kurta|kurti|suit|blouse|kameez|shirt|tunic|anarkali)\b/.test(corpus)) return 'KURTA_ON_MODEL';
+  if (/\b(kurtas?|kurtis?|suits?|blouses?|kameez|shirts?|tunics?|anarkali)\b/.test(corpus)) return 'KURTA_ON_MODEL';
 
   // Jewellery — check BEFORE generic "decor/brass" so brass bangles route correctly
   if (/\b(bangle|bangles|kada|bracelet|kangan|cuff|wristlet)\b/.test(corpus)) return 'JEWELLERY_BANGLE_ON_MODEL';

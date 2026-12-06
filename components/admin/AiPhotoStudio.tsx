@@ -6,10 +6,13 @@
 
 import { useEffect, useState } from 'react';
 import { Loader2, Sparkles, Camera, RefreshCw, Check, X } from 'lucide-react';
+import GuidedCapture from './capture/GuidedCapture';
 import { uploadCataloguePhoto } from '@/lib/admin/upload-catalogue-photo';
+import { galleryFamily, gallerySize } from '@/lib/ai-photo-studio/gallery-plan';
 import { estimatedStudioCost } from '@/lib/ai-photo-studio/model';
 
 export type AiPhotoStudioProps = {
+  variantId?:string;
   productId: string;            // required: we need a saved product to attach images to
   productName?: string;
   categoryName?: string;
@@ -29,6 +32,7 @@ type Variant = {
 };
 
 type Job = {
+  galleryReview?:{cover:string|null;items?:{id:string;verdict:string;reason:string}[]};
   id: string;
   strategy: string;
   status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
@@ -74,13 +78,14 @@ const STRATEGY_OPTIONS = [
   { value: 'GENERIC_LIFESTYLE',           label: 'Generic — clean studio + lifestyle' },
 ];
 
-export default function AiPhotoStudio({ productId, productName, categoryName, categorySlug, initialImages, onApplied }: AiPhotoStudioProps) {
+export default function AiPhotoStudio({ productId, variantId, productName, categoryName, categorySlug, initialImages, onApplied }: AiPhotoStudioProps) {
   const [sourceUrls, setSourceUrls] = useState<string[]>(() => (initialImages || []).filter(url=>!url.includes('/creatives/')).slice(0,10));
   const [uploading, setUploading] = useState(false);
   const [modelArchetype, setModelArchetype] = useState('mixed');
   const [stylePreset, setStylePreset] = useState('editorial');
   const [addScaleShot, setAddScaleShot] = useState(false);
-  const [variantCount, setVariantCount] = useState(6);
+  const family=galleryFamily([categorySlug,categoryName,productName].filter(Boolean).join(' '));
+  const [variantCount, setVariantCount] = useState(gallerySize(family,sourceUrls.length));
   const [strategyOverride, setStrategyOverride] = useState('');
 
   // Regenerate-with-feedback state
@@ -96,7 +101,7 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
   // Load most recent job for this product
   async function loadLatestJob() {
     try {
-      const res = await fetch(`/api/admin/ai-photo-studio/jobs?productId=${productId}`);
+      const res = await fetch(`/api/admin/ai-photo-studio/jobs?productId=${productId}&variantId=${variantId||'product'}`);
       const data = await res.json();
       if (data.jobs && data.jobs.length > 0) {
         setLatestJob(data.jobs[0]);
@@ -135,7 +140,7 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           productId,
-          sourceImageUrls: sourceUrls,
+          sourceImageUrls: sourceUrls, variantId,
           categorySlug,
           categoryName,
           productName,
@@ -301,8 +306,12 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
               />
             </label>
           </div>
+          <GuidedCapture category={categoryName || productName || ''} images={sourceUrls} max={18} disabled={uploading} onUse={async(file,previous)=>{
+            const url=await uploadCataloguePhoto(file,'ai-photo-studio/raw');
+            setSourceUrls(current=>previous?current.map(u=>u===previous?url:u):[...current,url]);
+          }}/>
           <p className="text-[11px] text-charcoal/50 mt-2">
-            Upload 1–4 phone shots (max 15 MB each, JPG/PNG/WEBP). The AI uses these as the absolute design reference.
+            Upload private reference photos (max 15 MB each, JPG/PNG/WEBP). The AI uses these as the absolute design reference.
             Good shots: well-lit, in-focus, full product visible, plain background helps.
           </p>
         </section>
@@ -372,7 +381,7 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
               onChange={e => setVariantCount(Number(e.target.value))}
               className="w-full mt-1 p-2 border border-mitti/20 text-sm normal-case bg-beige"
             >
-              {[1, 2, 3, 4, 6].map(count => <option key={count} value={count}>{count} (about {estimatedStudioCost(count)})</option>)}
+              {(family==='other'?[1,2,3,4,5,6]:[1,2,3,4,5,6,7,8]).map(count => <option key={count} value={count}>{count} (about {estimatedStudioCost(count)})</option>)}
             </select>
           </label>
           <label className="text-xs flex items-center gap-2 md:col-span-3">
@@ -438,6 +447,7 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                   {latestJob.variants.map(v => {
                     const sel = selectedVariantIds.has(v.id);
+                    const advice=latestJob.galleryReview?.items?.find(a=>a.id===v.id);
                     return (
                       <div
                         key={v.id}
@@ -455,7 +465,7 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
                             <Check className="w-3 h-3" />
                           </div>
                         )}
-                        <div className="p-2 text-[11px] text-charcoal/70 bg-beige/40">{v.sceneNote}</div>
+                        <div className="p-2 text-[11px] text-charcoal/70 bg-beige/40">{v.sceneNote}{advice && <p>{latestJob.galleryReview?.cover===v.id?'Suggested cover':advice.verdict==='recommend'?'Recommended':'Check fidelity'} · {advice.reason}</p>}</div>
                         {v.decision !== 'PENDING' && (
                           <div className="absolute bottom-2 right-2 text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5">
                             {v.decision}
@@ -480,7 +490,8 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
                         <>Click any variant tile to select it. Or use <strong>RE-APPLY APPROVED</strong> to recover the previously-approved set without regenerating.</>
                       )}
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 flex-wrap">
+                      {latestJob.galleryReview?.items?.some(a=>a.verdict==='recommend') && <button type="button" className="btn-outline text-xs" onClick={()=>setSelectedVariantIds(new Set(latestJob.galleryReview?.items?.filter(a=>a.verdict==='recommend').map(a=>a.id)))}>Select recommended views</button>}
                       <button
                         type="button"
                         onClick={reapplyApproved}

@@ -98,6 +98,7 @@ export default function AdminProductEdit() {
         badges: Array.isArray(p.badges) ? p.badges : [],
         seoTitle: p.seoTitle || '',
         seoDesc: p.seoDesc || '',
+        semHeadline:p.semHeadline||'',semDescription:p.semDescription||'',semKeywords:p.semKeywords||'',
         aiTryOnEligible: !!p.aiTryOnEligible,
         aiRoomEligible: !!p.aiRoomEligible,
         arTryOnEligible: !!p.arTryOnEligible,
@@ -129,6 +130,34 @@ export default function AdminProductEdit() {
   };
 
   useEffect(() => { if (productId) load(); }, [productId]);
+
+  const [openingStock,setOpeningStock]=useState<Record<string,string>>({});
+  const [approvedPhotoIds,setApprovedPhotoIds]=useState<string[]>([]);
+  useEffect(() => {
+    if (!product || !['queued','running'].includes(product.rawIntake?.copyAttempt)) return;
+    let cancelled=false;
+    const timer=setTimeout(async()=>{
+      try {
+        const response=await fetch('/api/admin/products/'+encodeURIComponent(product.id),{cache:'no-store'});
+        if (!response.ok || cancelled) return;
+        const {product:next}=await response.json();
+        if (!next || cancelled) return;
+        if (next.rawIntake?.copySource==='ai') {
+          setForm((current:any)=> {
+            const updated={...current};
+            for (const field of Object.keys(copyFields)) {
+              if ((current[field]??'')===(product[field]??'')) updated[field]=next[field]??'';
+            }
+            return updated;
+          });
+        }
+        setProduct(next);
+      } catch {
+        if (!cancelled) setProduct((current:any)=>({...current}));
+      }
+    },4500);
+    return ()=>{cancelled=true;clearTimeout(timer);};
+  },[product]);
 
   const [retryingCopy,setRetryingCopy]=useState(false);
   async function retryRawCopy() {
@@ -163,17 +192,18 @@ export default function AdminProductEdit() {
     finally {setRetryingCopy(false);}
   }
 
-  const save = async () => {
+  const save = async (publish=false) => {
     setSaving(true); setError(''); setSuccess('');
     try {
       const res = await fetch(`/api/admin/products/${productId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(publish?{...form,status:'ACTIVE',publishReviewed:true,reviewedAt:product.updatedAt,approvedPhotoIds,
+          openingStock:variants.filter(v=>openingStock[v.id]!==undefined && openingStock[v.id]!=='').map(v=>({id:v.id,previous:v.inventory,quantity:openingStock[v.id]}))}:form),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      setSuccess('Product saved');
+      setSuccess(publish?'Product published to the storefront.':'Product saved');
       setTimeout(() => setSuccess(''), 2500);
       await load();
     } catch (e: any) { setError(e.message); }
@@ -392,7 +422,9 @@ export default function AdminProductEdit() {
           <button onClick={archive} className="btn-outline flex items-center gap-2">
             <Archive className="w-4 h-4" /> ARCHIVE
           </button>
-          <button onClick={save} disabled={saving} className="btn-primary disabled:opacity-50 flex items-center gap-2">
+          {['DRAFT','PENDING_QC'].includes(product.status) && <button type="button" disabled={saving} onClick={()=>save(true)} className="btn-primary">Publish reviewed product</button>}
+          {product.status==='ACTIVE' && <Link className="btn-outline" href={'/products/'+encodeURIComponent(product.slug)}>View live listing</Link>}
+          <button onClick={()=>save()} disabled={saving} className="btn-primary disabled:opacity-50 flex items-center gap-2">
             <Save className="w-4 h-4" /> {saving ? 'SAVING...' : 'SAVE CHANGES'}
           </button>
         </div>
@@ -407,14 +439,26 @@ export default function AdminProductEdit() {
           {product.rawIntake.suggestedCopy ? <button type="button" className="btn-outline mt-2" onClick={()=>{setForm((f:any)=>({...f,...product.rawIntake.suggestedCopy}));setSuccess('Suggested text loaded. Review the fields and save your changes.');}}>Load suggested text for review</button> :
           <button type="button" className="btn-outline mt-2" disabled={retryingCopy} onClick={retryRawCopy}>{retryingCopy ? 'Reading photographs…' : 'Generate copy from saved photos'}</button>}
         </div>}
-        <details className="mt-2 font-ui text-sm"><summary className="cursor-pointer">Raw notes and photographs</summary>
+        {['DRAFT','PENDING_QC'].includes(product.status) && <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <PriceInput label="MRP" allowNull valuePaise={form.mrp} onChangePaise={v=>setForm((f:any)=>({...f,mrp:v||0}))}/>
+          <PriceInput label="Selling price" allowNull valuePaise={form.sellingPrice} onChangePaise={v=>setForm((f:any)=>({...f,sellingPrice:v||0}))}/>
+          {variants.map(v=><label key={v.id} className="font-ui text-sm">Opening stock on publish · {v.sku}
+            <input type="number" min="0" step="1" value={openingStock[v.id]??''} placeholder={String(v.inventory)} className="block border p-2 mt-1 w-full"
+              onChange={e=>setOpeningStock(values=>({...values,[v.id]:e.target.value}))}/>
+          </label>)}
+        </div>}
+        {['DRAFT','PENDING_QC'].includes(product.status) && <p className="mt-2 font-ui text-sm text-mitti">
+          Publishing uses {approvedPhotoIds.length ? approvedPhotoIds.length+' selected studio views' : 'previously approved listing photos'}.
+          {variants.every(v=>Number(openingStock[v.id] || v.inventory)<=0) ? ' With zero stock, shoppers will see Sold out.' : ''}
+        </p>}
+        <details className="mt-2 font-ui text-sm"><summary className="cursor-pointer">Private source photos and notes</summary>
           <p className="whitespace-pre-wrap my-2">{product.rawIntake.notes}</p>
           <div className="flex flex-wrap gap-2">{product.rawIntake.originals?.map((url:string)=><a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Original product photograph" className="w-16 h-16 object-contain"/></a>)}</div>
         </details>
-        <div className="flex flex-wrap gap-3 mt-3">{(['CATALOGUE','SEO','PRICING','INVENTORY'] as const).map(t=><button key={t} type="button" className="btn-outline" onClick={()=>setTab(t)}>{t==='CATALOGUE' ? 'Review listing card' : t==='SEO' ? 'Review SEO' : t==='PRICING' ? 'Enter pricing' : 'Review variants and stock'}</button>)}</div>
+        <div className="flex flex-wrap gap-3 mt-3">{(['CATALOGUE','SEO','PRICING','INVENTORY'] as const).map(t=><button key={t} type="button" className="btn-outline" onClick={()=>setTab(t)}>{t==='CATALOGUE' ? 'Review listing card' : t==='SEO' ? 'Review SEO and search ads' : t==='PRICING' ? 'Enter pricing' : 'Review variants and stock'}</button>)}</div>
       </section>}
       {product.rawIntake?.includeBanner && <ProductIntakeStatus banner productId={product.id} openStudio={()=>setTab('IMAGES')}/>}
-      {product.id.startsWith('njp_') && <ProductIntakeStatus productId={product.id} openStudio={()=>setTab('IMAGES')} />}
+      {product.id.startsWith('njp_') && <ProductIntakeStatus selected={approvedPhotoIds} onSelect={['DRAFT','PENDING_QC'].includes(product.status)?setApprovedPhotoIds:undefined} productId={product.id} openStudio={()=>setTab('IMAGES')} />}
 
       {error && <p className="mt-4 font-ui text-sm text-madder bg-madder/10 p-3">{error}</p>}
       {success && <p className="mt-4 font-ui text-sm text-neem bg-neem/10 p-3">{success}</p>}
@@ -513,7 +557,7 @@ export default function AdminProductEdit() {
           {tab === 'IMAGES' && (
             <div className="bg-beige p-6 space-y-6">
               <ImageUploader
-                captureCategory={categories.find(c => c.id === form.categoryId)?.name || product.category?.name || ''}
+                label="Approved listing photographs"
                 images={form.images}
                 onChange={(imgs: string[]) => setForm((f: any) => ({
                   ...f, images: imgs, cataloguePreferredImage: f.images.includes(f.cataloguePreferredImage) && !imgs.includes(f.cataloguePreferredImage)
@@ -524,7 +568,7 @@ export default function AdminProductEdit() {
                 max={10}
               />
               <p className="font-italic italic text-mitti text-sm">
-                Aim for 4 angles minimum at 2000px+ per Phase 2 spec. First image is shown on cards and as the PDP hero.
+                Upload finished photographs here. The first image appears on listing cards. Add private reference shots in Photo Studio below.
               </p>
 
               <AiPhotoStudio
@@ -532,7 +576,7 @@ export default function AdminProductEdit() {
                 productName={form.name}
                 categoryName={product.category?.name}
                 categorySlug={product.category?.slug}
-                initialImages={form.images}
+                initialImages={product.rawIntake?.originals || form.images}
                 onApplied={(newImages: string[]) => {
                   if (Array.isArray(newImages) && newImages.length > 0) {
                     setForm((f: any) => ({ ...f, images: newImages }));
@@ -541,7 +585,7 @@ export default function AdminProductEdit() {
               />
 
               {Array.isArray(variants) && variants.length > 0 && (
-                <VariantImageManager
+                <VariantImageManager sourcesBySku={product.rawIntake?.variantSources}
                   productId={product.id}
                   productName={form.name}
                   categoryName={product.category?.name}
@@ -834,6 +878,10 @@ export default function AdminProductEdit() {
               <p className="label text-madder mb-4">SEO</p>
               <Field label="SEO Title" value={form.seoTitle} onChange={(v: string) => setForm((f: any) => ({...f, seoTitle: v}))} help="Shown in browser tab and Google results. Falls back to product name if empty." />
               <Field label="SEO Description" value={form.seoDesc} onChange={(v: string) => setForm((f: any) => ({...f, seoDesc: v}))} multiline rows={3} help="155-160 characters ideal" />
+              <Field label="Search ad headline" value={form.semHeadline} onChange={(v:string)=>setForm((f:any)=>({...f,semHeadline:v}))}/>
+              <Field label="Search ad description" value={form.semDescription} onChange={(v:string)=>setForm((f:any)=>({...f,semDescription:v}))}/>
+              <Field label="Search advertising keywords" value={form.semKeywords} onChange={(v:string)=>setForm((f:any)=>({...f,semKeywords:v}))} help="Editable campaign draft. Advertising requires a separate campaign launch."/>
+
               <div className="mt-1">
                 <AiCopyButton
                   field="seo"

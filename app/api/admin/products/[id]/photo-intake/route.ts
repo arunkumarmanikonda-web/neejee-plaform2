@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { getSession, requireRole } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
@@ -16,7 +17,7 @@ async function requestJob(productId: string, request: Request) {
   }
   const job = await prisma.aiPhotoJob.findUnique({
     where:{id:new URL(request.url).searchParams.get('asset')==='banner' ? bannerJobId(productId) : intakeJobId(productId)},
-    select:{id:true, productId:true, status:true, updatedAt:true, variants:{select:{url:true,sceneNote:true},orderBy:{createdAt:'asc'}}},
+    select:{id:true, productId:true, status:true, updatedAt:true, variantCount:true, gallerySpec:true, galleryReview:true, errorMessage:true, variants:{select:{id:true,url:true,sceneNote:true},orderBy:{createdAt:'asc'}}},
   });
   return {job:job?.productId === productId ? job : null,canReview:['SUPER_ADMIN','ADMIN'].includes(user.role)};
 }
@@ -33,7 +34,12 @@ export async function POST(request: Request, props: Context) {
   const job = result.job;
   if (!job) return NextResponse.json({error:'No intake job for this product.'},{status:404});
   const retry = (await request.json().catch(() => null))?.retry === true;
-  if (retry && job.status === 'FAILED' && !job.variants.length) {
+  if (retry && job.status==='FAILED' && job.gallerySpec) {
+    await prisma.$transaction(async tx=>{
+      const claim=await tx.aiPhotoJob.updateMany({where:{id:job.id,status:'FAILED',updatedAt:job.updatedAt},data:{status:'RUNNING',galleryReview:Prisma.DbNull,completedAt:null,errorMessage:null}});
+      if (claim.count) await tx.catalogueGalleryShot.updateMany({where:{jobId:job.id,state:{in:['FAILED','UNCERTAIN']}},data:{state:'NEW',attempts:0,error:null}});
+    });
+  } else if (retry && job.status === 'FAILED' && !job.variants.length) {
     await prisma.aiPhotoJob.updateMany({where:{id:job.id,status:'FAILED',updatedAt:job.updatedAt},
       data:{status:'QUEUED',startedAt:null,completedAt:null,errorMessage:null}});
   }

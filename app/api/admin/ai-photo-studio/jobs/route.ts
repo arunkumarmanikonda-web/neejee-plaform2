@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     where: {
       NOT: {id:{startsWith:'intake-banner-'}},
       ...(productId ? { productId } : {}),
-      ...(variantId ? { variantId } : {}),
+      ...(variantId ? { variantId:variantId==='product'?null:variantId } : {}),
       ...(status ? { status: status as any } : {}),
     },
     orderBy: { createdAt: 'desc' },
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const variantCount = Math.min(Math.max(Number(body.variantCount || 6), 1), 6);
+    const variantCount = Math.min(Math.max(Number(body.variantCount || 6), 1), 8);
     const modelArchetype = body.modelArchetype || 'mixed';
     const stylePreset = body.stylePreset || 'editorial';
     const addScaleShot = !!body.addScaleShot;

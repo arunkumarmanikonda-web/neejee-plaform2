@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-type Job = {status:string; variants:{url:string;sceneNote?:string | null}[]};
-export function ProductIntakeStatus({productId,openStudio,banner=false}:{productId:string;openStudio:()=>void;banner?:boolean}) {
+type Job = {status:string;variantCount:number;gallerySpec?:unknown;errorMessage?:string;galleryReview?:{status:string;cover?:string;items?:{id:string;verdict:string;reason:string}[]}; variants:{id:string;url:string;sceneNote?:string | null}[]};
+export function ProductIntakeStatus({productId,openStudio,banner=false,onSelect,selected=[]}:{onSelect?:(ids:string[])=>void;selected?:string[];productId:string;openStudio:()=>void;banner?:boolean}) {
   const endpoint = '/api/admin/products/' + encodeURIComponent(productId) + '/photo-intake' + (banner ? '?asset=banner' : '');
   const [job,setJob] = useState<Job | null>(null);
   const [message,setMessage] = useState('');
@@ -21,10 +21,10 @@ export function ProductIntakeStatus({productId,openStudio,banner=false}:{product
         if (!current) return;
         setJob(latest); setCanReview(!!reviewAllowed); setMessage('');
         if (!latest || !['QUEUED','RUNNING'].includes(latest.status)) return;
-        if (latest.status === 'QUEUED' && !started) {
+        if ((latest.status === 'QUEUED' || (latest.gallerySpec && latest.status==='RUNNING')) && !started) {
           started = true;
           // The queue and claim live on the server; closing the page leaves the draft intact.
-          void fetch(endpoint,{method:'POST'}).catch(() => {});
+          void fetch(endpoint,{method:'POST'}).catch(() => {}).finally(()=>{started=false;});
         }
       } catch {
         if (!current) return;
@@ -49,11 +49,16 @@ export function ProductIntakeStatus({productId,openStudio,banner=false}:{product
   return <section className="mt-4 p-4 bg-beige" aria-label={banner ? "Homepage banner" : "Product photography"}>
     <p className="label text-mitti mb-1">{banner ? "Homepage banner" : "Listing photos"}</p>
     <p className="font-ui text-sm" role="status">{message || (completed ? 'Creative options are ready for review.' :
-      job?.status==='QUEUED' ? 'Product saved. Photography is queued.' : job?.status==='RUNNING' || retrying ? 'Product saved. Preparing creative options from your photos…' :
-      'Your product and original photographs are saved. Creative generation stopped.')}</p>
-    {completed && <div className="flex gap-2 flex-wrap mt-2">{job?.variants.map((v,i)=><img className="w-20 h-24 object-contain" key={i}
-      src={v.url} alt={v.sceneNote || 'Creative option ' + (i+1)}/>)}{!banner && canReview && <button type="button" className="btn-outline" onClick={openStudio}>Open Photo Studio</button>}</div>}
+      job?.status==='QUEUED' ? 'Product saved. Photography is queued.' : job?.status==='RUNNING' || retrying ? (job?.variants.length || 0)+' of '+(job?.variantCount || 1)+' views saved. Photography and review continue if you close this page.' :
+      job?.errorMessage || 'Your original photographs are saved. You can retry the missing views.')}</p>
+    {job?.galleryReview?.status==='unavailable' && <p className="font-ui text-sm">Visual review unavailable. Inspect the saved images against the originals.</p>}
+    {!!job?.variants.length && <div className="flex gap-2 flex-wrap mt-2">{job.variants.map(v=>{
+      const check=job.galleryReview?.items?.find(x=>x.id===v.id);
+      return <figure className="w-32" key={v.id}><img className="w-full h-32 object-contain" src={v.url} alt={v.sceneNote || 'Creative option'}/>
+        {onSelect && canReview && <label className="block font-ui text-xs"><input type="checkbox" checked={selected.includes(v.id)} onChange={e=>onSelect(e.target.checked?[...selected,v.id]:selected.filter(id=>id!==v.id))}/> Use on publish</label>}
+        <figcaption className="font-ui text-xs">{v.sceneNote}{job.galleryReview?.cover===v.id ? ' · Suggested cover' : check?.verdict==='check' ? ' · Check fidelity' : ''}{check && <span className="block text-mitti">{check.reason}</span>}</figcaption></figure>;
+    })}{onSelect && canReview && job.galleryReview?.items?.some(v=>v.verdict==='recommend') && <button type="button" className="btn-outline" onClick={()=>onSelect(job.galleryReview!.items!.filter(v=>v.verdict==='recommend').map(v=>v.id))}>Select recommended views</button>}{!banner && canReview && <button type="button" className="btn-outline" onClick={openStudio}>Review in Photo Studio</button>}</div>}
     {banner && job && <Link className="btn-outline mt-2 inline-block" href={'/admin/banners?draft='+encodeURIComponent('product-banner-'+productId)}>Review banner</Link>}
-    {job?.status==='FAILED' && <button type="button" className="btn-outline mt-2" disabled={retrying} onClick={retry}>{retrying?'Retrying…':'Retry creative generation'}</button>}
+    {job?.status==='FAILED' && <button type="button" className="btn-outline mt-2" disabled={retrying} onClick={retry}>{retrying?'Retrying…':'Retry missing views'}</button>}
   </section>;
 }

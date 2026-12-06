@@ -1,6 +1,7 @@
 'use client'
 
-import GuidedCapture, { uploadShot } from './capture/GuidedCapture'
+import AiPhotoStudio from './AiPhotoStudio'
+import { uploadShot } from './capture/GuidedCapture'
 import { useMemo, useRef, useState } from 'react'
 
 type Variant = {
@@ -17,6 +18,7 @@ type Props = {
   productId: string
   productName?: string | null
   categoryName?: string | null
+  sourcesBySku?:Record<string,string[]>
   variants: Variant[]
   onVariantImagesSaved?: (variantId: string, images: string[]) => void
   onVariantImagesChanged?: (variantId: string, images: string[]) => void
@@ -27,6 +29,7 @@ export default function VariantImageManager({
   productName,
   categoryName,
   variants,
+  sourcesBySku,
   onVariantImagesSaved,
   onVariantImagesChanged,
 }: Props) {
@@ -134,22 +137,12 @@ export default function VariantImageManager({
         </select>
       </div>
 
-      {selectedVariant && <GuidedCapture key={selectedVariant.id} category={categoryName || productName || ''}
-        images={selectedVariant.images || []} disabled={busy} appendOnly onUse={async file => {
-          const id = selectedVariant.id
-          setBusy(true)
-          try {
-            const url = await uploadShot(file, 'products/' + productId + '/variants/' + id)
-            const res = await fetch('/api/admin/products/' + productId + '/variants/' + id + '/images', {
-              method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({images:[url], mode:'append'}),
-            })
-            const result = await res.json().catch(() => ({}))
-            if (!res.ok || !Array.isArray(result.images)) throw new Error(result.error || 'Could not save this variant photo.')
-            emitImages(id, result.images)
-          } finally { setBusy(false) }
-        }} />}
+      {selectedVariant && <AiPhotoStudio key={selectedVariant.id} productId={productId} variantId={selectedVariant.id}
+        productName={productName || selectedVariant.sku || 'Product'} categoryName={categoryName || ''}
+        initialImages={sourcesBySku?.[selectedVariant.sku||''] || []} onApplied={imgs=>emitImages(selectedVariant.id,imgs)}/>}
 
       <div>
+        <label className="block text-sm">Add approved variant photographs
         <input
           ref={inputRef}
           type="file"
@@ -157,7 +150,7 @@ export default function VariantImageManager({
           accept="image/*"
           onChange={(e) => uploadFiles(e.target.files)}
           disabled={busy || !selectedVariantId}
-        />
+        /></label>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
