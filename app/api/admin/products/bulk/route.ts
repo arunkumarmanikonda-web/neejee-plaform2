@@ -75,7 +75,7 @@ export async function POST(request: Request) {
     }
 
     const result = await prisma.product.updateMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, ...(newStatus==='ACTIVE' ? {mrp:{gt:0},sellingPrice:{gt:0}} : {}) },
       data: { status: newStatus as any },
     });
 
@@ -84,6 +84,7 @@ export async function POST(request: Request) {
       action,
       newStatus,
       updated: result.count,
+      ...(newStatus==='ACTIVE' && result.count < ids.length ? {skipped:ids.length-result.count, skippedReason:'Check that each product exists and has an MRP and selling price.'} : {}),
       requested: ids.length,
     });
   } catch (e: any) {

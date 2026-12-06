@@ -1,8 +1,9 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 type Job = {status:string; variants:{url:string;sceneNote?:string | null}[]};
-export function ProductIntakeStatus({productId,openStudio}:{productId:string;openStudio:()=>void}) {
-  const endpoint = '/api/admin/products/' + encodeURIComponent(productId) + '/photo-intake';
+export function ProductIntakeStatus({productId,openStudio,banner=false}:{productId:string;openStudio:()=>void;banner?:boolean}) {
+  const endpoint = '/api/admin/products/' + encodeURIComponent(productId) + '/photo-intake' + (banner ? '?asset=banner' : '');
   const [job,setJob] = useState<Job | null>(null);
   const [message,setMessage] = useState('');
   const [canReview,setCanReview] = useState(false);
@@ -45,12 +46,14 @@ export function ProductIntakeStatus({productId,openStudio}:{productId:string;ope
   }
   if (!job && !message) return null;
   const completed=job?.status==='COMPLETED';
-  return <section className="mt-4 p-4 bg-beige" aria-label="Product photography">
+  return <section className="mt-4 p-4 bg-beige" aria-label={banner ? "Homepage banner" : "Product photography"}>
+    <p className="label text-mitti mb-1">{banner ? "Homepage banner" : "Listing photos"}</p>
     <p className="font-ui text-sm" role="status">{message || (completed ? 'Creative options are ready for review.' :
       job?.status==='QUEUED' ? 'Product saved. Photography is queued.' : job?.status==='RUNNING' || retrying ? 'Product saved. Preparing creative options from your photos…' :
       'Your product and original photographs are saved. Creative generation stopped.')}</p>
     {completed && <div className="flex gap-2 flex-wrap mt-2">{job?.variants.map((v,i)=><img className="w-20 h-24 object-contain" key={i}
-      src={v.url} alt={v.sceneNote || 'Creative option ' + (i+1)}/>)}{canReview && <button type="button" className="btn-outline" onClick={openStudio}>Open Photo Studio</button>}</div>}
+      src={v.url} alt={v.sceneNote || 'Creative option ' + (i+1)}/>)}{!banner && canReview && <button type="button" className="btn-outline" onClick={openStudio}>Open Photo Studio</button>}</div>}
+    {banner && job && <Link className="btn-outline mt-2 inline-block" href={'/admin/banners?draft='+encodeURIComponent('product-banner-'+productId)}>Review banner</Link>}
     {job?.status==='FAILED' && <button type="button" className="btn-outline mt-2" disabled={retrying} onClick={retry}>{retrying?'Retrying…':'Retry creative generation'}</button>}
   </section>;
 }

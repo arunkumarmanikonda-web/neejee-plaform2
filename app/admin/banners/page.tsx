@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AiDraftButton } from '@/components/admin/AiDraftButton';
 import { AiImageButton } from '@/components/admin/AiImageButton';
 import { BannerLinkPicker } from '@/components/admin/BannerLinkPicker';
@@ -48,11 +48,18 @@ export default function AdminBanners() {
   // v23.40.23: surface AI config so editors know if generations will work
   const [aiStatus, setAiStatus] = useState<any>(null);
 
+  const openedDraft = useRef(false);
   const load = () => {
     setLoading(true);
     fetch('/api/admin/banners', { credentials: 'include', cache: 'no-store' })
       .then(r => r.json())
-      .then(d => { if (d.banners) setBanners(d.banners); })
+      .then(d => {
+        if (!d.banners) return;
+        setBanners(d.banners);
+        const requested = new URLSearchParams(window.location.search).get('draft');
+        const row = requested && !openedDraft.current && d.banners.find((b:Banner)=>b.id===requested);
+        if (row) { openedDraft.current=true; setActiveTab(row.position); setEditing(row); }
+      })
       .finally(() => setLoading(false));
   };
   useEffect(load, []);

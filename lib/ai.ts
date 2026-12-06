@@ -257,7 +257,9 @@ export async function placeInRoom(roomImageUrl: string, productImageUrl: string,
 
 interface ChatArgs {
   system: string;
-  messages: Array<{ role: 'user' | 'assistant'; content: string }>;
+  messages: Array<{ role: 'user' | 'assistant'; content: string | Array<
+    {type:'text'; text:string} | {type:'image_url'; image_url:{url:string; detail?:'auto'|'low'|'high'}}
+  > }>;
   model?: string;
   temperature?: number;
   jsonMode?: boolean;

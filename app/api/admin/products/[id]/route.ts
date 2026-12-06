@@ -1,3 +1,4 @@
+import { rawBriefSlug } from '@/lib/catalog/creation-intake';
 // Admin single product endpoint - GET, PATCH, DELETE
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -148,8 +149,9 @@ export async function GET(_request: Request, props: { params: Promise<{ id: stri
       );
     }
 
+    const source = product.id.startsWith('njp_') ? await prisma.cmsPage.findUnique({where:{slug:rawBriefSlug(product.id)},select:{sections:true}}) : null;
     return NextResponse.json({
-      product: normalizeProductForAdmin(product),
+      product: {...normalizeProductForAdmin(product), rawIntake:source?.sections ?? null},
       readModel: {
         stockVisibility: CANONICAL_STOCK_VISIBILITY,
       },
@@ -194,7 +196,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
           { sku: lookupKey.toUpperCase() },
         ],
       },
-      select: { id: true, slug: true },
+      select: { id: true, slug: true, mrp:true, sellingPrice:true, status:true },
     });
 
     if (!existing) {
@@ -336,6 +338,9 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       );
     }
 
+    if ((data.status ?? existing.status)==='ACTIVE' && ((data.mrp ?? existing.mrp)<=0 || (data.sellingPrice ?? existing.sellingPrice)<=0)) {
+      return NextResponse.json({error:'Enter MRP and selling price before publishing.'},{status:400});
+    }
     if (data.name === null || data.name === '') {
       return NextResponse.json({ error: 'Name cannot be empty' }, { status: 400 });
     }
