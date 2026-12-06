@@ -15,8 +15,9 @@ export async function providerPhoto(url:string) {
 
 // Copy and verify historical source files before withdrawing the public object.
 // A restart after withdrawal can safely continue from the verified private copy.
-export async function archivePublicSource(path:string) {
-  if (rawPhotoPath(rawPhotoRoute+path)!==path) throw Error('Invalid source photo path');
+export async function archivePublicSource(path:string, kind:'source'|'withdrawn-preview'='source') {
+  const validate = kind==='source' ? rawPhotoPath : studioPreviewPath;
+  if (validate(rawPhotoRoute+path)!==path) throw Error('Invalid catalogue photo path');
   const origin=await fetch(publicUrl(path),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
   const readPrivate=()=>fetchCatalogueUpload('raw/'+path);
   if (!origin.ok) {
@@ -25,7 +26,7 @@ export async function archivePublicSource(path:string) {
   }
   const bytes=Buffer.from(await origin.arrayBuffer());
   if (!bytes.length || bytes.length>15*1024*1024) throw Error('Invalid source size');
-  await saveCatalogueSource(path,bytes,origin.headers.get('content-type')||'image/jpeg');
+  if (kind==='source') await saveCatalogueSource(path,bytes,origin.headers.get('content-type')||'image/jpeg');
   const copy=await readPrivate();
   const digest=(value:Buffer)=>createHash('sha256').update(value).digest('hex');
   if (!copy.ok || digest(Buffer.from(await copy.arrayBuffer()))!==digest(bytes)) throw Error('Private copy verification failed');
