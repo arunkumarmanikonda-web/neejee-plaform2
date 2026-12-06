@@ -45,7 +45,7 @@ test('photos and notes create a reviewable draft with no commercial or publishin
   const response=await submit(data);
   assert.equal(response.status,200,JSON.stringify(await response.clone().json()));
   assert.equal(state.item.status,'DRAFT');assert.equal(state.item.mrp,0);assert.equal(state.item.sellingPrice,0);
-  assert.match(state.item.sku,/^NEE-TAB-/);assert.equal(state.item.images[0],photo);
+  assert.match(state.item.sku,/^NEE-TAB-/);assert.deepEqual(state.item.images,[]);assert.deepEqual(state.pages[0].sections.originals,[photo]);assert.deepEqual(state.options[0].images,[]);
   assert.equal(state.item.catalogueImageApproved,false);assert.equal(state.item.seoTitle,result.name);
   assert.equal(state.item.catalogueStoryBlock,result.poeticLine);assert.equal(state.options.length,1);
   assert.equal(state.options[0].sku,state.item.sku+'-V01');assert.equal(state.options[0].inventory,0);

@@ -6,11 +6,13 @@
 
 import { useEffect, useState } from 'react';
 import { Loader2, Sparkles, Camera, RefreshCw, Check, X } from 'lucide-react';
+import GuidedCapture from './capture/GuidedCapture';
 import { uploadCataloguePhoto } from '@/lib/admin/upload-catalogue-photo';
 import { galleryFamily, gallerySize } from '@/lib/ai-photo-studio/gallery-plan';
 import { estimatedStudioCost } from '@/lib/ai-photo-studio/model';
 
 export type AiPhotoStudioProps = {
+  variantId?:string;
   productId: string;            // required: we need a saved product to attach images to
   productName?: string;
   categoryName?: string;
@@ -76,7 +78,7 @@ const STRATEGY_OPTIONS = [
   { value: 'GENERIC_LIFESTYLE',           label: 'Generic — clean studio + lifestyle' },
 ];
 
-export default function AiPhotoStudio({ productId, productName, categoryName, categorySlug, initialImages, onApplied }: AiPhotoStudioProps) {
+export default function AiPhotoStudio({ productId, variantId, productName, categoryName, categorySlug, initialImages, onApplied }: AiPhotoStudioProps) {
   const [sourceUrls, setSourceUrls] = useState<string[]>(() => (initialImages || []).filter(url=>!url.includes('/creatives/')).slice(0,10));
   const [uploading, setUploading] = useState(false);
   const [modelArchetype, setModelArchetype] = useState('mixed');
@@ -99,7 +101,7 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
   // Load most recent job for this product
   async function loadLatestJob() {
     try {
-      const res = await fetch(`/api/admin/ai-photo-studio/jobs?productId=${productId}`);
+      const res = await fetch(`/api/admin/ai-photo-studio/jobs?productId=${productId}&variantId=${variantId||'product'}`);
       const data = await res.json();
       if (data.jobs && data.jobs.length > 0) {
         setLatestJob(data.jobs[0]);
@@ -138,7 +140,7 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           productId,
-          sourceImageUrls: sourceUrls,
+          sourceImageUrls: sourceUrls, variantId,
           categorySlug,
           categoryName,
           productName,
@@ -304,8 +306,12 @@ export default function AiPhotoStudio({ productId, productName, categoryName, ca
               />
             </label>
           </div>
+          <GuidedCapture category={categoryName || productName || ''} images={sourceUrls} max={18} disabled={uploading} onUse={async(file,previous)=>{
+            const url=await uploadCataloguePhoto(file,'ai-photo-studio/raw');
+            setSourceUrls(current=>previous?current.map(u=>u===previous?url:u):[...current,url]);
+          }}/>
           <p className="text-[11px] text-charcoal/50 mt-2">
-            Upload 1–4 phone shots (max 15 MB each, JPG/PNG/WEBP). The AI uses these as the absolute design reference.
+            Upload private reference photos (max 15 MB each, JPG/PNG/WEBP). The AI uses these as the absolute design reference.
             Good shots: well-lit, in-focus, full product visible, plain background helps.
           </p>
         </section>

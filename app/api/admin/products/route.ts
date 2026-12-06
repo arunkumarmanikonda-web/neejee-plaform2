@@ -5,6 +5,7 @@ import { bannerJobId, draftBannerId, rawBriefSlug, restoredDraftId, creationProd
 import { storagePathFromPublicUrl } from '@/lib/storage';
 import { detectStrategy } from '@/lib/ai-photo-studio/category-strategies';
 import { authorNewProduct, saveCreationFacts } from '@/lib/catalog/narrative-service';
+import {isSourcePhoto} from '@/lib/catalog/raw-photo-reference';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession, requireRole } from '@/lib/auth';
@@ -469,6 +470,8 @@ export async function POST(request: Request) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const data: any = buildCreateData(body, slug, sku);
+        data.images=(data.images || []).filter((url:string)=>!refs.includes(url) && !isSourcePhoto(url));
+        if (isSourcePhoto(data.cataloguePreferredImage)||refs.includes(data.cataloguePreferredImage)) data.cataloguePreferredImage=null;
         createdProduct = await prisma.$transaction(async tx=>{
           const item=await tx.product.create({data: productId ? {...data,id:productId} : data});
           if (refs.length && user) {
@@ -485,10 +488,10 @@ export async function POST(request: Request) {
           }
           if (intake && user) {
             const options = intake.variants.length ? intake.variants : [{size:null,color:null}];
-            await tx.variant.createMany({data:options.map((option,i)=>({...option, productId:item.id,
+            await tx.variant.createMany({data:options.map((option,i)=>({size:option.size,color:option.color,images:[],productId:item.id,
               sku:item.sku+'-V'+String(i+1).padStart(2,'0'), inventory:0}))});
             await tx.cmsPage.create({data:{slug:rawBriefSlug(item.id),title:'Product intake · '+item.sku,
-              pageType:'product-intake',template:'SYSTEM_JSON',status:'DRAFT',tags:intake.copySource==='notes'?['raw-copy-queued']:[],sections:{notes,originals:refs,features,includeBanner,copySource:intake.copySource,
+              pageType:'product-intake',template:'SYSTEM_JSON',status:'DRAFT',tags:intake.copySource==='notes'?['raw-copy-queued']:[],sections:{notes,originals:refs,variantSources:Object.fromEntries(intake.variants.map((v,i)=>[item.sku+'-V'+String(i+1).padStart(2,'0'),v.images])),features,includeBanner,copySource:intake.copySource,
                 ...(intake.copySource==='notes'?{copyAttempt:'queued',copyBaseAt:item.updatedAt.toISOString()}: {})}}});
             if (includeBanner) {
               await tx.banner.create({data:{id:draftBannerId(item.id),position:'hero',title:item.name,subtitle:item.poeticLine,

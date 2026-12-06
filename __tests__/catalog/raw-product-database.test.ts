@@ -48,7 +48,7 @@ test('raw intake saves, reopens and reviews a real private record in the disposa
     assert.equal((await (await submit()).json()).product.id,id);
     const ctx={params:Promise.resolve({id})}, req=new Request('https://example.test/product');
     const read=await GET(req,ctx); const {product}=await read.json();
-    assert.equal(product.rawIntake.notes,payload.notes);assert.equal(product.status,'DRAFT');
+    assert.deepEqual(product.images,[]);assert.deepEqual(product.rawIntake.originals,[photo]);assert.equal(product.rawIntake.notes,payload.notes);assert.equal(product.status,'DRAFT');
     assert.equal(product.rawIntake.copySource,'notes');
     const {queueRawCopy,runRawCopy}=require('../../lib/catalog/retry-raw-copy');
     unavailable=false;
@@ -64,6 +64,8 @@ test('raw intake saves, reopens and reviews a real private record in the disposa
     assert.equal(product.variants.length,1);assert.equal(product.variants[0].inventory,0);
     const invalid=await PATCH(new Request(req,{method:'PATCH',body:JSON.stringify({status:'ACTIVE'})}),ctx);
     assert.equal(invalid.status,400);
+    const noPhoto=await PATCH(new Request(req,{method:'PATCH',body:JSON.stringify({mrp:150000,sellingPrice:120000,status:'ACTIVE'})}),ctx);
+    assert.equal(noPhoto.status,422);
     await Promise.all([runAiPhotoJob(intakeJobId(id)),runAiPhotoJob(intakeJobId(id))]);
     await runAiPhotoJob(intakeJobId(id));
     assert.equal((await runAiPhotoJob(intakeJobId(id))).variantCount,4);
@@ -75,7 +77,7 @@ test('raw intake saves, reopens and reviews a real private record in the disposa
     const variant=await prisma.aiPhotoVariant.findFirstOrThrow({where:{jobId:intakeJobId(id)}});
     await applyApprovedVariantsToProduct(intakeJobId(id),[variant.id],'raw-test-editor');
     const saved=await prisma.product.findUniqueOrThrow({where:{id}});
-    assert.deepEqual(saved.images,[variant.url,photo]);assert.equal(saved.status,'DRAFT');
+    assert.deepEqual(saved.images,[variant.url]);assert.equal(saved.status,'DRAFT');
     const {GET:publicRead}=require('../../app/api/products/[slug]/route');
     const publicCtx={params:Promise.resolve({slug:saved.slug})};
     assert.equal((await publicRead(req,publicCtx)).status,404);

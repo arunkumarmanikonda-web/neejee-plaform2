@@ -22,7 +22,7 @@ test('reference set and product replay identities are scoped',()=>{
   assert.notEqual(creationProductId('a',key),creationProductId('b',key));
   assert.equal(creationProductId('a',key),creationProductId('a',key.toUpperCase()));
   assert.deepEqual(intakeReferences([photo,photo,'https://media.example/portraits/private.jpg','https://other.test/image.jpg',openPallu],pathFor),[photo,openPallu]);
-  assert.deepEqual(reviewedImages('intake-new',['hero','detail'],['body','detail','border']),['hero','detail','body','border']);
+  assert.deepEqual(reviewedImages('intake-new',['hero','detail'],['body','detail','border']),['hero']);
   assert.deepEqual(reviewedImages('legacy',['hero'],['body']),['hero']);
 });
 

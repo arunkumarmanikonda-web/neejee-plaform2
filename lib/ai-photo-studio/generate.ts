@@ -14,6 +14,7 @@ import type { Prisma } from '@prisma/client';
 //   - It still respects aspect ratio + composition prompts
 
 import { bannerJobId, draftBannerId, intakeJobId, rawBriefSlug, reviewedImages } from '@/lib/catalog/creation-intake';
+import {providerPhoto} from '@/lib/catalog/raw-photo-storage';
 import { storeStudioImage } from './store-image';
 import { buildGallery, galleryFamily, readDirection } from './gallery-plan';
 import { advanceGallery } from './gallery-worker';
@@ -93,6 +94,7 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
   }
 
 
+  const providerReferences=await Promise.all(job.sourceImageUrls.map(providerPhoto));
   const productLabel = job.product?.name || 'craft product';
   const craft = job.product?.craft || job.product?.category?.name || null;
 
@@ -138,7 +140,7 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
           input: {
             prompt,
             // Multi-reference: pass ALL source images so the model has full design context
-            image_urls: job.sourceImageUrls,
+            image_urls: providerReferences,
             num_images: 1,
             aspect_ratio: scene.aspectRatio,
             output_format: 'jpeg',
@@ -303,7 +305,7 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
       for (const variant of matching) {
         if (variant.images.every(url=>job.sourceImageUrls.includes(url))) await tx.variant.updateMany({
           where:{id:variant.id,images:{equals:variant.images}},
-          data:{images:[...new Set([...approvedVariants.map(v=>v.url),...variant.images])]},
+          data:{images:newImageUrls},
         });
       }
     }

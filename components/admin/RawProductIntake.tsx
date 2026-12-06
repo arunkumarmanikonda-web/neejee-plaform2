@@ -40,7 +40,7 @@ export function RawProductIntake({images,onImages,onCreated}:{
   }
   return <form onSubmit={draft} className="mt-6 max-w-4xl">
     <fieldset disabled={drafting} className="space-y-5 bg-ivory border border-mitti/20 p-4 sm:p-6">
-      <ImageUploader compactCapture captureCategory={category?.label || notes.slice(0,160)} images={images} onChange={onImages} folder="products/new" max={10} label="Raw product photos" onBusyChange={setUploading}/>
+      <ImageUploader compactCapture captureCategory={category?.label || notes.slice(0,160)} images={images} onChange={onImages} folder="products/new" max={10} label="Private raw product photos" onBusyChange={setUploading}/>
       <section className="space-y-2">
         <ImageUploader detailOnly images={details.map(f=>f.url)} onChange={urls=>setDetails(current=>urls.map(url=>current.find(f=>f.url===url) || {url,label:'Other detail',note:''}))}
           folder="products/new/details" max={maxExtraPhotos} label="Additional feature photos (optional)" onBusyChange={setAddingDetails}/>
@@ -67,7 +67,7 @@ export function RawProductIntake({images,onImages,onCreated}:{
       <label className="flex items-center gap-2 font-ui text-sm">
         <input type="checkbox" checked={banner} onChange={e=>setBanner(e.target.checked)}/> Also draft a wide homepage banner
       </label>
-      <p className="font-ui text-sm text-mitti">AI drafts the listing, SKU and SEO, then generates 6–8 views for sarees and suits or 4–6 for other products. Standard fal.ai image generation is estimated at US$0.15 per view. You review the draft and enter pricing and stock before publishing.</p>
+      <p className="font-ui text-sm text-mitti">Only approved studio photos appear in the shop. AI drafts the listing, SKU and SEO, then generates 6–8 views for sarees and suits or 4–6 for other products. Standard fal.ai image generation is estimated at US$0.15 per view. You review the draft and enter pricing and stock before publishing.</p>
       <button type="submit" disabled={drafting || uploading || addingDetails || !images.length || !notes.trim()} className="btn-primary disabled:opacity-50">
         {drafting ? 'Preparing draft…' : 'Draft with AI'}
       </button>

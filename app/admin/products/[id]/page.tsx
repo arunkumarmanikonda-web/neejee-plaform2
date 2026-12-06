@@ -448,10 +448,10 @@ export default function AdminProductEdit() {
           </label>)}
         </div>}
         {['DRAFT','PENDING_QC'].includes(product.status) && <p className="mt-2 font-ui text-sm text-mitti">
-          Publishing uses {approvedPhotoIds.length ? approvedPhotoIds.length+' selected gallery views and the originals' : 'the saved product photos'}.
+          Publishing uses {approvedPhotoIds.length ? approvedPhotoIds.length+' selected studio views' : 'previously approved listing photos'}.
           {variants.every(v=>Number(openingStock[v.id] || v.inventory)<=0) ? ' With zero stock, shoppers will see Sold out.' : ''}
         </p>}
-        <details className="mt-2 font-ui text-sm"><summary className="cursor-pointer">Raw notes and photographs</summary>
+        <details className="mt-2 font-ui text-sm"><summary className="cursor-pointer">Private source photos and notes</summary>
           <p className="whitespace-pre-wrap my-2">{product.rawIntake.notes}</p>
           <div className="flex flex-wrap gap-2">{product.rawIntake.originals?.map((url:string)=><a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Original product photograph" className="w-16 h-16 object-contain"/></a>)}</div>
         </details>
@@ -557,7 +557,7 @@ export default function AdminProductEdit() {
           {tab === 'IMAGES' && (
             <div className="bg-beige p-6 space-y-6">
               <ImageUploader
-                captureCategory={categories.find(c => c.id === form.categoryId)?.name || product.category?.name || ''}
+                label="Approved listing photographs"
                 images={form.images}
                 onChange={(imgs: string[]) => setForm((f: any) => ({
                   ...f, images: imgs, cataloguePreferredImage: f.images.includes(f.cataloguePreferredImage) && !imgs.includes(f.cataloguePreferredImage)
@@ -568,7 +568,7 @@ export default function AdminProductEdit() {
                 max={10}
               />
               <p className="font-italic italic text-mitti text-sm">
-                Aim for 4 angles minimum at 2000px+ per Phase 2 spec. First image is shown on cards and as the PDP hero.
+                Upload finished photographs here. The first image appears on listing cards. Add private reference shots in Photo Studio below.
               </p>
 
               <AiPhotoStudio
@@ -576,7 +576,7 @@ export default function AdminProductEdit() {
                 productName={form.name}
                 categoryName={product.category?.name}
                 categorySlug={product.category?.slug}
-                initialImages={form.images}
+                initialImages={product.rawIntake?.originals || form.images}
                 onApplied={(newImages: string[]) => {
                   if (Array.isArray(newImages) && newImages.length > 0) {
                     setForm((f: any) => ({ ...f, images: newImages }));
@@ -585,7 +585,7 @@ export default function AdminProductEdit() {
               />
 
               {Array.isArray(variants) && variants.length > 0 && (
-                <VariantImageManager
+                <VariantImageManager sourcesBySku={product.rawIntake?.variantSources}
                   productId={product.id}
                   productName={form.name}
                   categoryName={product.category?.name}

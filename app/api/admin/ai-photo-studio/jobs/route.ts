@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     where: {
       NOT: {id:{startsWith:'intake-banner-'}},
       ...(productId ? { productId } : {}),
-      ...(variantId ? { variantId } : {}),
+      ...(variantId ? { variantId:variantId==='product'?null:variantId } : {}),
       ...(status ? { status: status as any } : {}),
     },
     orderBy: { createdAt: 'desc' },

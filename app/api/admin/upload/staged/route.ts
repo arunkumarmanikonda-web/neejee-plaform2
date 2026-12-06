@@ -1,7 +1,8 @@
+import {saveCataloguePhoto} from '@/lib/catalog/raw-photo-storage';
 import { NextResponse } from 'next/server';
 import { getSession, requireRole } from '@/lib/auth';
 import { catalogImageType } from '@/lib/admin/image-format';
-import { createSignedUploadUrl, removeCatalogueUpload, fetchCatalogueUpload, makeUploadPath, CATALOGUE_STAGING_BUCKET, uploadFile } from '@/lib/storage';
+import { createSignedUploadUrl, removeCatalogueUpload, fetchCatalogueUpload, makeUploadPath, CATALOGUE_STAGING_BUCKET } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -53,7 +54,7 @@ export async function POST(request:Request) {
       await removeCatalogueUpload(stage);
       return error('The uploaded contents do not match the selected image.',400);
     }
-    const saved = await uploadFile(data.path,bytes,data.type);
+    const saved = await saveCataloguePhoto(data.path,bytes,data.type);
     await removeCatalogueUpload(stage).catch(()=>console.warn('[catalogue.upload] Temporary photo cleanup pending'));
     return NextResponse.json({files:[{url:saved.url,path:saved.path}]});
   } catch { return error('The photo could not be saved. Select it again to retry.',502); }

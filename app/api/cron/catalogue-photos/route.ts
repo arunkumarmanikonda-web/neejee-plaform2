@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { runAiPhotoJob } from '@/lib/ai-photo-studio/generate';
 import { processQueuedRawCopy } from '@/lib/catalog/retry-raw-copy';
+import {archiveQueuedSources} from '@/lib/catalog/archive-raw-photos';
 import { intakePrefix } from '@/lib/catalog/creation-intake';
 
 export const dynamic = 'force-dynamic';
@@ -12,8 +13,8 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || request.headers.get('authorization') !== 'Bearer ' + process.env.CRON_SECRET) {
     return NextResponse.json({error:'Unauthorized'},{status:401});
   }
-  const [processed, copyProcessed] = await Promise.all([processQueuedPhotos(), processQueuedRawCopy()]);
-  return NextResponse.json({processed, copyProcessed});
+  const [processed, copyProcessed, archivedSources] = await Promise.all([processQueuedPhotos(), processQueuedRawCopy(), archiveQueuedSources()]);
+  return NextResponse.json({processed, copyProcessed,archivedSources});
 }
 
 async function processQueuedPhotos() {

@@ -4,7 +4,9 @@
 import { NextResponse } from 'next/server';
 import { getSession, requireRole } from '@/lib/auth';
 import { catalogImageType } from '@/lib/admin/image-format';
-import { deleteFile, uploadFile, makeUploadPath, storageConfigured } from '@/lib/storage';
+import {saveCataloguePhoto} from '@/lib/catalog/raw-photo-storage';
+import {isRawFolder} from '@/lib/catalog/raw-photo-reference';
+import { deleteFile, removeCatalogueUpload, makeUploadPath, storageConfigured } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -61,13 +63,13 @@ export async function POST(request: Request) {
       const extension = file.type === 'image/jpeg' ? 'jpg' : file.type.slice(6);
       const name = file.name.replace(/\.[^.]*$/, '').replace(/\./g,'_').slice(0,120);
       const path = makeUploadPath(folder,name + '.' + extension);
-      const { url } = await uploadFile(path, buf, file.type);
+      const { url } = await saveCataloguePhoto(path, buf, file.type);
       uploaded.push({ url, path, name: file.name, size: file.size });
     }
 
     return NextResponse.json({ success: true, files: uploaded });
   } catch {
-    const rollback = await Promise.allSettled(uploaded.map(item=>deleteFile(item.path)));
+    const rollback = await Promise.allSettled(uploaded.map(item=>isRawFolder(item.path)?removeCatalogueUpload('raw/'+item.path):deleteFile(item.path)));
     if (rollback.some(result=>result.status==='rejected')) console.error('[catalogue.upload] incomplete batch cleanup');
     return NextResponse.json({ error: 'The images could not be saved. Please try again.' }, { status: 500 });
   }

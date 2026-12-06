@@ -1,5 +1,6 @@
 import {validStockQuantity} from '@/lib/catalog/variant-stock';
 import { revalidatePath } from 'next/cache';
+import {isSourcePhoto} from '@/lib/catalog/raw-photo-reference';
 import { applyApprovedVariantsToProduct } from '@/lib/ai-photo-studio/generate';
 import { intakeJobId, rawBriefSlug } from '@/lib/catalog/creation-intake';
 // Admin single product endpoint - GET, PATCH, DELETE
@@ -199,7 +200,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
           { sku: lookupKey.toUpperCase() },
         ],
       },
-      select: { id: true, slug: true, mrp:true, sellingPrice:true, status:true,takedownAt:true,updatedAt:true,catalogueStockVisibility:true },
+      select: { id: true, slug: true, images:true, mrp:true, sellingPrice:true, status:true,takedownAt:true,updatedAt:true,catalogueStockVisibility:true },
     });
 
     if (!existing) {
@@ -367,12 +368,19 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     }
 
     const include={category:true,variants:{orderBy:{sku:'asc' as const}},seller:true};
-    const publishing=body.publishReviewed===true;
+    if (data.images?.some(isSourcePhoto) || isSourcePhoto(data.cataloguePreferredImage))
+      return NextResponse.json({error:'Raw photos belong in the private brief. Choose reviewed listing photography.'},{status:400});
+    const publishing=body.publishReviewed===true || (data.status==='ACTIVE' && ['DRAFT','PENDING_QC'].includes(existing.status));
     if (publishing && (existing.takedownAt || !['DRAFT','PENDING_QC'].includes(existing.status) || data.status!=='ACTIVE'))
       return NextResponse.json({error:'This product is not an eligible draft. Refresh its current status.'},{status:409});
     const selections=publishing && Array.isArray(body.approvedPhotoIds)?body.approvedPhotoIds:[];
     if (selections.length && (!user || !requireRole(user,['ADMIN','SUPER_ADMIN'])))
       return NextResponse.json({error:'An administrator must approve generated photography.'},{status:403});
+    if (publishing && !selections.length) {
+      const brief=await prisma.cmsPage.findUnique({where:{slug:rawBriefSlug(existing.id)},select:{id:true}});
+      if (brief && !(await prisma.aiPhotoVariant.count({where:{job:{productId:existing.id},decision:'APPROVED',url:{in:data.images??existing.images}}})))
+        return NextResponse.json({error:'Select a finished studio view for the listing before publishing.'},{status:422});
+    }
     const openingStock=publishing && Array.isArray(body.openingStock)?body.openingStock:[];
     if (openingStock.some((v:any)=>!v || typeof v.id!=='string' || !validStockQuantity(v.quantity) || !validStockQuantity(v.previous))) {
       return NextResponse.json({error:'Enter non-negative whole numbers for opening stock.'},{status:400});

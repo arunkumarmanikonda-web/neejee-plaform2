@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSession, requireRole } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import {isSourcePhoto} from '@/lib/catalog/raw-photo-reference';
 import { applyGalleryChange, parseGalleryChange, retryGalleryWrite } from '@/lib/catalog/variant-gallery';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +28,7 @@ async function update(request:Request, context:Context, remove:boolean) {
   const denied = await checkEditor();
   if (denied) return denied;
   const change = parseGalleryChange(await request.json().catch(() => null), remove);
-  if (!change) return NextResponse.json({error:'Invalid gallery change'}, {status:400});
+  if (!change || (!remove && change.images.some(isSourcePhoto))) return NextResponse.json({error:'Invalid gallery change'}, {status:400});
   try {
     const variant = await retryGalleryWrite(() => prisma.$transaction(async tx => {
       const current = await tx.variant.findFirst({where:{id:params.vid, productId:params.id}, select});

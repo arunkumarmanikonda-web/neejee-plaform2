@@ -16,14 +16,14 @@ export function ProductPhotoGallery({product, galleryImages, activeImage, setAct
             {galleryImages?.[activeImage] ? (
               <Image src={galleryImages[activeImage]} alt={[product.name,product.galleryLabels?.[galleryImages[activeImage]]].filter(Boolean).join(' · ')} fill priority sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-mitti italic">No image</div>
+              <div className="w-full h-full flex items-center justify-center text-mitti italic">Studio photography coming soon</div>
             )}
             {playback.controls && <button type="button" data-playback="" className="nj-photo-playback" aria-label={(playback.paused ? 'Play' : 'Pause')+' photos of '+product.name} onClick={playback.toggle}>{playback.paused ? <Play size={16}/> : <Pause size={16}/>}</button>}
             <DetailViewer photos={galleryImages} selected={activeImage} onSelect={setActiveImage} name={product.name}/>
             {onSale && (
               <span className="absolute top-4 left-4 badge-founder">ON SALE · -{discount}%</span>
             )}
-            {product.arTryOnEligible && (
+            {galleryImages.length > 0 && product.arTryOnEligible && (
               <span className="absolute top-20 right-4 bg-madder/85 text-ivory text-[10px] px-3 py-1 font-ui tracking-widest">✦ AR TRY-ON</span>
             )}
           </div>

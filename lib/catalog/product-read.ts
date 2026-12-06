@@ -1,4 +1,5 @@
-﻿import {
+import {isSourcePhoto} from './raw-photo-reference';
+import {
   buildBadges as buildBadgesCore,
   type ProductBadgeSourceRow,
   type ProductReadBadge,
@@ -594,30 +595,30 @@ function normalizeStock(stock: unknown): ProductReadStock {
 function normalizeMediaPayload(media: unknown, source: UnknownRecord) {
   const mediaRecord = isRecord(media) ? media : {};
 
-  const primaryImage =
-    asString(mediaRecord.primaryImage) ??
-    asString(source.primaryImage) ??
-    asString(source.image) ??
-    toStringArray(source.images)[0] ??
-    null;
+  const primaryImage = [
+    asString(mediaRecord.primaryImage),
+    asString(source.primaryImage),
+    asString(source.image),
+    toStringArray(source.images)[0],
+  ].find(url=>!!url && !isSourcePhoto(url)) ?? null;
 
   const gallery = dedupeStrings([
     ...toStringArray(mediaRecord.gallery),
     ...toStringArray(source.gallery),
     ...toStringArray(source.images),
     ...toStringArray(source.productImages),
-  ]);
+  ]).filter(url=>!isSourcePhoto(url));
 
   const productImages = dedupeStrings([
     ...toStringArray(mediaRecord.productImages),
     ...toStringArray(source.productImages),
     ...gallery,
-  ]);
+  ]).filter(url=>!isSourcePhoto(url));
 
   const variantImages = dedupeStrings([
     ...toStringArray(mediaRecord.variantImages),
     ...toStringArray(source.variantImages),
-  ]);
+  ]).filter(url=>!isSourcePhoto(url));
 
   return {
     ...mediaRecord,

@@ -7,6 +7,7 @@ import { falKey } from '@/lib/ai/fal-key';
 import { buildGallery, type GalleryRecipe, type GallerySpec } from './gallery-plan';
 import { buildFullPrompt } from './preserve-prompts';
 import { PHOTO_STUDIO_MODEL } from './model';
+import {providerPhoto} from '@/lib/catalog/raw-photo-storage';
 import { storeStudioImage } from './store-image';
 import { reviewGallery } from './gallery-review';
 
@@ -33,10 +34,13 @@ async function advanceShot(shot:Shot, spec:GallerySpec, prompt:string, folder:st
   const path=folder+'/'+shot.id+'.jpg';
   if (shot.state==='NEW') {
     if (shot.attempts>0 && Date.now()-shot.updatedAt.getTime()<30000) return;
+    let refs:string[];
+    try { refs=await Promise.all(recipe.refs.map(providerPhoto)); }
+    catch { return; } // Still unsubmitted; a later tick can prepare private links.
     const claimed=await prisma.catalogueGalleryShot.updateMany({where:{id:shot.id,state:'NEW',attempts:shot.attempts},data:{state:'SUBMITTING',attempts:{increment:1},error:null}});
     if (!claimed.count) return;
     const submitted=await submitStudioTask(PHOTO_STUDIO_MODEL,{
-      prompt,image_urls:recipe.refs,num_images:1,aspect_ratio:recipe.aspect,output_format:'jpeg',resolution:'2K',
+      prompt,image_urls:refs,num_images:1,aspect_ratio:recipe.aspect,output_format:'jpeg',resolution:'2K',
     });
     if (submitted.ok && submitted.requestId) {
       const root=queueBase+'/'+PHOTO_STUDIO_MODEL.split('/').slice(0,2).join('/')+'/requests/'+encodeURIComponent(submitted.requestId);
@@ -44,7 +48,7 @@ async function advanceShot(shot:Shot, spec:GallerySpec, prompt:string, folder:st
         statusUrl:submitted.statusUrl||root+'/status',responseUrl:submitted.responseUrl||root}});
     } else if (submitted.credentialRejected && !spec.falOnly && openAiStyleAvailable()) {
       try {
-        const bytes=await makeStyleImage(prompt,recipe.refs,recipe.aspect);
+        const bytes=await makeStyleImage(prompt,refs,recipe.aspect);
         await saveShot(shot,recipe,(await uploadFile(path,bytes,'image/jpeg')).url);
       } catch(e) {
         await prisma.catalogueGalleryShot.update({where:{id:shot.id},data:{state:'FAILED',error:message(e)}});
