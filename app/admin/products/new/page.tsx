@@ -3,10 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { PriceInput } from '@/components/admin/PriceInput';
-import { ImageUploader } from '@/components/admin/ImageUploader';
 import { formatINR, discountPct } from '@/lib/money';
 import { RefreshCw, Lock, Pencil } from 'lucide-react';
-import AiDraftAllButton from '@/components/admin/AiDraftAllButton';
+import { RawProductIntake } from '@/components/admin/RawProductIntake';
 import { currentPieceFacts, ProductNarrativePanel } from '@/components/admin/ProductNarrativePanel';
 import CategoryPicker, { CategoryPickerValue } from '@/components/admin/CategoryPicker';
 
@@ -23,6 +22,7 @@ export default function AdminNewProduct() {
   const [categories, setCategories] = useState<any[]>([]);
   const [categoryPick, setCategoryPick] = useState<CategoryPickerValue>(null);
   const requestKey = useRef('');
+
   const [generatePhotos, setGeneratePhotos] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -195,23 +195,11 @@ export default function AdminNewProduct() {
         ← BACK TO PRODUCTS
       </Link>
 
-      <div className="flex justify-between items-start mt-2 gap-4 flex-wrap">
-        <div>
-          <h1 className="font-display text-4xl text-kohl">Add New Product</h1>
-          <p className="font-italic italic text-mitti mt-2 max-w-3xl">
-            Choose a category, record the facts about the piece, and review how it will read in the shop.
-          </p>
-        </div>
-
-        <AiDraftAllButton
-          form={brief}
-          onApply={(draft) => {
-            setForm((f: any) => ({ ...f, ...draft }));
-          }}
-        />
-      </div>
-
-      <div className="madder-divider mt-4"></div>
+      <h1 className="font-display text-4xl text-kohl mt-2">Add new product</h1>
+      <RawProductIntake images={form.images} onImages={images=>setForm((f:any)=>({...f,images,cataloguePreferredImage:images[0] || ''}))}
+        onCreated={id=>router.push('/admin/products/'+encodeURIComponent(id))} />
+      <details className="mt-8">
+        <summary className="cursor-pointer font-ui text-sm text-mitti">Enter product details manually</summary>
 
       {error && (
         <p className="mt-6 font-ui text-sm text-madder bg-madder/10 p-3">
@@ -414,31 +402,6 @@ export default function AdminNewProduct() {
             />
           </div>
 
-          <div className="bg-beige p-6">
-            <p className="label text-madder mb-4">IMAGES</p>
-            <ImageUploader
-              captureCategory={[categoryName, categoryPath].filter(Boolean).join(" ")}
-              images={form.images}
-              onChange={(imgs: string[]) =>
-                setForm((f: any) => ({
-                  ...f,
-                  images: imgs,
-                  cataloguePreferredImage: f.images.includes(f.cataloguePreferredImage) && !imgs.includes(f.cataloguePreferredImage)
-                    ? imgs[Math.max(0, f.images.indexOf(f.cataloguePreferredImage))] || imgs[0] || ''
-                    : f.cataloguePreferredImage || imgs[0] || '',
-                }))
-              }
-              folder="products/new"
-              max={10}
-            />
-            <p className="font-ui text-[11px] text-mitti mt-2">
-              The first photo is the default catalogue image.
-            </p>
-            <label className="flex items-start gap-2 mt-4 text-sm">
-              <input type="checkbox" checked={generatePhotos} onChange={e=>setGeneratePhotos(e.target.checked)} />
-              <span>Generate two styled photo options from these originals when I create the product.</span>
-            </label>
-          </div>
         </div>
 
         <div className="space-y-6">
@@ -705,11 +668,13 @@ export default function AdminNewProduct() {
             </div>
           </div>
 
+          <label className="flex gap-2 font-ui text-sm"><input type="checkbox" checked={generatePhotos} onChange={e=>setGeneratePhotos(e.target.checked)}/>Generate styled photos on save</label>
           <button type="submit" disabled={saving} className="btn-primary w-full disabled:opacity-50">
             {saving ? 'CREATING...' : 'CREATE PRODUCT'}
           </button>
         </div>
       </form>
+      </details>
     </>
   );
 }

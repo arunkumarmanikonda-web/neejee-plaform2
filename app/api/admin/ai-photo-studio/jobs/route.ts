@@ -34,6 +34,7 @@ export async function GET(req: NextRequest) {
 
   const jobs = await prisma.aiPhotoJob.findMany({
     where: {
+      NOT: {id:{startsWith:'intake-banner-'}},
       ...(productId ? { productId } : {}),
       ...(variantId ? { variantId } : {}),
       ...(status ? { status: status as any } : {}),

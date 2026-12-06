@@ -1,4 +1,5 @@
-import { creationProductId, intakeJobId, intakeReferences } from '@/lib/catalog/creation-intake';
+import { draftFromOriginals, IntakeError } from '@/lib/catalog/raw-product-draft';
+import { bannerJobId, draftBannerId, rawBriefSlug, creationProductId, intakeJobId, intakeReferences } from '@/lib/catalog/creation-intake';
 import { storagePathFromPublicUrl } from '@/lib/storage';
 import { detectStrategy } from '@/lib/ai-photo-studio/category-strategies';
 import { authorNewProduct, saveCreationFacts } from '@/lib/catalog/narrative-service';
@@ -8,6 +9,7 @@ import { getSession, requireRole } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const maxDuration = 90;
 
 const CANONICAL_STOCK_VISIBILITY = [
   'IN_STOCK_ONLY',
@@ -387,7 +389,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json();
+    let body = await request.json();
+    const raw = body?.mode === 'raw-intake';
+    if (raw && (!user || !requireRole(user,['ADMIN','SUPER_ADMIN','CONTENT_EDITOR']))) return NextResponse.json({error:'Catalogue editor access required.'},{status:403});
 
     const productId = user && creationProductId(user.id, body.creationKey);
     if (body.creationKey !== undefined && !productId) return NextResponse.json({error:'Invalid creation key.'},{status:400});
@@ -398,6 +402,22 @@ export async function POST(request: Request) {
     };
     const previous = await replay();
     if (previous) return previous;
+    let intake: Awaited<ReturnType<typeof draftFromOriginals>> | undefined;
+    let notes = '', includeBanner = false;
+    if (raw) {
+      const originals = intakeReferences(body.images, storagePathFromPublicUrl);
+      notes = typeof body.notes === 'string' ? body.notes.trim() : '';
+      if (!productId || !originals.length || originals.length !== body.images?.length || !notes || notes.length > 6000)
+        return NextResponse.json({error:'Upload 1–10 product photos and enter up to 6,000 characters of product notes.'},{status:400});
+      includeBanner = body.includeBanner === true;
+      const leaves = await prisma.category.findMany({where:{active:true,hidden:false,children:{none:{active:true,hidden:false}},
+        ...(typeof body.categoryId === 'string' && body.categoryId ? {id:body.categoryId} : {})},
+        select:{id:true,name:true,slug:true,path:true},orderBy:{slug:'asc'}});
+      intake = await draftFromOriginals(notes, originals, leaves);
+      // Commercial fields and publication decisions come exclusively from subsequent admin edits.
+      body = {...intake.copy, categoryId:intake.category.id, pieceFacts:intake.pieceFacts, images:originals,
+        generateCreatives:true, status:'DRAFT', mrp:0, sellingPrice:0, codEligible:true};
+    }
     const refs = body.generateCreatives === true ? intakeReferences(body.images, storagePathFromPublicUrl) : [];
     if (body.generateCreatives === true && (!productId || !refs.length)) {
       return NextResponse.json({error:'Attach a product photograph from the console to generate creative options.'},{status:400});
@@ -425,7 +445,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const {draft} = await authorNewProduct(body);
+    if (body.status==='ACTIVE' && (!(Number(body.mrp)>0) || !(Number(body.sellingPrice)>0))) {
+      return NextResponse.json({error:'Enter MRP and selling price before publishing.'},{status:400});
+    }
+    const draft = intake?.copy ?? (await authorNewProduct(body)).draft;
     if (!normalizeText(draft.name)) return NextResponse.json({error:'Add a working name for this product type so its listing has a title.'},{status:400});
     Object.assign(body,draft);
     let slug = await buildUniqueSlug(String(body.name), body.slug);
@@ -444,8 +467,22 @@ export async function POST(request: Request) {
             const category=await tx.category.findUnique({where:{id:item.categoryId},select:{name:true,slug:true,path:true}});
             const strategy=detectStrategy({categoryName:[category?.name,category?.path].filter(Boolean).join(' '),categorySlug:category?.slug,
               productName:item.name,craft:item.craft});
-            await tx.aiPhotoJob.create({data:{id:intakeJobId(item.id),productId:item.id,sourceImageUrls:refs,categorySlug:category?.slug,
+            await tx.aiPhotoJob.create({data:{id:intakeJobId(item.id),productId:item.id,sourceImageUrls:intake?.studioReferences ?? refs,categorySlug:category?.slug,
               strategy,requestedByUserId:user.id,status:'QUEUED',variantCount:2,modelArchetype:'mixed',stylePreset:'editorial'}});
+          }
+          if (intake && user) {
+            const options = intake.variants.length ? intake.variants : [{size:null,color:null}];
+            await tx.variant.createMany({data:options.map((option,i)=>({...option, productId:item.id,
+              sku:item.sku+'-V'+String(i+1).padStart(2,'0'), inventory:0}))});
+            await tx.cmsPage.create({data:{slug:rawBriefSlug(item.id),title:'Product intake · '+item.sku,
+              pageType:'product-intake',template:'SYSTEM_JSON',status:'DRAFT',sections:{notes,originals:refs,includeBanner}}});
+            if (includeBanner) {
+              await tx.banner.create({data:{id:draftBannerId(item.id),position:'hero',title:item.name,subtitle:item.poeticLine,
+                ctaText:'View piece',ctaUrl:'/products/'+item.slug,linkProductId:item.id,active:false}});
+              await tx.aiPhotoJob.create({data:{id:bannerJobId(item.id),productId:item.id,requestedByUserId:user.id,
+                categorySlug:intake.category.slug, strategy:detectStrategy({categoryName:intake.category.name, categorySlug:intake.category.slug,productName:item.name}),
+                sourceImageUrls:intake.studioReferences, variantCount:1, modelArchetype:'mixed',stylePreset:'editorial', status:'QUEUED'}});
+            }
           }
           await saveCreationFacts(tx,item.id,body.pieceFacts);
           return item;
@@ -487,6 +524,7 @@ export async function POST(request: Request) {
       product: createdProduct,
     });
   } catch (error: any) {
+    if (error instanceof IntakeError) return NextResponse.json({error:error.message},{status:error.status});
     const message =
       error?.code === 'P2002'
         ? 'SKU or slug already exists'

@@ -364,11 +364,24 @@ export default function AdminProductEdit() {
         </div>
       </div>
       <div className="madder-divider mt-4"></div>
+      {product.rawIntake && <section className="mt-4 p-4 border border-mitti/20 bg-ivory">
+        <h2 className="font-display text-xl">{product.status==='DRAFT' ? 'Review product draft' : 'Original product brief'}</h2>
+        <details className="mt-2 font-ui text-sm"><summary className="cursor-pointer">Raw notes and photographs</summary>
+          <p className="whitespace-pre-wrap my-2">{product.rawIntake.notes}</p>
+          <div className="flex flex-wrap gap-2">{product.rawIntake.originals?.map((url:string)=><a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Original product photograph" className="w-16 h-16 object-contain"/></a>)}</div>
+        </details>
+        <div className="flex flex-wrap gap-3 mt-3">{(['CATALOGUE','SEO','PRICING','INVENTORY'] as const).map(t=><button key={t} type="button" className="btn-outline" onClick={()=>setTab(t)}>{t==='CATALOGUE' ? 'Review listing card' : t==='SEO' ? 'Review SEO' : t==='PRICING' ? 'Enter pricing' : 'Review variants and stock'}</button>)}</div>
+      </section>}
+      {product.rawIntake?.includeBanner && <ProductIntakeStatus banner productId={product.id} openStudio={()=>setTab('IMAGES')}/>}
       {product.id.startsWith('njp_') && <ProductIntakeStatus productId={product.id} openStudio={()=>setTab('IMAGES')} />}
 
       {error && <p className="mt-4 font-ui text-sm text-madder bg-madder/10 p-3">{error}</p>}
       {success && <p className="mt-4 font-ui text-sm text-neem bg-neem/10 p-3">{success}</p>}
 
+      {tab==='CATALOGUE' && product.rawIntake && <figure aria-label="Listing card preview" className="mt-4 max-w-sm overflow-hidden border border-mitti/20 bg-ivory">
+        {(form.cataloguePreferredImage || form.images[0]) && <img src={form.cataloguePreferredImage || form.images[0]} alt={form.name} className="w-full h-52 object-contain"/>}
+        <figcaption className="p-4"><h3 className="font-display text-xl">{form.name}</h3><p className="font-ui text-sm mt-1">{form.poeticLine}</p>{eff.price>0 && <p className="mt-2">{formatINR(eff.price)}</p>}</figcaption>
+      </figure>}
       <div className="flex gap-1 mt-6 border-b border-mitti/20">
         {TABS.map(t => (
           <button key={t} onClick={() => setTab(t)}
@@ -515,8 +528,8 @@ export default function AdminProductEdit() {
               <div className="bg-beige p-6">
                 <p className="label text-madder mb-4">PRICING</p>
                 <div className="grid grid-cols-2 gap-4">
-                  <PriceInput label="MRP" valuePaise={form.mrp} onChangePaise={v => setForm((f: any) => ({...f, mrp: v || 0}))} required helpText="Maximum Retail Price (strikethrough)" />
-                  <PriceInput label="Selling Price" valuePaise={form.sellingPrice} onChangePaise={v => setForm((f: any) => ({...f, sellingPrice: v || 0}))} required helpText="Regular price customers see" />
+                  <PriceInput label="MRP" allowNull={!!product.rawIntake} valuePaise={form.mrp} onChangePaise={v => setForm((f: any) => ({...f, mrp: v || 0}))} required helpText="Maximum Retail Price (strikethrough)" />
+                  <PriceInput label="Selling Price" allowNull={!!product.rawIntake} valuePaise={form.sellingPrice} onChangePaise={v => setForm((f: any) => ({...f, sellingPrice: v || 0}))} required helpText="Regular price customers see" />
                 </div>
                 <div className="grid grid-cols-3 gap-3 mt-3">
                   <div>

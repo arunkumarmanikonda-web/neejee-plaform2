@@ -5,36 +5,45 @@ import { Upload, X, MoveUp, MoveDown, Loader2 } from 'lucide-react';
 
 interface Props {
   captureCategory?: string;
+  compactCapture?: boolean;
   images: string[];
   onChange: (images: string[]) => void;
   folder?: string;
   max?: number;
   label?: string;
   endpoint?: string;
+  onBusyChange?: (busy: boolean) => void;
 }
 
-export function ImageUploader({ captureCategory, images, onChange, folder = 'products', max = 10, label = 'PRODUCT IMAGES', endpoint = '/api/admin/upload' }: Props) {
+export function ImageUploader({ captureCategory, compactCapture, images, onChange, onBusyChange, folder = 'products', max = 10, label = 'PRODUCT IMAGES', endpoint = '/api/admin/upload' }: Props) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const latest = useRef(images);
   latest.current = images;
   const fileRef = useRef<HTMLInputElement>(null);
+  const busy = useRef(false);
+  function setBusy(value: boolean) {
+    busy.current = value;
+    setUploading(value);
+    onBusyChange?.(value);
+  }
 
   async function saveCapture(file: File, previous?: string) {
     if (!previous && latest.current.length >= max) throw new Error('The image gallery is full.');
-    setUploading(true);
+    if (busy.current) throw new Error('Another upload is in progress.');
+    setBusy(true);
     try {
       const url = await uploadShot(file, folder, endpoint);
       const current = latest.current;
       if (previous && current.includes(previous)) onChange(current.map(image => image === previous ? url : image));
       else if (current.length < max) onChange([...current, url]);
       else throw new Error('The gallery filled up. Remove an image and try again.');
-    } finally { setUploading(false); }
+    } finally { setBusy(false); }
   }
 
   const upload = async (files: FileList | File[]) => {
-    if (!files || files.length === 0) return;
-    setError(''); setUploading(true);
+    if (busy.current || !files || files.length === 0) return;
+    setError(''); setBusy(true);
     try {
       const selected = Array.from(files);
       if (selected.length > max-latest.current.length) throw new Error('There is room for '+(max-latest.current.length)+' more photos in this gallery.');
@@ -50,7 +59,7 @@ export function ImageUploader({ captureCategory, images, onChange, folder = 'pro
         }
       }
     } catch (e: any) { setError(e.message); }
-    finally { setUploading(false); if (fileRef.current) fileRef.current.value = ''; }
+    finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   };
 
   const remove = (i: number) => {
@@ -71,6 +80,7 @@ export function ImageUploader({ captureCategory, images, onChange, folder = 'pro
     if (e.dataTransfer.files?.length) upload(e.dataTransfer.files);
   };
 
+  const capture = captureCategory !== undefined && <GuidedCapture category={captureCategory} images={images} max={max} disabled={uploading} onUse={saveCapture} />;
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -78,7 +88,6 @@ export function ImageUploader({ captureCategory, images, onChange, folder = 'pro
         <p className="font-ui text-xs text-mitti">{images.length}/{max}</p>
       </div>
 
-      {captureCategory !== undefined && <GuidedCapture category={captureCategory} images={images} max={max} disabled={uploading} onUse={saveCapture} />}
 
       {/* Image grid */}
       {images.length > 0 && (
@@ -115,7 +124,10 @@ export function ImageUploader({ captureCategory, images, onChange, folder = 'pro
         <div
           onDragOver={e => { e.preventDefault(); e.stopPropagation(); }}
           onDrop={onDrop}
-          onClick={() => fileRef.current?.click()}
+          role="button" tabIndex={uploading ? -1 : 0} aria-disabled={uploading}
+          aria-label="Upload product photos"
+          onKeyDown={e=>{ if (!uploading && (e.key==='Enter' || e.key===' ')) { e.preventDefault(); fileRef.current?.click(); } }}
+          onClick={() => { if (!uploading) fileRef.current?.click(); }}
           className="border-2 border-dashed border-mitti/30 hover:border-madder transition-colors cursor-pointer p-8 text-center bg-beige/50">
           <input
             ref={fileRef}
@@ -139,6 +151,8 @@ export function ImageUploader({ captureCategory, images, onChange, folder = 'pro
           )}
         </div>
       )}
+
+      {compactCapture ? <details><summary className="cursor-pointer font-ui text-sm text-mitti">Photograph this piece with the shot guide</summary>{capture}</details> : capture}
 
       {error && <p className="font-ui text-xs text-madder">{error}</p>}
     </div>

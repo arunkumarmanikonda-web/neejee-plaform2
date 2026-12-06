@@ -1,0 +1,89 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import Module from 'node:module';
+
+const leaf={id:'lamps',slug:'table-lamps',name:'Table lamps',path:'home/lighting/table-lamps'};
+const result={categorySlug:leaf.slug,name:'Blue ceramic table lamp',description:'A glazed blue ceramic lamp with an ivory shade.',
+  poeticLine:'An ivory shade above a blue glazed base.',pieceFacts:{colour:'blue'},variants:[]};
+
+test('photos and notes create a reviewable draft with no commercial or publishing input from the model',async t=>{
+  const photo='https://store.example/products/new/lamp.jpg';
+  const state:{item:any; options:any[]; pages:any[]; jobs:any[]; banner:any; modelCalls:number}=
+    {item:null,options:[],pages:[],jobs:[],banner:null,modelCalls:0};
+  const tx={
+    product:{create:async({data}:any)=>(state.item=data)},
+    category:{findUnique:async()=>leaf},
+    variant:{createMany:async({data}:any)=>{state.options=data;}},
+    cmsPage:{create:async({data}:any)=>{state.pages.push(data);}},
+    aiPhotoJob:{create:async({data}:any)=>{state.jobs.push(data);}},
+    banner:{create:async({data}:any)=>{state.banner=data;}},
+  };
+  const db={...tx, product:{findUnique:async({where}:any)=>where.id===state.item?.id && where.id ? state.item:null,
+    findFirst:async()=>null},category:{findUnique:async()=>leaf,findMany:async()=>[leaf]},$transaction:async(fn:Function)=>fn(tx)};
+  const prototype=Module.prototype as unknown as {require:(id:string)=>any};
+  const original=prototype.require;
+  const mocks:Record<string,unknown>={
+    '@/lib/prisma':{prisma:db},'@/lib/auth':{getSession:async()=>({role:'ADMIN',id:'staff'}),requireRole:()=>true},
+    '@/lib/storage':{storagePathFromPublicUrl:(url:string)=>url===photo ? 'products/new/lamp.jpg':null},
+    '@/lib/ai':{openaiChat:async({messages}:any)=>{
+      state.modelCalls++;
+      assert.equal(messages[0].content[1].image_url.url,photo);
+      assert.match(messages[0].content[0].text,/blue ceramic lamp/i);
+      return {ok:true,json:{...result,mrp:100,sellingPrice:18,inventory:12,sku:'MODEL-SKU',status:'ACTIVE',
+        catalogueImageApproved:true,variants:[{size:null,color:'Blue',inventory:15},{size:null,color:'Blue'},{size:'XL',color:'Red'}]}};
+    }},
+  };
+  t.mock.method(prototype,'require',function(this:Module,id:string){return Object.hasOwn(mocks,id)?mocks[id]:original.call(this,id);});
+  const {POST}=require('../../app/api/admin/products/route');
+  const data={mode:'raw-intake',creationKey:'483665a9-1c24-4aa6-a94c-078e8151b471',notes:'Blue ceramic lamp. Available in Blue.',
+    images:[photo],includeBanner:true,sku:'INJECTED',status:'ACTIVE',sellingPrice:123,mrp:123};
+  const submit=(input:any)=>POST(new Request('https://shop.example/api/admin/products',{method:'POST',body:JSON.stringify(input)}));
+  assert.equal((await submit({...data,images:['https://other.example/x.jpg']})).status,400);
+  const response=await submit(data);
+  assert.equal(response.status,200,JSON.stringify(await response.clone().json()));
+  assert.equal(state.item.status,'DRAFT');assert.equal(state.item.mrp,0);assert.equal(state.item.sellingPrice,0);
+  assert.match(state.item.sku,/^NEE-TAB-/);assert.equal(state.item.images[0],photo);
+  assert.equal(state.item.catalogueImageApproved,false);assert.equal(state.item.seoTitle,result.name);
+  assert.equal(state.item.catalogueStoryBlock,result.poeticLine);assert.equal(state.options.length,1);
+  assert.equal(state.options[0].sku,state.item.sku+'-V01');assert.equal(state.options[0].inventory,0);
+  assert.equal(state.banner.active,false);assert.equal(state.jobs.length,2);
+  assert.ok(state.pages.some(p=>p.status==='DRAFT' && p.sections.notes===data.notes));
+  assert.equal((await submit(data)).status,200);assert.equal(state.modelCalls,1);assert.equal(state.jobs.length,2);
+});
+
+test('each category uses the same draft contract and only recorded variation options survive',async()=>{
+  const {readRawDraft}=await import('../../lib/catalog/raw-product-draft');
+  for(const slug of ['sarees','kurta-sets','jewellery','floor-lamps','pottery','perfumes']){
+    const category={...leaf,slug};
+    const output=readRawDraft({...result,categorySlug:slug,variants:[{size:'M',color:'Indigo'},{size:'XL',color:'Indigo'}]},[category],'Indigo, size M.');
+    assert.equal(output.category.slug,slug);assert.deepEqual(output.variants,[{size:'M',color:'Indigo',images:[]}]);
+    assert.ok(output.copy.seoDesc.length<=160);
+  }
+  const shades=readRawDraft({...result,variants:[{color:'Blue',photoNumbers:[1,3]},{color:'Yellow',photoNumbers:[2,12]}]},
+    [leaf],'Available in Blue and Yellow.',['front','yellow','back']);
+  assert.deepEqual(shades.studioReferences,['front','back']);assert.deepEqual(shades.variants[1].images,['yellow']);
+  assert.deepEqual(readRawDraft({...result,variants:[{size:'M'}]},[leaf],'Maroon lamp').variants,[]);
+  assert.throws(()=>readRawDraft({...result,categorySlug:'invented'},[leaf],''),/category/);
+  assert.throws(()=>readRawDraft({...result,description:''},[leaf],''),/incomplete listing/);
+});
+
+test('a banner job renders wide artwork into its inactive banner without changing the product gallery',async t=>{
+  const {bannerJobId,draftBannerId}=await import('../../lib/catalog/creation-intake');
+  const id='njp_banner', jobId=bannerJobId(id), url='https://store.example/creatives/wide.jpg';
+  let banner:any, variant:any, state='QUEUED';
+  const jobs={updateMany:async()=>({count:1}),update:async({data}:any)=>{state=data.status;},findUnique:async()=>({
+    id:jobId,productId:id,sourceImageUrls:['original'],product:{name:'Ceramic lamp'},strategy:'LAMP_ON_CONSOLE',variantCount:1,
+  })};
+  const tx={aiPhotoJob:jobs,aiPhotoVariant:{createMany:async({data}:any)=>{variant=data[0];}},banner:{updateMany:async(args:any)=>{banner=args;}}};
+  const mocks:Record<string,unknown>={'@/lib/prisma':{prisma:{aiPhotoJob:jobs,$transaction:async(fn:Function)=>fn(tx)}},
+    '@/lib/ai/creative-images':{runCreativeImages:async(req:any)=>{
+      assert.equal(req.aspect,'16:9');assert.deepEqual(req.input.image_urls,['original']);assert.match(req.input.prompt,/negative space/i);
+      return {ok:true,stored:true,data:{images:[{url}]}};
+    }}};
+  const prototype=Module.prototype as unknown as {require:(id:string)=>any};const original=prototype.require;
+  t.mock.method(prototype,'require',function(this:Module,key:string){return Object.hasOwn(mocks,key)?mocks[key]:original.call(this,key);});
+  const {runAiPhotoJob}=require('../../lib/ai-photo-studio/generate');
+  assert.equal((await runAiPhotoJob(jobId)).ok,true);
+  assert.equal(state,'COMPLETED');assert.equal(variant.decision,'PENDING');
+  assert.deepEqual(banner,{where:{id:draftBannerId(id),active:false,image:null},data:{image:url}});
+});

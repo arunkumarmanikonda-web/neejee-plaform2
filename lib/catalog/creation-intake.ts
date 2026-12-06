@@ -18,3 +18,7 @@ export function intakeReferences(images: unknown, getPath: (value: string) => st
 export function reviewedImages(jobId: string, generated: string[], originals: string[]) {
   return jobId.startsWith(intakePrefix) ? Array.from(new Set([...generated, ...originals])) : generated;
 }
+
+export const rawBriefSlug = (id: string) => 'raw-product-brief-'+id;
+export const draftBannerId = (id: string) => 'product-banner-'+id;
+export const bannerJobId = (id: string) => 'intake-banner-'+id;

@@ -12,11 +12,11 @@
 //   - It's significantly better at preserving the reference than text-only
 //   - It still respects aspect ratio + composition prompts
 
-import { reviewedImages } from '@/lib/catalog/creation-intake';
+import { bannerJobId, draftBannerId, intakeJobId, rawBriefSlug, reviewedImages } from '@/lib/catalog/creation-intake';
 import { uploadFile } from '@/lib/storage';
 import { prisma } from '@/lib/prisma';
 import { runCreativeImages } from '@/lib/ai/creative-images';
-import { STRATEGIES, type StrategyKey } from './category-strategies';
+import { STRATEGIES, type StrategyKey, type ScenePreset } from './category-strategies';
 import { buildFullPrompt } from './preserve-prompts';
 import { PHOTO_STUDIO_MODEL } from './model';
 
@@ -98,7 +98,10 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
 
   // Build the list of scenes to generate.
   // Strategy provides N scenes; we use the first `variantCount`.
-  const scenes = strategy.scenes.slice(0, Math.min(job.variantCount, strategy.scenes.length));
+  const isBanner = !!job.productId && job.id === bannerJobId(job.productId);
+  const wideScene: ScenePreset = { sceneType:'hero', sceneNote:'Wide homepage banner', aspectRatio:'16:9',
+    composition:strategy.scenes[0].composition + '. Wide horizontal campaign photograph. Keep the full product in frame on the right, with quiet negative space at left for the shop headline. No lettering, graphics or watermarks.' };
+  const scenes = isBanner ? [wideScene] : strategy.scenes.slice(0, Math.min(job.variantCount, strategy.scenes.length));
   if (job.addScaleShot && strategy.scaleShot) {
     // Replace the last scene with the scale shot if requested
     scenes[scenes.length - 1] = strategy.scaleShot;
@@ -177,6 +180,9 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
   const failed = results.filter(result=>!result.ok);
   const firstError = failed[0]?.error || (failed.length ? 'The provider could not render this scene.' : undefined);
   await prisma.$transaction(async tx => {
+    if (isBanner && job.productId && generated[0]) {
+      await tx.banner.updateMany({where:{id:draftBannerId(job.productId), active:false, image:null}, data:{image:generated[0].url}});
+    }
     if (generated.length) await tx.aiPhotoVariant.createMany({data:generated});
     await tx.aiPhotoJob.update({where:{id:jobId},data:{
       imagePrompt:results[0]?.prompt?.slice(0,4000) || null,
@@ -184,6 +190,14 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
     }});
   });
   return {ok:!!generated.length,variantCount:generated.length,failedCount:failed.length,firstError};
+}
+
+async function originalPhotos(job:{id:string;productId:string | null;sourceImageUrls:string[]}) {
+  if (!job.productId || job.id!==intakeJobId(job.productId)) return job.sourceImageUrls;
+  const brief = await prisma.cmsPage.findUnique({where:{slug:rawBriefSlug(job.productId)},select:{sections:true}});
+  const source = brief?.sections;
+  const originals = source && typeof source==='object' && !Array.isArray(source) ? source.originals : null;
+  return Array.isArray(originals) ? originals.filter((url):url is string=>typeof url==='string') : job.sourceImageUrls;
 }
 
 /**
@@ -211,6 +225,7 @@ export async function reapplyApprovedVariantsToProduct(jobId: string) {
     },
   });
   if (!job) throw new Error('Job not found');
+  if (job.productId && job.id===bannerJobId(job.productId)) throw new Error('Review this creative in Banners.');
   if (!job.productId || !job.product) throw new Error('Job has no product attached');
   const targetProductId = job.productId;
   if (job.variants.length === 0) throw new Error('No APPROVED variants found on this job. Select and apply variants first.');
@@ -228,7 +243,7 @@ export async function reapplyApprovedVariantsToProduct(jobId: string) {
     return 0;
   });
 
-  const newImageUrls = reviewedImages(job.id, sorted.map(v => v.url), job.sourceImageUrls);
+  const newImageUrls = reviewedImages(job.id, sorted.map(v => v.url), await originalPhotos(job));
 
   // Variant-scoped job → write to Variant.images. Otherwise → Product.images.
   if (job.variantId && job.variant) {
@@ -268,6 +283,7 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
     },
   });
   if (!job) throw new Error('Job not found');
+  if (job.productId && job.id===bannerJobId(job.productId)) throw new Error('Review this creative in Banners.');
   if (!job.productId || !job.product) throw new Error('Job has no product attached');
   const targetProductId = job.productId;
 
@@ -279,7 +295,7 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
   approvedVariants.sort((a, b) => (sceneOrder[a.sceneType] ?? 9) - (sceneOrder[b.sceneType] ?? 9));
 
   if (approvedVariants.length !== new Set(approvedVariantIds).size) throw new Error('An image does not belong to this photo job.');
-  const newImageUrls = reviewedImages(job.id, approvedVariants.map(v => v.url), job.sourceImageUrls);
+  const newImageUrls = reviewedImages(job.id, approvedVariants.map(v => v.url), await originalPhotos(job));
 
   await prisma.$transaction(async tx => {
     // Variant-scoped → write to Variant.images. Otherwise → Product.images.
