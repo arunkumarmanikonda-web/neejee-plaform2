@@ -25,7 +25,20 @@ test('assortments adapt to source coverage and editorial feedback',()=>{
 });
 test('review withholds mismatched scenes and prevents an unchecked close-up from becoming the cover',()=>{
   const candidates=[{id:'hero',url:'1',label:'full',sceneType:'hero'},{id:'macro',url:'2',label:'edge',sceneType:'detail'}];
-  const review=parseReview({cover:2,images:[{number:1,verdict:'recommend',reason:'Faithful colour'},{number:2,verdict:'check',reason:'Border changed'}]},candidates);
+  const review=parseReview({cover:2,images:[{number:1,framing:'whole',verdict:'recommend',reason:'Faithful colour'},{number:2,framing:'detail',verdict:'check',reason:'Border changed'}]},candidates);
   assert.equal(review.cover,'hero');assert.equal(review.items[1].verdict,'check');
   assert.throws(()=>parseReview({images:[{number:1,verdict:'recommend'}]},candidates));
+});
+test('cover selection follows the observed framing even when a planned lifestyle view is a close-up',()=>{
+  const candidates=[
+    {id:'pleats',url:'1',label:'Pleats in motion',sceneType:'lifestyle'},
+    {id:'pallu',url:'2',label:'Pallu spread',sceneType:'lifestyle'},
+  ];
+  const images=[
+    {number:1,verdict:'recommend',framing:'detail'},
+    {number:2,verdict:'recommend',framing:'whole'},
+  ];
+  assert.equal(parseReview({cover:1,images},candidates).cover,'pallu');
+  assert.equal(parseReview({cover:null,images},candidates).cover,null);
+  assert.equal(parseReview({cover:1,images:[images[0],{...images[1],framing:'partial'}]},candidates).cover,null);
 });
