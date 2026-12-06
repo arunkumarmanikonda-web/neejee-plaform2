@@ -1,4 +1,6 @@
-import { fittingReferences } from './ai/fitting-references';
+import {readFittingBrief} from './ai/saree-sources';
+import { isSourcePhoto } from './catalog/raw-photo-reference';
+import { fittingReferences,sareeEvidence } from './ai/fitting-references';
 import type { Prisma } from '@prisma/client';
 import { unstable_cache } from 'next/cache';
 import { prisma } from '@/lib/prisma';
@@ -18,12 +20,14 @@ async function garmentFor(key:string, variant:string, study:boolean):Promise<Gar
     return {id:'look-'+s.id,name:s.name,image:s.image,slug:s.id,study:s.id,variant:'study-'+s.id,mirror:true,description:s.detail,colour:s.shade,hex:s.swatch,occasion:editorialLooks.find(x=>x.id===s.id)?.occasion};
   }
   const p=await prisma.product.findFirst({where:{AND:[sareeWhere,{id:key}]},select:{id:true,slug:true,name:true,poeticLine:true,description:true,technique:true,material:true,region:true,craft:true,occasion:true,
-    aiTryOnEligible:true,images:true,cataloguePreferredImage:true,_count:{select:{variants:true}},variants:{where:{inventory:{gt:0}},select:{id:true,color:true,colorHex:true,images:true,material:true}}}});
+    aiTryOnEligible:true,images:true,cataloguePreferredImage:true,_count:{select:{variants:true}},variants:{where:{inventory:{gt:0}},select:{id:true,sku:true,color:true,colorHex:true,images:true,material:true}}}});
   if(!p) return null;
   const v=variant?p.variants.find(x=>x.id===variant):p.variants.length===1?p.variants[0]:null;
   if(!v) return null;
-  const image=fittingReferences(v.images,p.images,p.cataloguePreferredImage,p._count.variants).primary;
-  return {id:p.id,name:p.name,slug:p.slug,variant:v.id,mirror:!!image&&p.aiTryOnEligible,image:image||'',colour:v.color,hex:v.colorHex,description:[p.poeticLine,p.description].filter(Boolean).join(' ').slice(0,500),
+  const pub=fittingReferences(v.images,p.images,p.cataloguePreferredImage,p._count.variants);
+  const image=pub.primary || [...v.images,...(p._count.variants===1?[p.cataloguePreferredImage,...p.images]:[])].find(u=>u&&!isSourcePhoto(u));
+  const ready=!!pub.primary || !!sareeEvidence(await readFittingBrief(p.id),v.sku,p._count.variants,pub).primary;
+  return {id:p.id,name:p.name,slug:p.slug,variant:v.id,mirror:!!image&&ready&&p.aiTryOnEligible,image:image||'',colour:v.color,hex:v.colorHex,description:[p.poeticLine,p.description].filter(Boolean).join(' ').slice(0,500),
     material:v.material||p.material,craft:p.craft,region:p.region,technique:p.technique,occasion:p.occasion};
 }
 const modelOrder=unstable_cache(async (facts:string) => {

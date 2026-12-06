@@ -1,3 +1,7 @@
+import {galleryFamily} from './ai-photo-studio/gallery-plan';
+import {fittingReferences,sareeEvidence} from './ai/fitting-references';
+import {readFittingBrief} from './ai/saree-sources';
+import {isSourcePhoto} from './catalog/raw-photo-reference';
 import { reviewMatches, reviewSizes, studyCartProduct } from './collection-review';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -13,12 +17,12 @@ const publicStock:Prisma.ProductWhereInput={
 };
 const fields={id:true,slug:true,name:true,category:{select:{slug:true,path:true}},material:true,craft:true,region:true,
   images:true,cataloguePreferredImage:true,mrp:true,sellingPrice:true,salePrice:true,saleStartsAt:true,saleEndsAt:true,
-  variants:{orderBy:{id:'asc'},select:{id:true,inventory:true,images:true,color:true,size:true,material:true,sellingPrice:true}},
+  variants:{orderBy:{id:'asc'},select:{id:true,sku:true,inventory:true,images:true,color:true,size:true,material:true,sellingPrice:true}},
 } satisfies Prisma.ProductSelect;
 type Row=Prisma.ProductGetPayload<{select:typeof fields}>;
 type Variant=Row['variants'][number];
 function piece(p:Row,v:Variant):PairPiece {
-  return {id:p.id,slug:p.slug,variant:v.id,name:p.name,image:v.images.find(Boolean)||((p.variants.every(other=>v.color===other.color))?(p.cataloguePreferredImage||p.images.find(Boolean)):'')||'',
+  return {id:p.id,slug:p.slug,variant:v.id,name:p.name,image:[...v.images,...(p.variants.every(other=>v.color===other.color)?[p.cataloguePreferredImage,...p.images]:[])].find(u=>u&&!isSourcePhoto(u))||'',
     price:v.sellingPrice??buildPricing(p).effectivePrice,option:[v.color,v.size,v.material].filter(Boolean).join(' · ')};
 }
 const toneFamilies=[['red','vermilio','wine','maroon','madder'],['blue','indigo','navy'],['green','sage','pistach','olive'],['yellow','turmeric','gold','brass','mustard'],['ivory','cream','pearl','white'],['brown','tan','wood','copper']];
@@ -46,6 +50,12 @@ export async function getPairBoard(key:{product?:string;variant?:string;study?:s
 
   const description=study?study.group:wordsFor([row?.category.path,row?.category.slug,row?.name].join(' '));
   const mode=/(home|room|furniture|decor|lamp|table|rug|carpet|frame|vase|wall|artefact|artifact|lighting)/i.test(description)?'room':'fashion';
+  const saree=galleryFamily(description)==='saree';
+  let fittingReady=true;
+  if(saree && row && variant){
+    const pub=fittingReferences(variant.images,row.images,row.cataloguePreferredImage,row.variants.length);
+    fittingReady=!!pub.primary || !!sareeEvidence(await readFittingBrief(row.id),variant.sku,row.variants.length,pub).primary;
+  }
   const slots=slotsFor(mode,study?study.group:row!.name+' '+row!.category.slug);
   const base={colour:study?.shade||variant?.color||'',craft:row?.craft||null,material:variant?.material||row?.material||null,region:row?.region||null};
   const options:PairBoard['options']={};
@@ -62,5 +72,5 @@ export async function getPairBoard(key:{product?:string;variant?:string;study?:s
   if (study && review) {
     for (const slot of slots) options[slot]=[...(options[slot]||[]),...reviewMatches(study,slot)];
   }
-  return {anchor,mode,slots,options,study:!!study};
+  return {anchor,mode,slots,options,study:!!study,saree,fittingReady};
 }

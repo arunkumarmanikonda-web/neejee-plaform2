@@ -90,7 +90,7 @@ export function PairingRoom({board,initialOptions={},review=false}:{board:PairBo
     }catch(e){setNotice(e instanceof Error?e.message:'Could not add this piece.');}finally{setAdding(false);}
   }
   async function render(){
-    if(lock.current||!consent)return;
+    if(lock.current||!consent||board.fittingReady===false)return;
     const ctl=new AbortController();worker.current=ctl;lock.current=true;setRunning(true);setNotice('');setResult('');
     try{
       const init={signal:ctl.signal,cache:'no-store' as const};
@@ -142,10 +142,11 @@ export function PairingRoom({board,initialOptions={},review=false}:{board:PairBo
         </div>
         <div className={ui.render}><h2>{room?'See it in your room':'See it on you'}</h2>
           <p>{room?'Add a photo of your room to place the pieces in your own space.':'Add a full-length photo to see the outfit on you.'} You can also preview the pairing on its own.</p>
+          {board.fittingReady===false && <p>A full garment photo for this colour is needed before you can try it on.</p>}
           <PhotoInput label={room?'Add my room photo':'Add my photo'} onFile={f=>load(f)}/>
           {draft.background&&<button className={ui.remove} onClick={()=>update(old=>({...old,background:undefined}))}>Remove my photo</button>}
-          <label className={ui.consent}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> <span>I have permission to use these photos and send them to Neejee’s image providers (fal, Replicate or OpenAI) to create this preview.</span></label>
-          <button className={ui.generate} disabled={running||!consent||(!chosen.length&&!draft.background)} onClick={render}>{running?'Creating your preview…':'Create photo preview'} <ArrowRight size={16}/></button>
+          <label className={ui.consent}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> <span>I have permission to use these photos and share them with Neejee’s image-processing partners to create and check my preview.</span></label>
+          <button className={ui.generate} disabled={board.fittingReady===false||running||!consent||(!chosen.length&&!draft.background)} onClick={render}>{running?'Creating your preview…':'Create photo preview'} <ArrowRight size={16}/></button>
         </div>
         <p role="status" aria-live="polite" className={ui.notice}>{notice}</p>
         {(chosen.length>0||draft.background)&&<PhotoLayout background={draft.background} room={room} items={[

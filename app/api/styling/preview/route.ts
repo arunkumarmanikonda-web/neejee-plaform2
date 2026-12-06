@@ -1,3 +1,6 @@
+import {checkedSareeFitting,FittingMismatch,fittingQualityMessage} from '@/lib/ai/saree-fitting';
+import {sareeDrape,fabricInstructions} from '@/lib/ai/fitting-references';
+import {providerSareeReferences} from '@/lib/ai/saree-sources';
 import {createHash,randomBytes} from 'node:crypto';
 import sharp from 'sharp';
 import {after,NextRequest,NextResponse} from 'next/server';
@@ -22,9 +25,9 @@ const slot=z.enum(Object.keys(pairingSlots) as [PairSlot,...PairSlot[]]);
 const schema=z.object({id:z.string().uuid(),product:z.string().max(180).optional(),variant:z.string().max(150).optional(),
   study:z.string().max(100).optional(),background:photo.optional(),consent:z.literal(true),
   layers:z.array(z.object({slot,variant:z.string().max(150).optional(),photo:photo.optional()}).refine(x=>!!x.variant!==!!x.photo)).max(6)});
-type Job={state:string;provider_id:string|null;old:boolean};
+type Job={state:string;failure_code:string|null;provider_id:string|null;old:boolean};
 async function job(ownerHash:string,id:string){
-  const [row]=await prisma.$queryRaw<Job[]>`select state,provider_id,created_at < now()-interval '70 seconds' as old
+  const [row]=await prisma.$queryRaw<Job[]>`select state,provider_id,failure_code,created_at < now()-interval '70 seconds' as old
     from private.guest_style_job where owner_hash=${ownerHash} and id=${id}::uuid and expires_at>now()`;
   return row;
 }
@@ -66,9 +69,17 @@ export async function POST(req:NextRequest){
     if(prior)return json({id:data.id},202);
     const board=await getPairBoard(data,req.cookies.get(reviewCookie)?.value==='1');
     if(!board?.anchor.image)return json({error:'This piece is no longer available for styling.'},409);
+    if(board.fittingReady===false)return json({error:'A full garment photo for this colour is needed before you can try it on.'},422);
+    const evidence=board.saree && !board.study ? await providerSareeReferences(board.anchor.id,board.anchor.variant,req.url) : null;
+    if(board.saree && !board.study && !evidence)return json({error:'A full garment photo is needed for this fitting.'},422);
+    const fabric=evidence?.details || [];
     const refs:string[]=[];const labels:string[]=[];
     if(data.background){refs.push(await cleanPhoto(data.background));labels.push(board.mode==='room'?'the customer’s room. Preserve its architecture and other furniture':'the customer. Preserve their identity, complexion, body proportions and pose');}
-    refs.push(publicImage(board.anchor.image));labels.push('the exact main piece, '+board.anchor.name+'. Preserve colour, material, pattern, borders and silhouette');
+    refs.push(evidence?.primary || publicImage(board.anchor.image));labels.push('the exact main piece, '+board.anchor.name+'. Preserve colour, material, pattern, borders and silhouette');
+    const directions=fabricInstructions(fabric,refs.length+1);
+    for(const [i,detail] of fabric.entries()){
+      refs.push(detail.image);labels.push(directions[i].replace(/^Image [0-9]+ is /,''));
+    }
     for(const layer of data.layers){
       if(!board.slots.includes(layer.slot))return json({error:'These pieces cannot be paired here.'},400);
       const item=board.options[layer.slot]?.find(x=>x.variant===layer.variant);
@@ -90,7 +101,20 @@ export async function POST(req:NextRequest){
     if(reserved==='limited')return json({error:'Today’s photo preview limit has been reached. You can keep styling or check out.'},429);
     if(reserved==='existing')return json({id:data.id},202);
     const scene=board.mode==='room'?(data.background?'Place the selected pieces in the supplied room in plausible positions.':'Make a realistic Indian interior vignette around the main piece.'):(data.background?'Dress the person in the main piece and selected accessories.':'Show the main garment and selected accessories worn together in a realistic editorial fitting.');
-    const prompt=scene+' '+labels.map((s,i)=>'Image '+(i+1)+' is '+s+'.').join(' ')+' Match light and scale. Keep the main piece and pairings visible. Do not add text, new products or a collage border.';
+    const prompt=scene+' '+(board.saree?sareeDrape+' ':'')+labels.map((s,i)=>'Image '+(i+1)+' is '+s+'.').join(' ')+' Match light and scale. Keep the main piece and pairings visible. Do not add text, new products or a collage border.';
+    if(board.saree && data.background){
+      await prisma.$executeRaw`update private.guest_style_job set state='queued',provider_id='checked-fitting' where owner_hash=${identity} and id=${data.id}::uuid`;
+      after(async ()=>{
+        try{
+          const jpg=await checkedSareeFitting(prompt,refs,fabric.length);
+          await prisma.$executeRaw`update private.guest_style_job set result_jpeg=${jpg} where owner_hash=${identity} and id=${data.id}::uuid and expires_at>now()`;
+        }catch(e){
+          const code=e instanceof FittingMismatch?'fitting_mismatch':'fitting_unavailable';
+          await prisma.$executeRaw`update private.guest_style_job set state='failed',failure_code=${code} where owner_hash=${identity} and id=${data.id}::uuid`;
+        }
+      });
+      return json({id:data.id},202);
+    }
     try{
       const providerId=await startGuestRender(prompt,refs);
       await prisma.$executeRaw`update private.guest_style_job set state='queued',provider_id=${providerId} where owner_hash=${identity} and id=${data.id}::uuid`;
@@ -115,9 +139,10 @@ export async function GET(req:NextRequest) {
   if(!identity||!z.string().uuid().safeParse(id).success)return json({error:'Preview unavailable.'},404);
   try{
     const row=await job(identity,id!);if(!row)return json({error:'This preview has expired.'},404);
+    if(row.state==='failed' && row.failure_code==='fitting_mismatch')return json({error:fittingQualityMessage},422);
     if(row.state==='failed'||(row.state==='pending'&&row.old))return json({error:'The preview could not be completed.'},502);
     if(!row.provider_id)return json({pending:true},202);
-    if(row.provider_id==='openai-edit'){
+    if(row.provider_id==='openai-edit'||row.provider_id==='checked-fitting'){
       const [result]=await prisma.$queryRaw<{image:Uint8Array|null;stale:boolean}[]>`select result_jpeg as image,created_at < now()-interval '4 minutes' as stale from private.guest_style_job where owner_hash=${identity} and id=${id}::uuid and expires_at>now()`;
       if(result?.image)return new Response(new Uint8Array(result.image),{headers:{...headers,'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff'}});
       if(!result||result.stale)return json({error:'The render took too long. You can use the photo arrangement instead.'},504);

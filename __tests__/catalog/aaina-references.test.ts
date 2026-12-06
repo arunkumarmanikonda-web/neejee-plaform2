@@ -37,3 +37,30 @@ test('live styling drops sample items but preserves chosen SKU ids and empty slo
   assert.deepEqual(stockStyling({look:'surkh',shoe:'jutti-gold',jewel:'sku-123',blouse:'none'}),
     {look:'surkh',shoe:'none',jewel:'sku-123',blouse:'none'});
 });
+
+import { sareeDrape, sareeEvidence } from '../../lib/ai/fitting-references';
+import { matchesSaree } from '../../lib/ai/saree-fitting';
+test('the approved running-edge close-up is never submitted as the entire saree',()=>{
+  const close='/catalogue/chanderi/copper-gold-running-border.webp';
+  const pub=fittingReferences([], [close],close,1);
+  assert.equal(pub.primary,null);
+  const raw=(id:string)=>'/api/admin/raw-photos/products/new/abc-neejee-shot-saree-'+id+'.jpg';
+  const brief={originals:['body','blouse','pallu','border'].map(raw),features:[
+    {url:raw('blouse'),label:'Colour',note:'Use the muted copper-gold colour.'},
+    {url:raw('pallu'),label:'Border or edge',note:'The running border, not the free end.'}
+  ]};
+  const refs=sareeEvidence(brief,'sku',1,pub);
+  assert.equal(refs.primary,raw('body'));
+  assert.deepEqual(refs.details.map(d=>[d.role,d.image]),[['colour',raw('blouse')],['border',raw('pallu')]]);
+  assert.equal(sareeEvidence(brief,'another-colour',2,pub).primary,null);
+  assert.equal(sareeEvidence({...brief,variantSources:{blue:brief.originals}},'blue',2,pub).primary,raw('body'));
+  assert.equal(sareeEvidence({originals:[raw('pallu'),raw('blouse')]},'sku',1,pub).primary,null);
+  assert.match(sareeDrape,/diagonally across the torso and over the shoulder/);
+});
+test('a lap overlay, altered colour, changed border or incomplete visual review cannot pass',()=>{
+  const ok={samePersonAndPose:true,blouseAndShoulderDrape:true,continuousDrape:true,matchesBodyColour:true,matchesRunningBorder:true};
+  assert.equal(matchesSaree(ok),true);
+  Object.keys(ok).forEach(k=>assert.equal(matchesSaree({...ok,[k]:false}),false));
+  assert.equal(matchesSaree({}),false);
+  assert.equal(matchesSaree(null),false);
+});

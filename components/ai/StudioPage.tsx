@@ -25,7 +25,7 @@ export async function StudioPage({mode,query}:{mode:StudioMode;query:StudioQuery
   const review = !selectedKey && !!requestedStyle && await isCollectionPreview();
   const styling=selectedKey && requestedStyle ? stockStyling(requestedStyle) : review ? requestedStyle : null;
   const study=styling && review ? getEditorialPiece(styling) : null;
-  const selected=study || (selectedKey ? shelf.pieces.find(p=>p.id===selectedKey||p.slug===selectedKey) || await findStudioPiece(mode,selectedKey) : null);
+  const selected=study || (selectedKey ? await findStudioPiece(mode,selectedKey) : null);
   const accessories=styling?await getStyleAccessories([styling.shoe,styling.jewel,styling.blouse||'none'],true):[];
   const unavailable=!!(styling && !allAccessoriesPresent(styling,accessories)) || !!(selectedKey && query.variant && selected && !selected.variants.some(v=>v.id===query.variant));
   const session=selected ? await getSession() : null;
