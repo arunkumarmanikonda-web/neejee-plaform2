@@ -8,6 +8,7 @@ const result={categorySlug:leaf.slug,name:'Blue ceramic table lamp',description:
 
 test('photos and notes create a reviewable draft with no commercial or publishing input from the model',async t=>{
   const photo='https://store.example/products/new/lamp.jpg';
+  let offline = false;
   const state:{item:any; options:any[]; pages:any[]; jobs:any[]; banner:any; modelCalls:number}=
     {item:null,options:[],pages:[],jobs:[],banner:null,modelCalls:0};
   const tx={
@@ -24,10 +25,12 @@ test('photos and notes create a reviewable draft with no commercial or publishin
   const original=prototype.require;
   const mocks:Record<string,unknown>={
     '@/lib/prisma':{prisma:db},'@/lib/auth':{getSession:async()=>({role:'ADMIN',id:'staff'}),requireRole:()=>true},
+    '@/lib/catalog/draft-photo-input':{draftPhotoInputs:async(urls:string[])=>urls.map(()=>'data:image/jpeg;base64,dGVzdA==')},
     '@/lib/storage':{storagePathFromPublicUrl:(url:string)=>url===photo ? 'products/new/lamp.jpg':null},
     '@/lib/ai':{openaiChat:async({messages}:any)=>{
       state.modelCalls++;
-      assert.equal(messages[0].content[1].image_url.url,photo);
+      if (offline) return {ok:false,errorCode:'timeout'};
+      assert.equal(messages[0].content[1].image_url.url,'data:image/jpeg;base64,dGVzdA==');
       assert.match(messages[0].content[0].text,/blue ceramic lamp/i);
       return {ok:true,json:{...result,mrp:100,sellingPrice:18,inventory:12,sku:'MODEL-SKU',status:'ACTIVE',
         catalogueImageApproved:true,variants:[{size:null,color:'Blue',inventory:15},{size:null,color:'Blue'},{size:'XL',color:'Red'}]}};
@@ -49,6 +52,23 @@ test('photos and notes create a reviewable draft with no commercial or publishin
   assert.equal(state.banner.active,false);assert.equal(state.jobs.length,2);
   assert.ok(state.pages.some(p=>p.status==='DRAFT' && p.sections.notes===data.notes));
   assert.equal((await submit(data)).status,200);assert.equal(state.modelCalls,1);assert.equal(state.jobs.length,2);
+
+  const { restoredDraftId }=require('../../lib/catalog/creation-intake');
+  state.item.id=restoredDraftId(data.images,data.notes);
+  assert.equal((await (await submit({...data,includeBanner:false})).json()).product.id,state.item.id);
+  assert.equal(state.modelCalls,1);
+
+  offline=true;
+  const {draftFromOriginals}=require('../../lib/catalog/raw-product-draft');
+  const chanderi={id:'chanderi',name:'Chanderi',slug:'women-sarees-chanderi',path:'Women/Sarees/Chanderi'};
+  const notes='Linens tissue silk saree from chanderi. Supplier cost 100.';
+  const fallback=await draftFromOriginals(notes,[photo],[leaf,chanderi]);
+  assert.equal(fallback.copySource,'notes');
+  assert.equal(fallback.category.id,'chanderi');
+  assert.deepEqual(fallback.studioReferences,[photo]);
+  assert.doesNotMatch(JSON.stringify(fallback.copy),/supplier|100/i);
+  await assert.rejects(draftFromOriginals(notes,[photo],[chanderi],{allowNotesDraft:false}),/photos are saved/);
+  await assert.rejects(draftFromOriginals('Supplier cost 100',[photo],[leaf,chanderi]),/Choose a catalogue category/);
 });
 
 test('each category uses the same draft contract and only recorded variation options survive',async()=>{

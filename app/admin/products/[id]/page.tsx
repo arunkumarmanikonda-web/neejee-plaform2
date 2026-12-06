@@ -1,4 +1,5 @@
 'use client';
+import { copyFields } from '@/lib/catalog/raw-copy-fields';
 import { PieceNotesEditor } from '@/components/admin/PieceNotesEditor';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -128,6 +129,39 @@ export default function AdminProductEdit() {
   };
 
   useEffect(() => { if (productId) load(); }, [productId]);
+
+  const [retryingCopy,setRetryingCopy]=useState(false);
+  async function retryRawCopy() {
+    setRetryingCopy(true);
+    setError('');
+    try {
+      const response=await fetch('/api/admin/products/'+encodeURIComponent(product.id)+'/retry-raw-copy',{method:'POST'});
+      if (!response.ok) throw Error('Could not start the writing check. Refresh the editor to see the latest draft.');
+      // Preserve unsaved edits; the editor can explicitly load the suggestion after review.
+      const read=await fetch('/api/admin/products/'+encodeURIComponent(product.id),{cache:'no-store'});
+      if (!read.ok) throw Error('The request finished. Reopen the draft to see its current status.');
+      const data=await read.json();
+      setProduct(data.product);
+      const source=data.product.rawIntake;
+      if (source?.copySource === 'ai') {
+        setForm((current: any) => {
+          const next = { ...current };
+          for (const field of Object.keys(copyFields)) {
+            if ((current[field] ?? '') === (product[field] ?? '')) next[field] = data.product[field] ?? '';
+          }
+          return next;
+        });
+        setSuccess('AI copy is ready. Review the listing card, product text and SEO.');
+      } else if (source?.suggestedCopy) {
+        setSuccess('Suggested text is ready to review alongside your changes.');
+      } else if (source?.copyAttempt === 'failed') {
+        setError('The writing service could not finish. Your photos and notes are saved in this draft.');
+      } else {
+        setSuccess('AI is preparing the copy. Reopen this draft in a moment to review it.');
+      }
+    } catch(e) { setError(e instanceof Error ? e.message : 'Could not reach the writing service.'); }
+    finally {setRetryingCopy(false);}
+  }
 
   const save = async () => {
     setSaving(true); setError(''); setSuccess('');
@@ -366,6 +400,13 @@ export default function AdminProductEdit() {
       <div className="madder-divider mt-4"></div>
       {product.rawIntake && <section className="mt-4 p-4 border border-mitti/20 bg-ivory">
         <h2 className="font-display text-xl">{product.status==='DRAFT' ? 'Review product draft' : 'Original product brief'}</h2>
+        {product.status==='DRAFT' && ['notes','recovered'].includes(product.rawIntake.copySource) && <div className="my-3 font-ui text-sm" role="status">
+          <p>{product.rawIntake.copyAttempt==='failed' ? 'The AI writing attempt did not finish. Your original photos and notes are saved.' :
+            product.rawIntake.copyAttempt==='running' || product.rawIntake.copyAttempt==='queued' ? 'AI is preparing copy from your saved photographs.' :
+            'Your photographs and notes are saved. You can generate the listing copy from these originals.'}</p>
+          {product.rawIntake.suggestedCopy ? <button type="button" className="btn-outline mt-2" onClick={()=>{setForm((f:any)=>({...f,...product.rawIntake.suggestedCopy}));setSuccess('Suggested text loaded. Review the fields and save your changes.');}}>Load suggested text for review</button> :
+          <button type="button" className="btn-outline mt-2" disabled={retryingCopy} onClick={retryRawCopy}>{retryingCopy ? 'Reading photographs…' : 'Generate copy from saved photos'}</button>}
+        </div>}
         <details className="mt-2 font-ui text-sm"><summary className="cursor-pointer">Raw notes and photographs</summary>
           <p className="whitespace-pre-wrap my-2">{product.rawIntake.notes}</p>
           <div className="flex flex-wrap gap-2">{product.rawIntake.originals?.map((url:string)=><a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Original product photograph" className="w-16 h-16 object-contain"/></a>)}</div>

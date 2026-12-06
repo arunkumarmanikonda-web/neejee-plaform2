@@ -1,5 +1,6 @@
+import { intakeCategories } from '@/lib/catalog/intake-categories';
 import { draftFromOriginals, IntakeError } from '@/lib/catalog/raw-product-draft';
-import { bannerJobId, draftBannerId, rawBriefSlug, creationProductId, intakeJobId, intakeReferences } from '@/lib/catalog/creation-intake';
+import { bannerJobId, draftBannerId, rawBriefSlug, restoredDraftId, creationProductId, intakeJobId, intakeReferences } from '@/lib/catalog/creation-intake';
 import { storagePathFromPublicUrl } from '@/lib/storage';
 import { detectStrategy } from '@/lib/ai-photo-studio/category-strategies';
 import { authorNewProduct, saveCreationFacts } from '@/lib/catalog/narrative-service';
@@ -9,7 +10,7 @@ import { getSession, requireRole } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-export const maxDuration = 90;
+export const maxDuration = 150;
 
 const CANONICAL_STOCK_VISIBILITY = [
   'IN_STOCK_ONLY',
@@ -409,10 +410,11 @@ export async function POST(request: Request) {
       notes = typeof body.notes === 'string' ? body.notes.trim() : '';
       if (!productId || !originals.length || originals.length !== body.images?.length || !notes || notes.length > 6000)
         return NextResponse.json({error:'Upload 1–10 product photos and enter up to 6,000 characters of product notes.'},{status:400});
+      const restored=await prisma.product.findUnique({where:{id:restoredDraftId(originals,notes)}});
+      if (restored?.status==='DRAFT' && (!body.categoryId || body.categoryId===restored.categoryId) && body.includeBanner!==true)
+        return NextResponse.json({success:true,product:restored});
       includeBanner = body.includeBanner === true;
-      const leaves = await prisma.category.findMany({where:{active:true,hidden:false,children:{none:{active:true,hidden:false}},
-        ...(typeof body.categoryId === 'string' && body.categoryId ? {id:body.categoryId} : {})},
-        select:{id:true,name:true,slug:true,path:true},orderBy:{slug:'asc'}});
+      const leaves = await intakeCategories(typeof body.categoryId === 'string' ? body.categoryId : undefined);
       intake = await draftFromOriginals(notes, originals, leaves);
       // Commercial fields and publication decisions come exclusively from subsequent admin edits.
       body = {...intake.copy, categoryId:intake.category.id, pieceFacts:intake.pieceFacts, images:originals,
@@ -475,7 +477,7 @@ export async function POST(request: Request) {
             await tx.variant.createMany({data:options.map((option,i)=>({...option, productId:item.id,
               sku:item.sku+'-V'+String(i+1).padStart(2,'0'), inventory:0}))});
             await tx.cmsPage.create({data:{slug:rawBriefSlug(item.id),title:'Product intake · '+item.sku,
-              pageType:'product-intake',template:'SYSTEM_JSON',status:'DRAFT',sections:{notes,originals:refs,includeBanner}}});
+              pageType:'product-intake',template:'SYSTEM_JSON',status:'DRAFT',sections:{notes,originals:refs,includeBanner,copySource:intake.copySource}}});
             if (includeBanner) {
               await tx.banner.create({data:{id:draftBannerId(item.id),position:'hero',title:item.name,subtitle:item.poeticLine,
                 ctaText:'View piece',ctaUrl:'/products/'+item.slug,linkProductId:item.id,active:false}});

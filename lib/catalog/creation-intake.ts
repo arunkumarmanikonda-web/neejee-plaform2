@@ -22,3 +22,8 @@ export function reviewedImages(jobId: string, generated: string[], originals: st
 export const rawBriefSlug = (id: string) => 'raw-product-brief-'+id;
 export const draftBannerId = (id: string) => 'product-banner-'+id;
 export const bannerJobId = (id: string) => 'intake-banner-'+id;
+
+/** A one-off restored draft can also be resumed by retrying the exact original form. */
+export function restoredDraftId(originals:string[], notes:string) {
+  return 'njp_restored_'+createHash('sha256').update(JSON.stringify([originals,notes.trim()])).digest('hex').slice(0,28);
+}
