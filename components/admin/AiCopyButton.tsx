@@ -6,6 +6,7 @@ import { Sparkles, Loader2 } from 'lucide-react';
 
 interface Props {
   field:
+    | 'pieceFacts'
     | 'poeticLine'
     | 'description'
     | 'story'
@@ -56,7 +57,10 @@ export function AiCopyButton({ field, brief, onApply, label = 'DRAFT WITH AI' }:
         setError('AI is being prepared. Add OPENAI_API_KEY to activate.');
         return;
       }
-      if (field === 'seo') {
+      if (field === 'pieceFacts') {
+        if (!Object.keys(j.pieceFacts || {}).length) {setError('Add a colour, construction detail or raw product photo to the brief.');return;}
+        onApply({pieceFacts:j.pieceFacts});
+      } else if (field === 'seo') {
         onApply({ seoTitle: j.seoTitle, seoDesc: j.seoDesc });
       } else {
         if (!j.text?.trim()) {setError('Add a product detail or a feature photo to draft this field.');return;}

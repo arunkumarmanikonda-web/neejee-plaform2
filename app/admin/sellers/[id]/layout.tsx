@@ -1,3 +1,4 @@
+import SellerCommercialLifecycleDock from '@/components/admin/SellerCommercialLifecycleDock';
 import Link from 'next/link';
 
 export default async function AdminSellerLayout(
@@ -23,6 +24,7 @@ export default async function AdminSellerLayout(
         </Link>
       </div>
       {children}
+      <SellerCommercialLifecycleDock />
     </div>
   );
 }

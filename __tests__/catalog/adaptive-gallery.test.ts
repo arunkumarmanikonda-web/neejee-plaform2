@@ -42,3 +42,12 @@ test('cover selection follows the observed framing even when a planned lifestyle
   assert.equal(parseReview({cover:null,images},candidates).cover,null);
   assert.equal(parseReview({cover:1,images:[images[0],{...images[1],framing:'partial'}]},candidates).cover,null);
 });
+test('assigned colour and running border apply to every shot and override the pallu upload slot',()=>{
+  const urls=['product-body.jpg','product-pallu.jpg','edge.jpg','product-blouse.jpg'];
+  const anchors=readFeaturePhotos([{url:urls[3],label:'Colour',note:'Deep muted copper'},
+    {url:urls[1],label:'Border or edge',note:'Runs lengthwise'}],urls);
+  const plan=buildGallery({version:1,family:'saree',features:anchors,direction},'SAREE_ON_MODEL',urls,8);
+  assert.equal(plan.length,8);
+  assert.ok(plan.some(view=>view.label==='Running border along the drape'));
+  assert.ok(plan.every(view=>view.composition.includes('Reference '+(view.refs.indexOf(urls[3])+1)+' (Colour)') && view.composition.includes('Runs lengthwise')));
+});

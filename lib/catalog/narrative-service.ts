@@ -83,3 +83,30 @@ export async function listingEvidence(input:Input):Promise<Input> {
   const suggestions=raw.suggestedCopy && typeof raw.suggestedCopy==='object' && !Array.isArray(raw.suggestedCopy) ? raw.suggestedCopy : {};
   return {...input,...Object.fromEntries(Object.entries(suggestions).filter(([key,v])=>value(v) && !value(input[key]))),notes:value(raw.notes),pieceFacts:mergePieceFacts(raw.suggestedPieceFacts,saved,input.pieceFacts)};
 }
+
+/** Reuse the reviewed observations from intake. Legacy records can draft from their private originals. */
+export async function draftPieceDetails(input:Input) {
+  const evidence=await listingEvidence(input);
+  const known=readPieceFacts(evidence.pieceFacts);
+  const vetted=readNarrativeEvidence(evidence);
+  const facts=mergePieceFacts({colour:vetted.colour,border:vetted.border,pallu:vetted.pallu,motif:vetted.motif,contents:vetted.contents},known);
+  const id=value(input.productId);
+  if (!id || !aiTextConfigured()) return facts;
+  const page=await prisma.cmsPage.findUnique({where:{slug:rawBriefSlug(id)},select:{sections:true}});
+  const brief=page?.sections as {originals?:unknown;features?:unknown;notes?:string}|undefined;
+  const originals=Array.isArray(brief?.originals)?brief.originals.filter((v):v is string=>typeof v==='string' && v.startsWith('/api/admin/raw-photos/')):[];
+  const {readFeaturePhotos,referenceDirections}=await import('@/lib/ai-photo-studio/gallery-plan');
+  const features=readFeaturePhotos(brief?.features,originals);
+  const refs=[...new Set([...features.map(f=>f.url),...originals])].slice(0,8);
+  if (!refs.length && !value(evidence.description) && !value(brief?.notes)) return facts;
+  try {
+    const {draftPhotoInputs}=await import('./draft-photo-input');
+    const {groundedRawFacts}=await import('./ground-raw-copy');
+    const {pieceFields}=await import('./piece-notes');
+    const previews=refs.length?await draftPhotoInputs(refs):[];
+    const notes=[value(brief?.notes),value(evidence.description),value(evidence.material)].join('. ');
+    const reply=await openaiChat({system:'Draft physical product details for shoppers. Return a flat JSON object using only '+Object.keys(pieceFields).join(', ')+'. Respect merchant colour and border corrections and explicit reference assignments. Describe only confirmed or clearly visible features, with one concise phrase per field. Omit unknowns, unconfirmed contents, composition, size and care, and all references to photos or notes.',
+      messages:[{role:'user',content:[{type:'text',text:JSON.stringify({notes,known:facts,references:referenceDirections(refs,features)})},...previews.map(url=>({type:'image_url' as const,image_url:{url,detail:'high' as const}}))]}],temperature:.2,jsonMode:true,timeoutMs:14500});
+    return reply.ok ? mergePieceFacts(groundedRawFacts(readPieceFacts(reply.json),notes),facts) : facts;
+  } catch { return facts; }
+}

@@ -62,15 +62,18 @@ export async function readEdit(edit:Edit,requestedPage:number,colour = '',sort =
     filters.push({OR:words.flatMap(word=>fields.map(field=>({[field]:{contains:word,mode:'insensitive'}})))});
   }
   const where:Prisma.ProductWhereInput={AND:filters};
-  const [total,filtered,variants]=await Promise.all([
+  const ordered: Prisma.ProductOrderByWithRelationInput[] = sort === 'name' ? [{name:'asc'},{id:'asc'}] : sort === 'newest' ? [{createdAt:'desc'},{id:'asc'}] : order;
+  const requested = Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage)) : 1;
+  const getPage = (page:number) => prisma.product.findMany({where,select:pick,orderBy:ordered,skip:(page-1)*12,take:12});
+  const [total,filtered,variants,firstPage]=await Promise.all([
     prisma.product.count({where:base}),
     filters.length>1 ? prisma.product.count({where}) : null,
     prisma.variant.findMany({where:{product:base,color:{not:null}},select:{color:true},distinct:['color'],orderBy:{color:'asc'}}),
+    requested === 1 ? getPage(1) : null,
   ]);
   const matches=filtered ?? total;
   const pages = Math.max(1, Math.ceil(matches/12));
-  const page = Math.min(pages, Math.max(1, Number.isFinite(requestedPage) ? Math.floor(requestedPage) : 1));
-  const ordered: Prisma.ProductOrderByWithRelationInput[] = sort === 'name' ? [{name:'asc'},{id:'asc'}] : sort === 'newest' ? [{createdAt:'desc'},{id:'asc'}] : order;
-  const rows = matches ? await prisma.product.findMany({where,select:pick,orderBy:ordered,skip:(page-1)*12,take:12}) : [];
+  const page = Math.min(pages, requested);
+  const rows = firstPage ?? (matches ? await getPage(page) : []);
   return {pieces:rows.map(card),page,pages,total,matches,colours:variants.flatMap(v=>v.color?[v.color]:[])};
 }
