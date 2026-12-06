@@ -99,7 +99,13 @@ export async function POST(req: Request) {
     return reply(await companionReply(message,history,language,intent,req,undefined,req.signal,stylingChat?.reply));
   }
   const currentPiece=typeof body.piece==='string' && /^[\w-]{1,160}$/.test(body.piece) ? body.piece : undefined;
-  const chat = async (fallback:PitariReply) => reply(await converse(message,history,fallback,req,currentPiece,language).catch(()=>fallback));
+  const chat = async (fallback:PitariReply) => {
+    const answer=(onText?:(delta:string)=>void,signal=req.signal)=>converse(message,history,fallback,req,currentPiece,language,onText,signal).catch(()=>fallback);
+    if (!req.headers.get('accept')?.includes(sakhiStreamType)) return reply(await answer());
+    return new Response(streamCompanion((show,signal)=>answer(show,AbortSignal.any([req.signal,signal]))),{
+      headers:{'Content-Type':sakhiStreamType+'; charset=utf-8','Cache-Control':'private, no-store, no-transform',Vary:'Accept, Cookie'},
+    });
+  };
   if (/^(?:thanks|thank you|shukriya|dhanyavaad|धन्यवाद)[!. ]*$/i.test(q)) return publicReply({text:'You’re very welcome. I’m here if you want a second opinion on a piece.',links:[]});
   const help=shopHelp(q);
   if (help) return publicReply(help);
