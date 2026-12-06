@@ -24,11 +24,7 @@ type CategorySummary = {
   breadcrumbSlugs?: string[];
 };
 
-type RedirectResponse = {
-  found?: boolean;
-  toSlug?: string;
-  permanent?: boolean;
-};
+
 
 type PaginationState = {
   page: number;
@@ -208,15 +204,6 @@ function PLPInner() {
 
       setLoading(true);
       try {
-        const redirectRes = await fetch(`/api/categories/redirect?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' });
-        if (redirectRes.ok) {
-          const redirectData: RedirectResponse = await redirectRes.json();
-          if (redirectData?.found && redirectData?.toSlug && redirectData.toSlug !== slug) {
-            router.replace(`/categories/${redirectData.toSlug}`);
-            return;
-          }
-        }
-
         const productsQs = new URLSearchParams();
         const facetsQs = new URLSearchParams();
         productsQs.set('category', slug);

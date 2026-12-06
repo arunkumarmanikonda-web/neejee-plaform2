@@ -1,3 +1,6 @@
+import { notesPageType, notesTemplate, notesSlug, readPieceFacts } from '@/lib/catalog/piece-notes';
+import { editorSuggestions } from '@/lib/catalog/listing-editorial';
+import { saveReviewedFacts } from '@/lib/catalog/reviewed-facts';
 import {validStockQuantity} from '@/lib/catalog/variant-stock';
 import { revalidatePath } from 'next/cache';
 import {isSourcePhoto} from '@/lib/catalog/raw-photo-reference';
@@ -62,7 +65,7 @@ function sanitizeSlug(input: string): string {
   return input
     .toLowerCase()
     .trim()
-    .replace(/[^\w\s-]/g, '')
+    .normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
     .replace(/[\s_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
@@ -153,9 +156,16 @@ export async function GET(_request: Request, props: { params: Promise<{ id: stri
       );
     }
 
-    const source = product.id.startsWith('njp_') ? await prisma.cmsPage.findUnique({where:{slug:rawBriefSlug(product.id)},select:{sections:true}}) : null;
+    const pages = await prisma.cmsPage.findMany({
+      where:{ slug:{in:[rawBriefSlug(product.id),notesSlug(product.id)]} },
+      select:{slug:true,pageType:true,template:true,sections:true,updatedAt:true},
+    });
+    const source=pages.find(page=>page.slug===rawBriefSlug(product.id));
+    const note=pages.find(page=>page.slug===notesSlug(product.id) && page.pageType===notesPageType && page.template===notesTemplate);
+    const pieceFacts=readPieceFacts(note?.sections);
+    const suggestions=editorSuggestions({...product,categoryName:product.category?.name,categoryPath:product.category?.path},source?.sections,pieceFacts);
     return NextResponse.json({
-      product: {...normalizeProductForAdmin(product), rawIntake:source?.sections ?? null},
+      product: {...normalizeProductForAdmin(product), pieceFacts,pieceNotesVersion:note?.updatedAt.toISOString() ?? null,suggestions,rawIntake:source?.sections ?? null},
       readModel: {
         stockVisibility: CANONICAL_STOCK_VISIBILITY,
       },
@@ -385,7 +395,13 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     if (openingStock.some((v:any)=>!v || typeof v.id!=='string' || !validStockQuantity(v.quantity) || !validStockQuantity(v.previous))) {
       return NextResponse.json({error:'Enter non-negative whole numbers for opening stock.'},{status:400});
     }
+    const hasFacts=body.pieceFacts!==undefined;
+    if (hasFacts && (!body.pieceFacts || typeof body.pieceFacts!=='object' || Array.isArray(body.pieceFacts) ||
+       !(body.pieceNotesVersion===null || typeof body.pieceNotesVersion==='string' && Number.isFinite(Date.parse(body.pieceNotesVersion))))) {
+      return NextResponse.json({error:'Refresh the product before saving the close-up details.'},{status:400});
+    }
     const updated=publishing ? await prisma.$transaction(async tx=>{
+      if (hasFacts) await saveReviewedFacts(tx,existing.id,body.pieceFacts,body.pieceNotesVersion,user!);
       for (const entry of openingStock) {
         const change=await tx.variant.updateMany({where:{id:entry.id,productId:existing.id,inventory:Number(entry.previous)},data:{inventory:Number(entry.quantity)}});
         if (!change.count) throw new Error('Stock changed while you reviewed this draft. Refresh before publishing.');
@@ -397,7 +413,10 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       if (!saved.count) throw new Error('This draft changed while you reviewed it. Refresh before publishing.');
       if (selections.length) await applyApprovedVariantsToProduct(intakeJobId(existing.id),selections,user!.id,tx);
       return tx.product.findUniqueOrThrow({where:{id:existing.id},include});
-    },{timeout:45000}) : await prisma.product.update({where:{id:existing.id},data,include});
+    },{timeout:45000}) : hasFacts ? await prisma.$transaction(async tx=>{
+      await saveReviewedFacts(tx,existing.id,body.pieceFacts,body.pieceNotesVersion,user!);
+      return tx.product.update({where:{id:existing.id},data,include});
+    }) : await prisma.product.update({where:{id:existing.id},data,include});
 
     if (publishing) {
       revalidatePath('/');
@@ -413,6 +432,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       },
     });
   } catch (e: any) {
+    if (e?.message==='Piece notes changed') return NextResponse.json({error:'Another editor saved these details. Reload the product before saving.'},{status:409});
     const message =
       e?.code === 'P2002'
         ? 'SKU or slug already exists'

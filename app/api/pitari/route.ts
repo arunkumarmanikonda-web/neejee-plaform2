@@ -117,8 +117,11 @@ export async function POST(req: Request) {
   const brief=styleBrief(q);
   if (brief) brief.language=language;
   if (brief && (!prior || !/this (?:piece|saree)|style (?:it|this)|my own/i.test(q))) {
-    const advice=aiTextConfigured() ? await advise(brief).catch(()=>undefined) : undefined;
     const links=brief.topic==='lighting' ? [shop] : [aaina,{label:'Explore sarees',href:'/edits/sarees'}];
+    if (!brief.colour && !brief.fabric && !brief.occasion && (language==='English' || language==='Hinglish')) {
+      return reply({text:styleTip(brief.topic,language),links});
+    }
+    const advice=aiTextConfigured() ? await advise(brief).catch(()=>undefined) : undefined;
     if (advice || language==='Hinglish') return reply({text:advice || styleTip(brief.topic,language),links});
     return publicReply({text:styleTip(brief.topic),links});
   }
@@ -182,7 +185,7 @@ export async function POST(req: Request) {
       if(price<=0||(p.maxPaise!==undefined&&price>p.maxPaise))return [];
       return [{...row,material:v.material||row.material,color:v.color,link:{label:row.name+' · '+formatINR(price),href:'/products/'+encodeURIComponent(row.slug)+'?variant='+encodeURIComponent(v.id)}}];
     });
-    if(!matches.length)return chat({text:'I couldn’t confirm a match in the available collection. I can help you explore a different colour or ask the team about a particular piece.',links:[shop,...contact]});
+    if(!matches.length)return publicReply({text:'I couldn’t confirm a match in the available collection. I can help you explore a different colour or ask the team about a particular piece.',links:[shop,...contact]});
     if(p.detail&&matches.length===1){const r=matches[0],fact=r[detailKeys[p.detail]];return publicReply({text:fact?r.name+' · '+fact:'That detail is not recorded for '+r.name+'. Our team can check.',links:fact?[r.link]:[r.link,...contact],piece:r.slug});}
     if(p.detail)return publicReply({text:'Which piece did you have in mind? Open its page and I can check its details.',links:matches.slice(0,4).map(r=>r.link)});
     const order=hints.occasion && matches.length>1 && aiTextConfigured()

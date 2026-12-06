@@ -52,13 +52,14 @@ export function AiCopyButton({ field, brief, onApply, label = 'DRAFT WITH AI' }:
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || 'AI request failed');
-      if (j.configured === false) {
+      if (j.configured === false && j.source !== 'facts') {
         setError('AI is being prepared. Add OPENAI_API_KEY to activate.');
         return;
       }
       if (field === 'seo') {
         onApply({ seoTitle: j.seoTitle, seoDesc: j.seoDesc });
       } else {
+        if (!j.text?.trim()) {setError('Add a product detail or a feature photo to draft this field.');return;}
         onApply({ text: j.text });
       }
     } catch (e: any) {

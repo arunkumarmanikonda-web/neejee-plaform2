@@ -1,3 +1,4 @@
+import { shopHelp } from './sakhi-help';
 import type { PitariReply } from './pitari';
 import type { SakhiLanguage } from './sakhi-language';
 import { sakhiCompliment, replyToCompliment } from './sakhi-compliments';
@@ -16,6 +17,20 @@ export function sakhiQuickReply(message:string, language:SakhiLanguage, name?:st
   // Only whole, self-contained turns qualify. A greeting followed by an order or shopping question needs the normal route.
   const words=message.normalize('NFKC').toLowerCase().replace(/[.,!?।،👋🏻🏼🏽🏾🏿🙏😊✨]+/gu,' ').replace(/\s+/g,' ').trim();
   const addressed=words.replace(/^(?:sakhi|सखी|সখী|சகி|సఖి)\s+/u,'').replace(/\s+(?:sakhi|yaar|yar|baby|babe|dear|friend|सखी|সখী|சகி|సఖి)$/u,'');
+  if (language==='English' && /^(?:(?:what(?:'s| is| are)|how much (?:is|are)|tell me about)\s+(?:(?:your|the|india|current|standard)\s+)*(?:return[s]? polic(?:y|ies)|shipping (?:fees?|charges?|costs?|rates?)|delivery (?:fees?|charges?|costs?))|(?:do you (?:offer|have)|is there)\s+(?:free shipping|cash on delivery)|(?:is )?(?:cash on delivery|cod)(?: available)?|do you ship internationally|return[s]? policy|shipping (?:fees?|charges?|costs?))$/.test(addressed)) {
+    const help=shopHelp(addressed);
+    if (help) return help;
+  }
+  if (language==='Hinglish' || language==='Hindi') {
+    const cod=/^(?:kya )?(?:cod|cash on delivery)(?: available| milta| milti)?(?: hai)?$|^(?:क्या )?(?:सीओडी|कैश ऑन डिलीवरी)(?: उपलब्ध| मिलती)? है$/u.test(addressed);
+    const policy=/^(?:aapki | आपकी )?return[s]? policy(?: kya hai)?$|^(?:आपकी )?रिटर्न पॉलिसी(?: क्या है)?$/u.test(addressed);
+    const source=cod ? shopHelp('cash on delivery') : policy ? shopHelp('return policy') : null;
+    if (source) {
+      const limit=source.text.match(/₹[\d,]+/)?.[0];
+      if (cod && limit) return {...source,text:language==='Hindi'?'भारत में '+limit+' तक के योग्य ऑर्डर पर कैश ऑन डिलीवरी मिल सकती है। बैग की हर चीज़ इसके लिए योग्य होनी चाहिए। चेकआउट पर उपलब्ध विकल्प दिखेगा।':'India mein '+limit+' tak ke eligible orders par COD mil sakta hai. Bag mein har piece COD ke liye eligible hona chahiye. Checkout par final option dikh jayega.'};
+      if (policy) return {...source,text:language==='Hindi'?'हर पीस की रिटर्न शर्तें उसके पेज और ऑर्डर में दिखती हैं। योग्य ऑर्डर के लिए वहीं से रिटर्न शुरू करें। अगर गलत या खराब पीस मिला है, हमारी टीम अलग से उसकी जाँच करेगी।':'Har piece ki return eligibility uske product page aur order mein dikhti hai. Eligible order se return shuru kar sakte hain. Galat ya damaged piece aaya ho toh team usse alag se dekhegi.'};
+    }
+  }
   let phrase:Phrase;
   if (/^(?:hi+|hey+|hello+|hii+|namaste|namaskar|suno|good morning|good evening|नमस्ते|नमस्कार|हाय|হ্যালো|নমস্কার|வணக்கம்|ஹாய்|నమస్కారం|హాయ్)$/u.test(addressed)) phrase='hello';
   else if (/^(?:how are you(?: doing)?|kaisi ho|kaise ho|कैसी हो|আপনি কেমন আছেন|எப்படி இருக்கீங்க|ఎలా ఉన్నావు)$/u.test(addressed)) phrase='wellbeing';

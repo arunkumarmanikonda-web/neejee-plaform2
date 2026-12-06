@@ -1,3 +1,4 @@
+import { PublicShopImage } from '@/components/product/PublicShopImage';
 import type { EditSlug } from '@/lib/shop-edits';
 import styles from './CollectionCover.module.css';
 
@@ -14,7 +15,7 @@ export function ShopSign({ department, cover, alt }: { department: EditSlug; cov
   const textile = ['sarees','suits','clothing'].includes(department);
   const image = textile ? cover : c.image;
   return <header className={styles.cover} data-department={department}>
-    {image && <img src={image} alt={textile ? alt || '' : c.alt} fetchPriority="high"/>}
+    {image && <PublicShopImage src={image} alt={textile ? alt || '' : c.alt} width={1440} height={440} sizes="100vw" priority/>}
     <div className={styles.copy}><span lang="hi">{c.hindi}</span><h1>{c.title}</h1><p>{c.note}</p></div>
   </header>;
 }

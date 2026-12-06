@@ -3,7 +3,7 @@ import { authorNewProduct, saveCreationFacts } from '@/lib/catalog/narrative-ser
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireApprovedSeller } from '@/lib/seller-context';
-import { slugify } from '@/lib/utils';
+import { productSlug } from '@/lib/catalog/product-slug';
 import { getSellerAgreementUploadGate } from '@/lib/agreement-upload-guard';
 
 export const dynamic = 'force-dynamic';
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     }
 
     const {draft}=await authorNewProduct(body);
-    const baseSlug = slugify(draft.name);
+    const baseSlug = productSlug(draft.name);
     let slug = baseSlug;
     for (let n = 2; n < 30; n++) {
       const clash = await prisma.product.findUnique({ where: { slug } });

@@ -49,13 +49,14 @@ async function getHomeData() {
     const now = new Date();
     const publicWhere = publicProductWhere();
 
-    // Keep reads sequential for the intentionally small production serverless pool.
+    // Batch independent reads in small groups within the production connection limit.
     const media = { variants: { select: { id: true, inventory: true, images: true, color:true } } } as const;
     const curated: Prisma.ProductWhereInput = { OR: [
       { cataloguePinHero: true }, { catalogueFeatured: true }, { catalogueEditorial: true },
       { badges: { hasSome: ["FOUNDER'S EDIT", 'FOUNDERS_EDIT'] } },
     ] };
-    const lead = await prisma.product.findFirst({
+    const [lead,edit,arrivals]=await Promise.all([
+      prisma.product.findFirst({
       where: { AND: [
         publicWhere,
         stockGroup(true), {catalogueImageApproved:true},
@@ -66,9 +67,8 @@ async function getHomeData() {
       ] },
       orderBy: [{ cataloguePinHero: 'desc' }, { catalogueFeatured: 'desc' }, { catalogueEditorial: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
       include: {...media,category:{select:{path:true,slug:true}}},
-    });
-
-    const edit = await prisma.product.findMany({
+    }),
+      prisma.product.findMany({
       where: { AND: [publicWhere, curated] },
       orderBy: [
         { cataloguePinHero: 'desc' }, { catalogueFeatured: 'desc' },
@@ -76,19 +76,18 @@ async function getHomeData() {
       ],
       take: 8,
       include: media,
-    });
-
-    const arrivals = await prisma.product.findMany({
+    }),
+      prisma.product.findMany({
       where: publicWhere,
       take: 12,
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       include: media,
-    });
+    })]);
 
-    const saree = await editLead(shopEdits[0]);
-    const suit = await editLead(shopEdits[1]);
+    const [saree,suit]=await Promise.all([editLead(shopEdits[0]),editLead(shopEdits[1])]);
 
-    const heroBanner = await prisma.banner.findMany({
+    const [heroBanner,founderNotePage,journalEntries]=await Promise.all([
+      prisma.banner.findMany({
       where: {
         position: 'hero',
         active: true,
@@ -102,17 +101,15 @@ async function getHomeData() {
     }).catch((e: any) => {
       console.warn('[home] Hero banner query failed:', e.message);
       return [];
-    });
-
-    const founderNotePage = await prisma.cmsPage.findUnique({
+    }),
+      prisma.cmsPage.findUnique({
       where: { slug: 'home-founder-note' },
       select: { status: true, sections: true },
     }).catch((e: any) => {
       console.warn('[home] Founder note query failed:', e.message);
       return null;
-    });
-
-    const journalEntries = await prisma.cmsPage.findMany({
+    }),
+      prisma.cmsPage.findMany({
       where: { pageType: 'journal', status: 'PUBLISHED' },
       orderBy: [{ featured: 'desc' }, { publishedAt: 'desc' }, { updatedAt: 'desc' }],
       take: 3,
@@ -129,7 +126,7 @@ async function getHomeData() {
     }).catch((e: any) => {
       console.warn('[home] Journal query failed:', e.message);
       return [];
-    });
+    })]);
 
     let founderNoteTitle: string | null = null;
     let founderNoteBody: string | null = null;
@@ -214,7 +211,7 @@ export async function FashionStorefront({review=false}:{review?:boolean}) {
   const data = await getHomeData();
   const fashion = await homeEditPieces(shopEdits[3]).catch(() => []);
   const moreFashion = fashion.filter(p=>p.slug!==data.saree?.slug && p.slug!==data.spotlight?.slug).slice(0,4) || [];
-  const {email} = await getPublicContact();
+  const email=review ? (await getPublicContact()).email : '';
   return (
     <>
       <Header shop/>

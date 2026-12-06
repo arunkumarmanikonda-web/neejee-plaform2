@@ -45,7 +45,7 @@ import {
 import { NeejeeLogo } from '@/components/brand/Logo';
 import AdminCommandPalette from '@/components/admin/AdminCommandPalette';
 import SellerCommercialLifecycleDock from '@/components/admin/SellerCommercialLifecycleDock';
-import { getSession } from '@/lib/auth';
+import { getPageSession } from '@/lib/admin/page-session';
 import { hasFinancePerm } from '@/lib/finance/roles';
 
 export const dynamic = 'force-dynamic';
@@ -268,7 +268,7 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const user = await getSession();
+  const user = await getPageSession();
 
   if (!user) {
     redirect('/login?next=/admin');

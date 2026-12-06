@@ -1,3 +1,4 @@
+import { productSlug } from './catalog/product-slug';
 // Auto-SKU generator for NEEJEE products.
 // Format: {CAT3}-{CRAFT3}-{XXXX}
 //   CAT3   = first 3 letters of category name (uppercase, alpha-only). e.g. "Sarees" -> SAR
@@ -52,12 +53,7 @@ export async function generateSku(opts: {
 
 /** Slugify a product name to a URL-safe slug, uniqued in DB. */
 export async function generateSlug(name: string): Promise<string> {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80) || 'product';
-
+  const base=productSlug(name);
   let candidate = base;
   let suffix = 1;
   // eslint-disable-next-line no-constant-condition
@@ -66,9 +62,6 @@ export async function generateSlug(name: string): Promise<string> {
     if (!existing) return candidate;
     suffix++;
     candidate = `${base}-${suffix}`;
-    if (suffix > 50) {
-      // pathological — break out with random suffix
-      return `${base}-${Math.random().toString(36).slice(2, 6)}`;
-    }
+
   }
 }

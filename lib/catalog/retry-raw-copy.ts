@@ -1,5 +1,5 @@
 import { saveCreationFacts } from './narrative-service';
-import { notesSlug } from './piece-notes';
+import { notesSlug, readPieceFacts } from './piece-notes';
 import {readFeaturePhotos} from '../ai-photo-studio/gallery-plan';
 import { prisma } from '@/lib/prisma';
 import { storagePathFromPublicUrl } from '@/lib/storage';
@@ -47,8 +47,9 @@ export async function runRawCopy(id:string) {
       const apply=await tx.product.updateMany({where:{id,status:'DRAFT',updatedAt:new Date(source.copyBaseAt)},
         data:draft.copy});
       if (apply.count && Object.keys(draft.pieceFacts).length) {
-        const facts=await tx.cmsPage.findUnique({where:{slug:notesSlug(id)},select:{id:true}});
+        const facts=await tx.cmsPage.findUnique({where:{slug:notesSlug(id)},select:{id:true,sections:true,updatedAt:true}});
         if (!facts) await saveCreationFacts(tx,id,draft.pieceFacts);
+        else await tx.cmsPage.updateMany({where:{id:facts.id,updatedAt:facts.updatedAt},data:{sections:{...draft.pieceFacts,...readPieceFacts(facts.sections)}}});
       }
       // If an editor saved changes during the job, present the suggestion without replacing those changes.
       await tx.cmsPage.updateMany({where:claimed,data:{tags,sections:{...source,copyAttempt:'complete',
