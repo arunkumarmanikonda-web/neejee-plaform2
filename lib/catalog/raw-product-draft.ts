@@ -1,3 +1,4 @@
+import { groundedRawCopy, groundedRawFacts } from './ground-raw-copy';
 import { copyFields } from './raw-copy-fields';
 import { draftPhotoInputs } from '@/lib/catalog/draft-photo-input';
 import { openaiChat } from '@/lib/ai';
@@ -14,13 +15,10 @@ export class IntakeError extends Error {
 export function readRawDraft(result: any, leaves: Leaf[], notes: string, images: string[] = []) {
   const category = leaves.find(leaf => leaf.slug === result?.categorySlug);
   if (!category) throw new IntakeError('Add the product type to your notes or choose a category and try again.', 422);
-  const copy = Object.fromEntries(Object.entries(copyFields).map(([key, limit]) => [key, text(result[key], limit)]));
-  if (!copy.name || !copy.description || !copy.poeticLine) {
+  if (!['name','description','poeticLine'].every(key => text(result[key],100))) {
     throw new IntakeError('The writing service returned an incomplete listing. Your photos and notes are ready to retry.', 502);
   }
-  copy.seoTitle ||= copy.name.slice(0, 70);
-  copy.seoDesc ||= copy.description.slice(0, 160);
-  copy.catalogueStoryBlock ||= copy.poeticLine;
+  const copy = groundedRawCopy(result,notes,category.name);
   const variants: {size: string | null; color: string | null; images:string[]}[] = [];
   const seen = new Set<string>();
   const source = notes.toLowerCase();
@@ -41,7 +39,7 @@ export function readRawDraft(result: any, leaves: Leaf[], notes: string, images:
   const colours = new Set(variants.map(v=>v.color?.toLowerCase()).filter(Boolean));
   // Use one photographed colourway for styled shots when the originals show different options.
   const primaryPhotos = variants.find(v=>v.images.includes(images[0]))?.images ?? images.slice(0,1);
-  return {copy, category, pieceFacts:readPieceFacts(result.pieceFacts), variants,
+  return {copy, category, pieceFacts:groundedRawFacts(readPieceFacts(result.pieceFacts),notes), variants,
     studioReferences:colours.size>1 ? primaryPhotos : images};
 }
 
@@ -65,6 +63,7 @@ export async function draftFromOriginals(notes: string, images: string[], leaves
     'Return one JSON object with categorySlug, variants, pieceFacts and these string fields: '+Object.keys(copyFields).join(', ')+'.',
     'Write a specific searchable title, a short listing-card caption, a factual description, distinct SEO title and meta description, and catalogue card copy. Use natural Indian English.',
     'Use images for visible design, silhouette, colour and pattern. Material composition, maker, origin, technique, measurements, provenance, sustainability and care claims require explicit support in the notes. Leave unknown fields empty. Avoid filler and promotional claims.',
+    'Keep seoTitle within 70 characters and seoDesc within 160 characters, using complete words. Keep both direct and specific. For craft, material, region, technique, careInstructions and sustainabilityNote, use a short exact extract from the notes or an empty string. Never infer handloom, zari, yarn content, dyes, artisan labour or care methods from a photograph.',
     'pieceFacts may contain only these fields: '+Object.keys(pieceFields).join(', ')+'. Only include known facts.',
     'variants is an array of {size,color,photoNumbers} using exact values from the notes. Only include explicitly offered options or combinations. Never invent a size or colour from another photo, infer a size range, or expand ambiguous combinations. photoNumbers are 1-based indexes of photographs clearly showing that option. Leave them empty when attribution is uncertain. Return [] for a single piece.',
     'Keep commercial terms, stock quantities, prices and supplier details out of all shop copy.',

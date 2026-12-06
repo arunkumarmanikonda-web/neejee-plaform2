@@ -107,3 +107,27 @@ test('a banner job renders wide artwork into its inactive banner without changin
   assert.equal(state,'COMPLETED');assert.equal(variant.decision,'PENDING');
   assert.deepEqual(banner,{where:{id:draftBannerId(id),active:false,image:null},data:{image:url}});
 });
+
+test('saree drafts keep visible design, finish SEO cleanly and withhold undocumented processes and care', async () => {
+  const {readRawDraft}=await import('../../lib/catalog/raw-product-draft');
+  const category={id:'c',slug:'women-sarees-chanderi',name:'Chanderi',path:'Women/Sarees/Chanderi'};
+  const name='Golden Yellow Tissue Silk Chanderi Saree with Deep Pink Border';
+  const input={name,categorySlug:category.slug,poeticLine:'Deep pink stripes on gold.',
+    description:'A golden body with a pink border. Handwoven by skilled artisans.',
+    seoTitle:name+' - Traditional Handcrafted Collection',seoDesc:'A golden body with a deep pink striped border. '+'The border shows a repeating geometric motif with pink stripes. '.repeat(5),
+    careInstructions:'Dry clean only.',sustainabilityNote:'Minimal chemical processing.',craft:'Handloom weaving',material:'Tissue silk',
+    catalogueStoryBlock:'Handwoven by local artisans.',pieceFacts:{border:'deep pink',weave:'Handloom weaving',cloth:'Tissue silk'}};
+  const {copy,pieceFacts}=readRawDraft(input,[category],'Linens tissue silk saree from chanderi');
+  assert.equal(copy.description,'A golden body with a pink border.');
+  assert.equal(copy.seoTitle,name);
+  assert.ok(copy.seoDesc.length<=160 && /[.!?…]$/.test(copy.seoDesc));
+  assert.equal(copy.careInstructions,'');assert.equal(copy.sustainabilityNote,'');assert.equal(copy.craft,'');
+  assert.equal(copy.material,'Tissue silk');assert.equal(copy.catalogueStoryBlock,'Deep pink stripes on gold.');
+  assert.equal(pieceFacts.weave,undefined);assert.equal(pieceFacts.border,'deep pink');
+  const documented=readRawDraft(input,[category],'Handloom weaving. Dry clean only.');
+  assert.equal(documented.copy.careInstructions,'Dry clean only.');
+  assert.equal(documented.copy.craft,'Handloom weaving');
+  const measured=readRawDraft({...input,description:'The stripe is 1.5 cm wide.',seoTitle:name+' in warm golden yellow and deep pink'},[category],'Stripe width 1.5 cm.');
+  assert.equal(measured.copy.description,'The stripe is 1.5 cm wide.');
+  assert.equal(measured.copy.seoTitle,name);
+});
