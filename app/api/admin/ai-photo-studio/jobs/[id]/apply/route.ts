@@ -2,6 +2,7 @@
 // POST - apply chosen variants to the product (auto-replace mode per locked spec).
 // Body: { approvedVariantIds: string[] }
 
+import {refreshPhotoListing} from '@/lib/ai-photo-studio/refresh-listing';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { applyApprovedVariantsToProduct } from '@/lib/ai-photo-studio/generate';
@@ -25,6 +26,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       return NextResponse.json({ error: 'approvedVariantIds is required' }, { status: 400 });
     }
     const result = await applyApprovedVariantsToProduct(params.id, ids, session.id);
+    await refreshPhotoListing(params.id);
     return NextResponse.json({ ok: true, ...result });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'Failed' }, { status: 500 });

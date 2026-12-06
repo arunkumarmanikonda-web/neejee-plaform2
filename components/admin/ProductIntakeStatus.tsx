@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 type Job = {status:string;variantCount:number;gallerySpec?:unknown;errorMessage?:string;galleryReview?:{status:string;cover?:string;items?:{id:string;verdict:string;reason:string}[]}; variants:{id:string;url:string;sceneNote?:string | null}[]};
-export function ProductIntakeStatus({productId,openStudio,banner=false,onSelect,selected=[]}:{onSelect?:(ids:string[])=>void;selected?:string[];productId:string;openStudio:()=>void;banner?:boolean}) {
+export function ProductIntakeStatus({productId,openStudio,banner=false,onSelect,selected=[],onApply,saving=false}:{onApply?:()=>void;saving?:boolean;onSelect?:(ids:string[])=>void;selected?:string[];productId:string;openStudio:()=>void;banner?:boolean}) {
   const endpoint = '/api/admin/products/' + encodeURIComponent(productId) + '/photo-intake' + (banner ? '?asset=banner' : '');
   const [job,setJob] = useState<Job | null>(null);
   const [message,setMessage] = useState('');
@@ -55,9 +55,9 @@ export function ProductIntakeStatus({productId,openStudio,banner=false,onSelect,
     {!!job?.variants.length && <div className="flex gap-2 flex-wrap mt-2">{job.variants.map(v=>{
       const check=job.galleryReview?.items?.find(x=>x.id===v.id);
       return <figure className="w-32" key={v.id}><img className="w-full h-32 object-contain" src={v.url} alt={v.sceneNote || 'Creative option'}/>
-        {onSelect && canReview && <label className="block font-ui text-xs"><input type="checkbox" checked={selected.includes(v.id)} onChange={e=>onSelect(e.target.checked?[...selected,v.id]:selected.filter(id=>id!==v.id))}/> Use on publish</label>}
+        {onSelect && canReview && <label className="block font-ui text-xs"><input type="checkbox" checked={selected.includes(v.id)} onChange={e=>onSelect(e.target.checked?[...selected,v.id]:selected.filter(id=>id!==v.id))}/> {onApply?'Use in live gallery':'Use on publish'}</label>}
         <figcaption className="font-ui text-xs">{v.sceneNote}{job.galleryReview?.cover===v.id ? ' · Suggested cover' : check?.verdict==='check' ? ' · Check fidelity' : ''}{check && <span className="block text-mitti">{check.reason}</span>}</figcaption></figure>;
-    })}{onSelect && canReview && job.galleryReview?.items?.some(v=>v.verdict==='recommend') && <button type="button" className="btn-outline" onClick={()=>onSelect(job.galleryReview!.items!.filter(v=>v.verdict==='recommend').map(v=>v.id))}>Select recommended views</button>}{!banner && canReview && <button type="button" className="btn-outline" onClick={openStudio}>Review in Photo Studio</button>}</div>}
+    })}{onSelect && canReview && job.galleryReview?.items?.some(v=>v.verdict==='recommend') && <button type="button" className="btn-outline" onClick={()=>onSelect(job.galleryReview!.items!.filter(v=>v.verdict==='recommend').map(v=>v.id))}>Select recommended views</button>}{onApply && canReview && selected.length>0 && <button type="button" className="btn-primary" disabled={saving} onClick={onApply}>Apply selected photos to storefront</button>}{!banner && canReview && <button type="button" className="btn-outline" onClick={openStudio}>Review in Photo Studio</button>}</div>}
     {banner && job && <Link className="btn-outline mt-2 inline-block" href={'/admin/banners?draft='+encodeURIComponent('product-banner-'+productId)}>Review banner</Link>}
     {job?.status==='FAILED' && <button type="button" className="btn-outline mt-2" disabled={retrying} onClick={retry}>{retrying?'Retrying…':'Retry missing views'}</button>}
   </section>;
