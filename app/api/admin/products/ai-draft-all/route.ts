@@ -16,8 +16,8 @@ export async function POST(request:Request) {
     return NextResponse.json({error:'Add a working name, category, material or craft first.'},{status:400});
   }
   const input=await listingEvidence(body);
-  const {draft,source}=await draftMerchandise(input,{rewrite:body.overwrite===true,feedback:body.feedback});
-  const fields={...draft,...editorialExtras(input,draft)};
+  const {draft,source,search}=await draftMerchandise(input,{rewrite:body.overwrite===true,feedback:body.feedback});
+  const fields={...draft,...editorialExtras(input,draft,search)};
   const filled: string[]=[];
   const skipped: string[]=[];
   const changes:Record<string,string>={};

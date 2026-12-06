@@ -149,8 +149,8 @@ export async function POST(request: Request) {
     const copyFields = ['productName','shortName','nameSuggestions','poeticLine','description','seo','story','craftNote','careInstructions','sustainabilityNote'];
     if (copyFields.includes(brief.field)) {
       const input=await listingEvidence({...brief,name:brief.workingName || (brief.name==='PRODUCT_NAME_SUGGESTION' ? '' : brief.name)});
-      const {draft,source}=await draftMerchandise(input,{rewrite:true,feedback:brief.feedback});
-      const extras=editorialExtras(input,draft);
+      const {draft,source,search}=await draftMerchandise(input,{rewrite:true,feedback:brief.feedback});
+      const extras=editorialExtras(input,draft,search);
       const response={ok:true,configured:source==='ai',source};
       if (brief.field==='seo') return NextResponse.json({...response,...extras,json:{seoTitle:extras.seoTitle,seoDesc:extras.seoDesc}});
       if (brief.field==='nameSuggestions') {

@@ -217,6 +217,18 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
+    // The legacy editor submits a full snapshot. A tab opened before versioned
+    // saves must reload once. Targeted API patches may still omit editVersion.
+    const oldEditor = request.headers.get('referer')?.includes('/admin/products/') &&
+      ['name','images','mrp','sellingPrice','description','seoTitle','story','badges'].every(field=>field in body);
+    const version = typeof body.editVersion==='string' ? new Date(body.editVersion) : null;
+    const conflict = 'This listing changed since you opened it. Reload the product before saving your edits.';
+    if (!body.publishReviewed && ((oldEditor && !version) || (body.editVersion!==undefined &&
+        (!version || version.getTime()!==existing.updatedAt.getTime())))) {
+      return NextResponse.json({error:conflict},{status:409});
+    }
+    const editWhere = version ? {id:existing.id, updatedAt:version} : {id:existing.id};
+
     const stringFields = [
       'name',
       'shortName',
@@ -419,8 +431,8 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       return tx.product.findUniqueOrThrow({where:{id:existing.id},include});
     },{timeout:45000}) : hasFacts ? await prisma.$transaction(async tx=>{
       await saveReviewedFacts(tx,existing.id,body.pieceFacts,body.pieceNotesVersion,user!);
-      return tx.product.update({where:{id:existing.id},data,include});
-    }) : await prisma.product.update({where:{id:existing.id},data,include});
+      return tx.product.update({where:editWhere,data,include});
+    }) : await prisma.product.update({where:editWhere,data,include});
 
     if (publishing) {
       revalidatePath('/');
@@ -436,6 +448,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       },
     });
   } catch (e: any) {
+    if (e?.code==='P2025') return NextResponse.json({error:'This listing changed. Reload the product before saving your edits.'},{status:409});
     if (e?.message==='Piece notes changed') return NextResponse.json({error:'Another editor saved these details. Reload the product before saving.'},{status:409});
     const message =
       e?.code === 'P2002'

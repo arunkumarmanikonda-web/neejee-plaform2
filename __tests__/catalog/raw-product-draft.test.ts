@@ -133,3 +133,16 @@ test('saree drafts keep visible design, finish SEO cleanly and withhold undocume
   assert.equal(measured.copy.description,'The stripe is 1.5 cm wide.');
   assert.equal(measured.copy.seoTitle,name);
 });
+
+test('turns studio observations into shopper copy across a raw product draft', async () => {
+  const { readRawDraft }=await import('../../lib/catalog/raw-product-draft');
+  const category={id:'s',name:'Sarees',slug:'sarees',path:'Women/Sarees'};
+  const draft=readRawDraft({categorySlug:category.slug,name:'Copper-gold saree',poeticLine:'Deep pink border.',
+    description:'Narrow stripes lead into a deep pink border with repeating motifs, shown close up in the original photographs.',
+    seoDesc:'The uploaded images show a copper-gold body with a deep pink border.',
+    pieceFacts:{colour:'Deep copper-gold',border:'As seen in the source photographs, the border has narrow stripes.'}
+  },[category],'Deep copper-gold saree with deep pink border.');
+  assert.equal(draft.copy.description,'Narrow stripes lead into a deep pink border with repeating motifs.');
+  assert.equal(draft.copy.seoDesc,'A copper-gold body with a deep pink border.');
+  assert.equal(draft.pieceFacts.border,'The border has narrow stripes.');
+});

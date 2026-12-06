@@ -22,7 +22,7 @@ import type { GalleryReview } from './gallery-review';
 import { prisma } from '@/lib/prisma';
 import { runCreativeImages } from '@/lib/ai/creative-images';
 import { STRATEGIES, type StrategyKey, type ScenePreset } from './category-strategies';
-import { buildFullPrompt } from './preserve-prompts';
+import { buildFullPrompt, catalogueShade } from './preserve-prompts';
 import { PHOTO_STUDIO_MODEL } from './model';
 
 // fal-ai/nano-banana-pro/edit supports these aspect ratios:
@@ -54,7 +54,7 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
   const job = await prisma.aiPhotoJob.findUnique({
     where: { id: jobId },
     include: {
-      product: { select: { name: true, craft: true, category: { select: { name: true, slug: true } } } },
+      product: { select: { name: true, craft: true, variants:{select:{color:true}}, category: { select: { name: true, slug: true } } } },
       // v23.29 — variant scope: pulls colour/size so the prompt can anchor on them
       variant: { select: { color: true, colorHex: true, size: true, material: true, sku: true } },
     },
@@ -124,6 +124,7 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
         modelArchetype: effectiveModel,
         stylePreset: job.stylePreset,
         productName: productLabel,
+        catalogueShade: catalogueShade(job.variant?.color,job.product?.variants),
         craft,
         strategyKey: job.strategy,
         regenerationFeedback: combinedFeedback || null,

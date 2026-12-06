@@ -1,10 +1,11 @@
+import { shopperCopy } from './shopper-copy';
 import { listingEditorial, mergePieceFacts } from './listing-editorial';
 import { rawBriefSlug } from './creation-intake';
 import { aiTextConfigured, openaiChat } from '@/lib/ai';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
 import { notesPageType, notesSlug, notesTemplate, readPieceFacts, type PieceFacts } from './piece-notes';
-import { productNarrativePrompt, readNarrativeEvidence, resolveProductNarrative, type ProductNarrative } from './product-narrative';
+import { productNarrativePrompt, readNarrativeEvidence, resolveSearchCopy, resolveProductNarrative, type ProductNarrative } from './product-narrative';
 import { narrativeTitleIsFinal } from './narrative-fields';
 
 type Input = Record<string, unknown>;
@@ -35,7 +36,8 @@ export async function draftMerchandise(input:Input, options:Options = {}) {
     }
   }
   if (draft.shortName.toLowerCase()===draft.name.toLowerCase()) draft.shortName='';
-  return {draft,source};
+  for (const field of ['name','shortName','poeticLine','description'] as const) draft[field]=shopperCopy(draft[field]);
+  return {draft,source,search:resolveSearchCopy(evidence,draft,proposed)};
 }
 
 export async function authorNewProduct(input:Input, options:Options = {}) {
@@ -44,18 +46,19 @@ export async function authorNewProduct(input:Input, options:Options = {}) {
   }) : null;
   const brief={...input,categoryName:category?.name || input.categoryName,categoryPath:category?.path || input.categoryPath};
   const result=await draftMerchandise(brief,options);
-  const generated=editorialExtras(brief,result.draft);
+  const generated=editorialExtras(brief,result.draft,result.search);
   return {...result,draft:{...result.draft,...Object.fromEntries(Object.entries(generated).map(([key,text])=>[key,value(input[key]) || text]))}};
 }
 
-export function editorialExtras(input:Input,draft:ProductNarrative) {
+export function editorialExtras(input:Input,draft:ProductNarrative,search:{seoTitle?:string;seoDesc?:string}={}) {
   const extras=listingEditorial({...draft,...input,description:value(input.description) || draft.description});
   const line=(s:string,n:number)=>s.length<=n?s:s.slice(0,n+1).replace(/\s+\S*$/,'').slice(0,n).trim();
-  return {...extras,story:value(input.story) && !value(input.story).startsWith('Place of making:') ? value(input.story) : extras.story,
-    craftNote:value(input.craftNote) || extras.craftNote,seoTitle:line(draft.name,70),seoDesc:line(draft.poeticLine || draft.description,160),
+  const result={...extras,story:value(input.story) && !value(input.story).startsWith('Place of making:') ? value(input.story) : extras.story,
+    craftNote:value(input.craftNote) || extras.craftNote,seoTitle:search.seoTitle || line(draft.name,70),seoDesc:search.seoDesc || line(draft.description || draft.poeticLine,160),
     semHeadline:line(draft.shortName || draft.name,30),semDescription:line(draft.poeticLine || draft.description,90),
     semKeywords:[draft.name,value(input.categoryName),[extras.craft,value(input.material)].filter(Boolean).join(' ')].filter(Boolean).join(', ')};
-
+  for (const field of ['story','craftNote','seoTitle','seoDesc','semDescription'] as const) result[field]=shopperCopy(result[field]);
+  return result;
 }
 
 /** Persist source details atomically with the new product using the existing piece-notes store. */

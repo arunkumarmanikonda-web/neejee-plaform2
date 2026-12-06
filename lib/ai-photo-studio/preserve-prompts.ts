@@ -112,7 +112,15 @@ export function feedbackTail(note: string): string {
  * Combine the preserve header + scene composition + model + style + negatives
  * into the final prompt sent to fal-ai/nano-banana-pro/edit.
  */
+export function catalogueShade(variantColour?:string|null, variants?:{color:string|null}[]):string {
+  if (variantColour?.trim()) return variantColour.trim();
+  if (!variants?.length || variants.some(v=>!v.color?.trim())) return '';
+  const colours=new Set(variants.map(v=>v.color!.trim()));
+  return colours.size===1 ? [...colours][0] : '';
+}
+
 export function buildFullPrompt(args: {
+  catalogueShade?: string;
   composition: string;
   modelArchetype?: string | null;
   stylePreset?: string | null;
@@ -154,6 +162,7 @@ export function buildFullPrompt(args: {
     `Overall style: ${styleDesc}.`,
     '',
     NEGATIVE_TAIL,
+    args.catalogueShade ? 'Catalogue shade for this colourway: '+JSON.stringify(args.catalogueShade)+'. Match its depth and undertone in neutral light. If camera exposure makes it appear brighter, use the catalogue shade for colour and keep the reference pattern, trim, texture and sheen.' : '',
     feedback,
   ]
     .filter(s => s !== null && s !== undefined && s !== '')

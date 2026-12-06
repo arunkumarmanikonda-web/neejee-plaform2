@@ -208,7 +208,7 @@ export default function AdminProductEdit() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(publish?{...payload,status:'ACTIVE',publishReviewed:true,reviewedAt:product.updatedAt,approvedPhotoIds,
-          openingStock:variants.filter(v=>openingStock[v.id]!==undefined && openingStock[v.id]!=='').map(v=>({id:v.id,previous:v.inventory,quantity:openingStock[v.id]}))}:payload),
+          openingStock:variants.filter(v=>openingStock[v.id]!==undefined && openingStock[v.id]!=='').map(v=>({id:v.id,previous:v.inventory,quantity:openingStock[v.id]}))}:{...payload,editVersion:product.updatedAt}),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
