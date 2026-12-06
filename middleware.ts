@@ -112,7 +112,9 @@ export async function middleware(request: NextRequest) {
 // Bare roots are listed individually so unrelated requests skip the middleware entirely (zero overhead).
 export const config = {
   matcher: [
-    '/_next/image', '/_vercel/image', '/', '/payment', '/api/checkout/:path*', '/api/razorpay/:path*', '/api/cart/:path*',
+    '/_next/image', '/_vercel/image',
+    { source:'/', has:[{type:'cookie',key:'neejee_collection_preview',value:'1'}] },
+    '/payment', '/api/checkout/:path*', '/api/razorpay/:path*', '/api/cart/:path*',
 
     '/admin/taxonomy/ai',
     '/admin/integrations/meta',

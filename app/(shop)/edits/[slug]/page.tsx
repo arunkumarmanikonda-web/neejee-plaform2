@@ -1,5 +1,6 @@
 import { isCollectionPreview } from '@/lib/collection-review-server';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
@@ -25,6 +26,17 @@ export default async function Page(props: Props) {
   const params = await props.params;
   const edit = getEdit(params.slug);
   if (!edit) notFound();
+  return <><Header shop/><main className="house-collection">
+    <Suspense fallback={<><ShopSign department={edit.slug}/><div className="nj-market house-shelf" role="status" aria-busy="true">Loading pieces…</div></>}>
+      <Collection edit={edit} searchParams={searchParams}/>
+    </Suspense>
+  </main><Footer/></>;
+}
+
+async function Collection({edit,searchParams}: {
+  edit:NonNullable<ReturnType<typeof getEdit>>;
+  searchParams:Awaited<Props['searchParams']>;
+}) {
   const colour = typeof searchParams.colour==='string' ? searchParams.colour.slice(0,100) : '';
   const sort = ['newest','name'].includes(searchParams.sort || '') ? searchParams.sort! : 'featured';
   const textile = typeof searchParams.textile==='string'?searchParams.textile.trim().slice(0,100):'';
@@ -41,9 +53,9 @@ export default async function Page(props: Props) {
     if(textile) q.set('textile',textile);
     if(s!=='featured') q.set('sort',s);
     if(page>1) q.set('page',String(page));
-    return '/edits/'+params.slug+(q.size?'?'+q:'');
+    return '/edits/'+edit.slug+(q.size?'?'+q:'');
   }
-  return <><Header shop/><main className="house-collection">
+  return <>
     <ShopSign department={edit.slug} cover={cover?.cover} alt={cover?.name}/><div className="nj-market house-shelf">
     {data && data.total > 0 ? <section className="nj-shelf" aria-label="Shop the collection">
       <div className="nj-shelf-head"><div><h2>The collection</h2><p>{data.matches} {data.matches===1?'piece':'pieces'}</p></div></div>
@@ -61,5 +73,5 @@ export default async function Page(props: Props) {
       <section className="nj-empty"><h2>{data ? (edit.slug==='suits'?'Suit sets are coming soon':'More pieces are on their way') : 'The catalogue is temporarily unavailable'}</h2><Link className="nj-primary" href="/products">Shop available pieces</Link></section>}
     {edit.slug==='sarees' && <TextileGuide/>}
     <nav className="nj-aisles mt-7" aria-label="Help choosing">{hasTextiles ? <><Link href="/looks">Saree styling ideas</Link><Link href="/ai/mirror">Try on with Aaina</Link><Link href="/counter">Compare sarees</Link></> : <Link href="/ai/imagine">See it in my room</Link>}</nav>
-  </div></main><Footer/></>;
+  </div></>;
 }
