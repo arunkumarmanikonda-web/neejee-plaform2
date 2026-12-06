@@ -33,3 +33,27 @@ test('source photos stay private across upload, cover and variant fallback',asyn
   staff=true;const image=await GET(new Request('https://example.test'+url),ctx);
   assert.equal(await image.text(),'private JPEG');assert.match(image.headers.get('Cache-Control'),/private, no-store/);
 });
+
+test('studio previews can be reviewed privately and only the selected output is copied for publication',async t=>{
+  const output='products/p/creatives/intake-p-view-1.jpg',jpeg=Buffer.from([255,216,255,217]);
+  const uploaded:string[]=[];
+  const prototype=Module.prototype as unknown as {require:(id:string)=>any};
+  const original=prototype.require;
+  t.mock.method(prototype,'require',function(this:Module,id:string){
+    if(id==='@/lib/storage')return {
+      saveCatalogueSource:async(path:string)=>{assert.equal(path,output);},
+      fetchCatalogueUpload:async(path:string)=>{assert.equal(path,'raw/'+output);return new Response(jpeg);},
+      uploadFile:async(path:string,bytes:Buffer)=>{uploaded.push(path);assert.deepEqual(jpeg,bytes);return {url:'https://example.test/'+path};},
+    };
+    return original.call(this,id);
+  });
+  const mod=require.resolve('../../lib/catalog/raw-photo-storage');
+  delete require.cache[mod];
+  const {saveStudioPreview,publishStudioPreview}=require(mod);
+  const preview=await saveStudioPreview(output,jpeg);
+  assert.equal(preview,rawPhotoRoute+output);
+  assert.equal(isSourcePhoto(preview),true);
+  assert.deepEqual(uploaded,[]);
+  assert.equal(await publishStudioPreview(preview),'https://example.test/'+output);
+  assert.deepEqual(uploaded,[output]);
+});

@@ -8,3 +8,9 @@ export function rawPhotoPath(url:string) {
 export function isSourcePhoto(url:unknown) {
   return typeof url==='string' && (url.includes(rawPhotoRoute) || /\/storage\/v1\/(?:object|render\/image)\/(?:public|sign|authenticated)\/[^/]+\/(?:raw\/)?(?:products\/new|ai-photo-studio\/raw)\//.test(url));
 }
+
+export function studioPreviewPath(url:string) {
+  if (!url.startsWith(rawPhotoRoute)) return null;
+  const path=url.slice(rawPhotoRoute.length);
+  return /^(?:products\/[\w-]+\/creatives|catalogue-photography)\/[\w-]+\.jpg$/.test(path)?path:null;
+}

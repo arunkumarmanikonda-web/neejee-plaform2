@@ -2,12 +2,11 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { submitStudioTask } from '@/lib/ai';
 import { makeStyleImage, openAiStyleAvailable } from '@/lib/ai/openai-image';
-import { uploadFile } from '@/lib/storage';
 import { falKey } from '@/lib/ai/fal-key';
 import { buildGallery, type GalleryRecipe, type GallerySpec } from './gallery-plan';
 import { buildFullPrompt } from './preserve-prompts';
 import { PHOTO_STUDIO_MODEL } from './model';
-import {providerPhoto} from '@/lib/catalog/raw-photo-storage';
+import {providerPhoto,saveStudioPreview} from '@/lib/catalog/raw-photo-storage';
 import { storeStudioImage } from './store-image';
 import { reviewGallery } from './gallery-review';
 
@@ -49,7 +48,7 @@ async function advanceShot(shot:Shot, spec:GallerySpec, prompt:string, folder:st
     } else if (submitted.credentialRejected && !spec.falOnly && openAiStyleAvailable()) {
       try {
         const bytes=await makeStyleImage(prompt,refs,recipe.aspect);
-        await saveShot(shot,recipe,(await uploadFile(path,bytes,'image/jpeg')).url);
+        await saveShot(shot,recipe,await saveStudioPreview(path,bytes));
       } catch(e) {
         await prisma.catalogueGalleryShot.update({where:{id:shot.id},data:{state:'FAILED',error:message(e)}});
       }
@@ -82,7 +81,7 @@ async function advanceShot(shot:Shot, spec:GallerySpec, prompt:string, folder:st
       if (!result.ok) throw Error('Result retrieval '+result.status);
       const image=(await result.json()).images?.[0]?.url;
       if (!image) throw Error('No finished image available');
-      await saveShot(shot,recipe,await storeStudioImage(image,path));return;
+      await saveShot(shot,recipe,await storeStudioImage(image,path,true));return;
     }
     await prisma.catalogueGalleryShot.update({where:{id:shot.id},data:{state:'SUBMITTED',error:null}});
   } catch(e) {

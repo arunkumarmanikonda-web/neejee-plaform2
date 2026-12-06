@@ -1,7 +1,8 @@
+import {saveStudioPreview} from '@/lib/catalog/raw-photo-storage';
 import {uploadFile} from '@/lib/storage';
 
 // Stock photos are fetched only from provider-owned image hosts, then retained with the SKU.
-export async function storeStudioImage(raw: string, path: string) {
+export async function storeStudioImage(raw: string, path: string, privatePreview=false) {
   const url = new URL(raw);
   if (url.protocol !== 'https:' || !(url.hostname === 'fal.media' || url.hostname.endsWith('.fal.media'))) {
     throw new Error('The provider returned an unrecognised image host.');
@@ -23,5 +24,5 @@ export async function storeStudioImage(raw: string, path: string) {
   if (jpeg.length<4 || jpeg[0]!==255 || jpeg[1]!==216 || jpeg.at(-2)!==255 || jpeg.at(-1)!==217) {
     throw new Error('The generated image is not a complete JPEG.');
   }
-  return (await uploadFile(path,jpeg,'image/jpeg')).url;
+  return privatePreview ? saveStudioPreview(path,jpeg) : (await uploadFile(path,jpeg,'image/jpeg')).url;
 }
