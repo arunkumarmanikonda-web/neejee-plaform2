@@ -2,7 +2,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Bookmark } from 'lucide-react';
-import { TileGallery, catalogueViews } from './TileGallery';
+import { TileGallery } from './TileGallery';
+import { catalogueViews } from '@/lib/catalog/photo-views';
 import { TileAdd } from './TileAdd';
 import ticket from '@/components/shop/PieceTicket.module.css';
 import { formatINR } from '@/lib/money';
