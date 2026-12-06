@@ -1,3 +1,5 @@
+import { recommendedPhotoIds } from '@/lib/ai-photo-studio/selection';
+import type { GalleryReview } from '@/lib/ai-photo-studio/gallery-review';
 import { notesPageType, notesTemplate, notesSlug, readPieceFacts } from '@/lib/catalog/piece-notes';
 import { editorSuggestions } from '@/lib/catalog/listing-editorial';
 import { saveReviewedFacts } from '@/lib/catalog/reviewed-facts';
@@ -399,7 +401,11 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     const publishing=body.publishReviewed===true || (data.status==='ACTIVE' && ['DRAFT','PENDING_QC'].includes(existing.status));
     if (publishing && (existing.takedownAt || !['DRAFT','PENDING_QC'].includes(existing.status) || data.status!=='ACTIVE'))
       return NextResponse.json({error:'This product is not an eligible draft. Refresh its current status.'},{status:409});
-    const selections=publishing && Array.isArray(body.approvedPhotoIds)?body.approvedPhotoIds:[];
+    let selections:string[]=publishing && Array.isArray(body.approvedPhotoIds)?body.approvedPhotoIds:[];
+    if (publishing && body.approvedPhotoIds===undefined && user && requireRole(user,['ADMIN','SUPER_ADMIN'])) {
+      const job=await prisma.aiPhotoJob.findUnique({where:{id:intakeJobId(existing.id)},select:{galleryReview:true,variants:{select:{id:true,decision:true}}}});
+      if (job) selections=recommendedPhotoIds(job.galleryReview as unknown as GalleryReview,job.variants);
+    }
     if (selections.length && (!user || !requireRole(user,['ADMIN','SUPER_ADMIN'])))
       return NextResponse.json({error:'An administrator must approve generated photography.'},{status:403});
     if (publishing && !selections.length) {

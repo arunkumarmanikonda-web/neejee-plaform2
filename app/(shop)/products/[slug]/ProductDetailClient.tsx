@@ -31,7 +31,6 @@ function PDPInner({product}:{product:any}) {
   const requestedVariant=useSearchParams().get('variant');
   const { addItem } = useCart();
 
-  const [activeImage, setActiveImage] = useState(0);
   const initialVariant=product.variants?.find((v:any)=>v.id===requestedVariant) || product.variants?.find((v:any)=>v.inStock) || product.variants?.[0];
   const [activeVariant,setActiveVariant]=useState<any>(initialVariant);
   const [qty, setQty] = useState(1);
@@ -135,10 +134,11 @@ function PDPInner({product}:{product:any}) {
   const colors = Array.from(new Set(variants.map((v: any) => v.color).filter(Boolean)));
 
   const byline = [...new Set([activeVariant?.color, product.craft || product.technique, product.region || product.state].filter(Boolean))].join(' · ');
-  const galleryImages: string[] =
-    Array.isArray(activeVariant?.images) && activeVariant.images.length > 0
-      ? activeVariant.images
-      : (Array.isArray(product.images) ? product.images : []);
+  const productPhotos: string[] = Array.isArray(product.images) ? product.images : [];
+  const variantPhotos: string[] = Array.isArray(activeVariant?.images) ? activeVariant.images : [];
+  const galleryImages = variants.length <= 1
+    ? [...new Set([...productPhotos,...variantPhotos])]
+    : variantPhotos.length ? variantPhotos : productPhotos;
 
   return (
     <>
@@ -152,7 +152,7 @@ function PDPInner({product}:{product:any}) {
 
       <article className="nj-product-detail max-w-8xl mx-auto px-6 lg:px-12 py-8 grid lg:grid-cols-2 gap-12">
         <ProductPhotoGallery key={product.id+'-'+(activeVariant?.id||'')} product={product} galleryImages={galleryImages}
-          activeImage={activeImage} setActiveImage={setActiveImage} onSale={eff.onSale} discount={dp}/>
+          onSale={eff.onSale} discount={dp}/>
 
         <section>
           {product.badges && product.badges.length > 0 && (
@@ -196,7 +196,7 @@ function PDPInner({product}:{product:any}) {
                   const variant = variants.find((v: any) => v.color === c);
                   const hex = variant?.colorHex;
                   return (
-                    <button key={c} onClick={() => { setActiveVariant(variant); setActiveImage(0); }}
+                    <button key={c} onClick={() => { setActiveVariant(variant); }}
                       className={`flex items-center gap-2 px-4 py-2 font-ui text-xs tracking-widest border transition-colors ${activeVariant?.color === c ? 'border-madder bg-madder text-ivory' : 'border-mitti/30 text-kohl hover:border-kohl'}`}>
                       {hex && (
                         <span className="inline-block w-3 h-3 rounded-full border border-mitti/30" style={{ backgroundColor: hex }} aria-hidden />
@@ -216,7 +216,7 @@ function PDPInner({product}:{product:any}) {
                 {sizes.map((s: any) => {
                   const variant = variants.find((v: any) => v.size === s && (!activeVariant?.color || v.color === activeVariant.color));
                   return (
-                    <button key={s} onClick={() => { if (variant) { setActiveVariant(variant); setActiveImage(0); } }}
+                    <button key={s} onClick={() => { if (variant) { setActiveVariant(variant); } }}
                       disabled={!variant || !variant.inStock}
                       className={`px-4 py-2 font-ui text-xs tracking-widest border transition-colors ${activeVariant?.id === variant?.id ? 'border-madder bg-madder text-ivory' : 'border-mitti/30 text-kohl hover:border-kohl'} disabled:opacity-30 disabled:line-through`}>
                       {s}

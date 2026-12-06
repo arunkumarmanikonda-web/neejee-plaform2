@@ -139,7 +139,7 @@ export default function AdminProductEdit() {
 
   const [showOriginals,setShowOriginals]=useState(false);
   const [openingStock,setOpeningStock]=useState<Record<string,string>>({});
-  const [approvedPhotoIds,setApprovedPhotoIds]=useState<string[]>([]);
+  const [approvedPhotoIds,setApprovedPhotoIds]=useState<string[]>();
   useEffect(() => {
     if (!product || !['queued','running'].includes(product.rawIntake?.copyAttempt)) return;
     let cancelled=false;
@@ -484,7 +484,7 @@ export default function AdminProductEdit() {
           </label>)}
         </div>}
         {['DRAFT','PENDING_QC'].includes(product.status) && <p className="mt-2 font-ui text-sm text-mitti">
-          Publishing uses {approvedPhotoIds.length ? approvedPhotoIds.length+' selected studio views' : 'previously approved listing photos'}.
+          {approvedPhotoIds===undefined ? 'Publishing uses the studio’s recommended photos and cover when available.' : approvedPhotoIds.length ? 'Publishing uses '+approvedPhotoIds.length+' selected studio views.' : 'Publishing uses previously approved listing photos.'}
           {variants.every(v=>Number(openingStock[v.id] || v.inventory)<=0) ? ' With zero stock, shoppers will see Sold out.' : ''}
         </p>}
         <details className="mt-2 font-ui text-sm" onToggle={e=>setShowOriginals(e.currentTarget.open)}><summary className="cursor-pointer">Private source photos and notes</summary>

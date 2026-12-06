@@ -42,9 +42,9 @@ export function TileGallery({name, views, href, onOpen, children, detailView, ea
       <span>{rail.active===detailView.index ? 'Full view' : detailView.label}</span>
     </button>}
     {views.length>1 && <div className="loom-gallery-nav">
-      <button type="button" aria-label={'Previous photo of '+name} aria-disabled={rail.active===0} onClick={()=>rail.step(-1)}><ChevronLeft size={18}/></button>
+      <button type="button" aria-label={'Previous photo of '+name} onClick={()=>rail.step(-1)}><ChevronLeft size={18}/></button>
       <span className="sr-only" aria-live={playback.controls && !playback.paused ? "off" : "polite"} aria-atomic="true">{views[rail.active]?.label}, {rail.active+1} of {views.length}</span>
-      <button type="button" aria-label={'Next photo of '+name} aria-disabled={rail.active===views.length-1} onClick={()=>rail.step(1)}><ChevronRight size={18}/></button>
+      <button type="button" aria-label={'Next photo of '+name} onClick={()=>rail.step(1)}><ChevronRight size={18}/></button>
     </div>}
   </div>;
 }

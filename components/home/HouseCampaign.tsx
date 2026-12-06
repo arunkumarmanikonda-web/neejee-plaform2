@@ -7,6 +7,8 @@ import { Check, ShoppingBag, ZoomIn } from 'lucide-react';
 import { StudyPurchase } from '@/components/shop/StudyPurchase';
 import { ClothViewer } from './ClothViewer';
 import { PublicShopImage } from '@/components/product/PublicShopImage';
+import { PhotoControls } from '@/components/gallery/PhotoControls';
+import { usePhotoPlayback } from '@/components/gallery/usePhotoPlayback';
 import { usePhotoRail } from '@/components/gallery/usePhotoRail';
 import { studies } from '@/lib/shop-studies';
 import { studyTextiles } from '@/lib/study-textiles';
@@ -48,7 +50,7 @@ const editorial = (['surkh','neel','haldi'] as const).map((id): Feature => {
 
 type Lead = Awaited<ReturnType<typeof editLead>>;
 function featuredStock(piece: NonNullable<Lead>): Feature {
-  const photos = [...new Set([piece.cover, ...piece.images].filter((src):src is string => Boolean(src)))].slice(0,3);
+  const photos = [...new Set([piece.cover, ...piece.images].filter((src):src is string => Boolean(src)))];
   return {
     id:piece.slug, name:piece.name, alias:piece.shortName && !piece.name.toLowerCase().includes(piece.shortName.toLowerCase()) ? piece.shortName : undefined,
     shade:piece.colour || '', price:piece.price, region:piece.region || undefined,
@@ -74,10 +76,11 @@ function RailPhoto({photo,first,preview}: {photo:Photograph;first:boolean;previe
     onError={()=>setFailure(source !== photo.src ? 'original' : 'unavailable')}/>;
 }
 
-function FeatureGallery({piece,onInspect}: {piece:Feature;onInspect:()=>void}) {
+function FeatureGallery({piece,onInspect}: {piece:Feature;onInspect:(index:number)=>void}) {
   const rail = usePhotoRail(piece.photos.length);
+  const playback = usePhotoPlayback(piece.photos.length,rail.active,rail.go,{intervalMs:9000,resumeAfterScroll:true});
   const inspectLabel = piece.productUrl ? 'Look closer' : piece.id === 'neel' ? 'Unfold the pallu' : 'See the border';
-  return <div className={styles.gallery}>
+  return <div {...playback.regionProps} className={styles.gallery} role="group" aria-roledescription="carousel" aria-label={piece.name}>
     <div className={styles.frame}>
       <div className={'photo-rail '+styles.track} {...rail.props} onKeyDown={rail.onKeyDown} role="group" aria-label={'Photographs of '+piece.name}>
         {piece.photos.map((photo,i)=><div data-slide="" key={photo.src} aria-hidden={rail.active!==i}>
@@ -86,10 +89,8 @@ function FeatureGallery({piece,onInspect}: {piece:Feature;onInspect:()=>void}) {
       </div>
     </div>
     <div className={styles.galleryFoot}>
-      {piece.photos.length>1 && <div className={styles.views} role="group" aria-label="Choose a photograph">
-        {piece.photos.map((photo,i)=><button type="button" key={photo.src} aria-pressed={rail.active===i} onClick={()=>rail.go(i)}>{photo.label}</button>)}
-      </div>}
-      <button type="button" className={styles.inspect} onClick={onInspect} aria-haspopup="dialog"><ZoomIn aria-hidden size={16}/>{inspectLabel}</button>
+      {piece.photos.length>1 && <PhotoControls name={piece.name} step={rail.step} playback={playback}/>}
+      <button type="button" className={styles.inspect} onClick={()=>onInspect(rail.active)} aria-haspopup="dialog"><ZoomIn aria-hidden size={16}/>{inspectLabel}</button>
     </div>
   </div>;
 }
@@ -133,7 +134,7 @@ export function HouseCampaign({lead,preview,email,review=false}: {lead:Lead;prev
     <div className={styles.stage} data-poster={campaignPortrait}>
       <div className={styles.visual}>
         {campaignPortrait ? <CampaignPortrait/> :
-          <FeatureGallery key={piece.id} piece={piece} onInspect={()=>inspect(detailIndex)}/>}
+          <FeatureGallery key={piece.id} piece={piece} onInspect={inspect}/>}
       </div>
       <div className={styles.copy}>
         <div className={styles.nameGroup}>

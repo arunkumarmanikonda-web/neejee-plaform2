@@ -1,25 +1,31 @@
 'use client';
 import Image from 'next/image';
-import { Pause, Play } from 'lucide-react';
+import { useState } from 'react';
+import { usePhotoRail } from '@/components/gallery/usePhotoRail';
+import { PhotoControls } from '@/components/gallery/PhotoControls';
 import { DetailViewer } from './DetailViewer';
 import { usePhotoPlayback } from '@/components/gallery/usePhotoPlayback';
 import './tile-gallery.css';
 
-export function ProductPhotoGallery({product, galleryImages, activeImage, setActiveImage, onSale, discount}: {
+export function ProductPhotoGallery({product, galleryImages, onSale, discount}: {
   product:{name:string; galleryLabels?:Record<string,string>; arTryOnEligible?:boolean; aiTryOnEligible?:boolean; video?:string};
-  galleryImages:string[]; activeImage:number; setActiveImage:(index:number)=>void; onSale:boolean; discount:number;
+  galleryImages:string[]; onSale:boolean; discount:number;
 }) {
-  const playback=usePhotoPlayback(galleryImages.length, activeImage, setActiveImage, {intervalMs:9000});
+  const rail=usePhotoRail(galleryImages.length);
+  const {active:activeImage,go:setActiveImage}=rail;
+  const [inspecting,setInspecting]=useState(false);
+  const playback=usePhotoPlayback(galleryImages.length,activeImage,setActiveImage,{intervalMs:9000,resumeAfterScroll:true,suspended:inspecting});
   return (
     <div {...playback.regionProps} role="group" aria-label={product.name+' photographs'} aria-roledescription="carousel">
           <div className={(galleryImages.length === 1 ? "aspect-[3/2]" : "aspect-[4/5]")+" bg-beige relative overflow-hidden"}>
-            {galleryImages?.[activeImage] ? (
-              <Image src={galleryImages[activeImage]} alt={[product.name,product.galleryLabels?.[galleryImages[activeImage]]].filter(Boolean).join(' · ')} fill priority sizes="(min-width:1024px) 50vw, 100vw" className={galleryImages.length === 1 ? "object-contain" : "object-cover"} />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-mitti italic">Studio photography coming soon</div>
-            )}
-            {playback.controls && <button type="button" data-playback="" className="nj-photo-playback" aria-label={(playback.paused ? 'Play' : 'Pause')+' photos of '+product.name} onClick={playback.toggle}>{playback.paused ? <Play size={16}/> : <Pause size={16}/>}</button>}
-            <DetailViewer photos={galleryImages} selected={activeImage} onSelect={setActiveImage} name={product.name}/>
+            {galleryImages.length ? <div className="photo-rail h-full" {...rail.props} onKeyDown={rail.onKeyDown} tabIndex={galleryImages.length>1?0:undefined}>
+              {galleryImages.map((src,i)=><div key={src} data-slide="" aria-hidden={activeImage!==i}>
+                {Math.abs(i-activeImage)<=1 && <Image src={src} alt={[product.name,product.galleryLabels?.[src]].filter(Boolean).join(' · ')} fill priority={i===0}
+                  sizes="(min-width:1024px) 50vw, 100vw" className="object-contain"/>}
+              </div>)}
+            </div> : <div className="w-full h-full flex items-center justify-center text-mitti italic">Studio photography coming soon</div>}
+            {galleryImages.length>1 && <div className="absolute bottom-3 left-3"><PhotoControls name={product.name} step={rail.step} playback={playback}/></div>}
+            <DetailViewer photos={galleryImages} selected={activeImage} onSelect={setActiveImage} name={product.name} onOpenChange={setInspecting}/>
             {onSale && (
               <span className="absolute top-4 left-4 badge-founder">ON SALE · -{discount}%</span>
             )}

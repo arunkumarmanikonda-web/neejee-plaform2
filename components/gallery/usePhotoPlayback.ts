@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 export function usePhotoPlayback(count: number, active: number, select: (index: number) => void,
-  { resumeAfterScroll = false, intervalMs = 4800 }: { resumeAfterScroll?: boolean; intervalMs?: number } = {}) {
+  { resumeAfterScroll = false, intervalMs = 4800, suspended = false }: { suspended?: boolean; resumeAfterScroll?: boolean; intervalMs?: number } = {}) {
   const region = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(true);
@@ -45,10 +45,10 @@ export function usePhotoPlayback(count: number, active: number, select: (index: 
   }, [count]);
 
   useEffect(() => {
-    if (count < 2 || reduced || paused || hovered || pointerDown || !visible || !tabVisible) return;
+    if (count < 2 || suspended || reduced || paused || hovered || pointerDown || !visible || !tabVisible) return;
     const timer = window.setTimeout(() => select((active + 1) % count), intervalMs);
     return () => clearTimeout(timer);
-  }, [count, active, select, intervalMs, reduced, paused, hovered, pointerDown, visible, tabVisible]);
+  }, [count, active, select, intervalMs, suspended, reduced, paused, hovered, pointerDown, visible, tabVisible]);
 
   return {
     controls: count > 1 && !reduced, paused, toggle: () => setPaused(value => !value),

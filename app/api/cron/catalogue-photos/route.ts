@@ -1,3 +1,4 @@
+import { publishQueuedSelections } from '@/lib/ai-photo-studio/publish-selection';
 import { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -14,7 +15,8 @@ export async function GET(request: Request) {
     return NextResponse.json({error:'Unauthorized'},{status:401});
   }
   const [processed, copyProcessed, archivedSources] = await Promise.all([processQueuedPhotos(), processQueuedRawCopy(), archiveQueuedSources()]);
-  return NextResponse.json({processed, copyProcessed,archivedSources});
+  const selectionsProcessed=await publishQueuedSelections();
+  return NextResponse.json({processed, copyProcessed,archivedSources,selectionsProcessed});
 }
 
 async function processQueuedPhotos() {

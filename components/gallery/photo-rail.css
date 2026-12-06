@@ -3,3 +3,7 @@
 .photo-rail>[data-slide]{position:relative;flex:0 0 100%;width:100%;min-width:0;scroll-snap-align:start;overflow:hidden}
 .photo-rail[data-dragging]{scroll-snap-type:none;cursor:grabbing;user-select:none}
 .photo-rail[data-dragging] *{cursor:grabbing!important;user-select:none}
+
+.photo-controls{display:inline-flex;align-items:center;width:max-content;border:1px solid #aa947c;border-radius:2rem;background:#fffaf0;color:#432b23}
+.photo-controls button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
+.photo-controls button:is(:hover,:focus-visible){background:#efe2ce}
