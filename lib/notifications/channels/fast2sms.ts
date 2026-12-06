@@ -267,20 +267,21 @@ export const fast2smsAdapter: ChannelAdapter = {
 
       const data = await res.json().catch(() => ({}));
 
-      if (!res.ok || data?.return === false) {
+      if (!res.ok || data?.return !== true || !data?.request_id) {
         return {
           ok: false,
           providerResponse: data,
           rateLimited: res.status === 429,
           retryAfterMs: retryAfterMs(res.headers.get('retry-after')),
-          errorMessage: data?.message?.[0] || data?.message || `HTTP ${res.status}`,
+          submissionRejected: data?.return===false,
+          errorMessage: (Array.isArray(data?.message)?data.message.join(' '):String(data?.message||'No SMS acceptance reference')).slice(0,250),
           permanentFailure: res.status === 400 || res.status === 401,
         };
       }
 
       return {
         ok: true,
-        providerRequestId: data?.request_id || data?.message?.[0] || undefined,
+        providerRequestId: String(data.request_id),
         providerResponse: data,
       };
     } catch (e: any) {

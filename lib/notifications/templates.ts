@@ -73,7 +73,7 @@ export function renderTemplate(event: NotificationEvent, data: Record<string, an
           `Namaste, ${esc((data.customerName || 'friend').split(' ')[0])}.`,
           `<p>Your order <strong>${orderNumber}</strong> is in our hands. Total: <strong>₹${total}</strong>.</p>
            <p>We will inspect, sign, and pack each piece personally before it travels to you.</p>`,
-          { href: `${PROD_URL}/order-confirmation?order=${encodeURIComponent(orderNumber)}`, label: 'VIEW ORDER' },
+          { href: data.invoiceUrl || `${PROD_URL}/order-confirmation?order=${encodeURIComponent(orderNumber)}`, label: data.invoiceUrl ? 'VIEW INVOICE' : 'VIEW ORDER' },
         )),
         smsText: `NEEJEE: Order ${orderNumber} received. Total ₹${total}. Track at ${PROD_URL}/account`,
       };
@@ -83,7 +83,7 @@ export function renderTemplate(event: NotificationEvent, data: Record<string, an
       // Token is passed in from the caller so we don't have to import crypto here.
       const invoiceLink = data.invoiceUrl
         ? `<p style="margin-top:16px;font-size:13px;">
-             Your tax invoice is ready.
+             Your order invoice:
              <a href="${esc(data.invoiceUrl)}" style="color:#8B2E2A;text-decoration:underline;">Download or print invoice →</a>
            </p>`
         : '';

@@ -26,6 +26,7 @@ const nextConfig = {
   },
   serverExternalPackages: ['@electric-sql/pglite', '@sparticuz/chromium'],
   outputFileTracingIncludes: {
+    '/api/orders/*/invoice': ['./node_modules/@sparticuz/chromium/bin/*.br'],
     '/api/catalog/**': ['./node_modules/@sparticuz/chromium/bin/*.br'],
     '/api/cron/database-recovery': ['./.neejee-postgres/*','./node_modules/@electric-sql/pglite/dist/*.wasm','./node_modules/@electric-sql/pglite/dist/*.data'], '/api/ai/mirror': ['./public/brand/lookbook/*.webp','./public/brand/bazaar/surkh.webp','./public/brand/bazaar/neel.webp','./public/brand/bazaar/haldi.webp','./public/brand/pairing/*.webp'] },
   experimental: { cpus: 2, webpackMemoryOptimizations: true, optimizePackageImports: ['lucide-react'] },

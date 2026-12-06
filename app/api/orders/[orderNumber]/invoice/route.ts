@@ -6,6 +6,7 @@ import { verifyInvoiceToken } from '@/lib/finance/invoice-token';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const maxDuration=60;
 
 function invoiceNeedsReview(order: any, inv: any) {
   if ((order.total || 0) <= 0) return false;
@@ -115,12 +116,21 @@ export async function GET(req: Request, props: { params: Promise<{ orderNumber: 
   if (invoiceNeedsReview(order, inv)) return invoiceUnavailable(409);
   const invoiceForRender = await enrichInvoiceLines(inv);
 
-  const autoPrint = url.searchParams.get('auto') !== '0';
+  const pdf=url.searchParams.get('format')==='pdf';
+  const autoPrint = !pdf && url.searchParams.get('auto') === '1';
+  url.searchParams.set('format','pdf');
   const html = await renderInvoiceHtml(invoiceForRender, {
     autoPrint,
-    backHref: '/account?tab=orders',
+    hideToolbar:pdf,
+    downloadHref:url.pathname+url.search,
+    backHref:isAdmin?'/admin/orders/'+encodeURIComponent(params.orderNumber):'/account?tab=orders',
   });
 
+  if (pdf) {
+    const { renderHtmlToPdfBuffer } = await import('@/lib/catalogue-builder/pdf');
+    const bytes=await renderHtmlToPdfBuffer(html);
+    return new Response(new Uint8Array(bytes),{headers:{'Content-Type':'application/pdf','Cache-Control':'private, no-store','Content-Disposition':'attachment; filename="Neejee-'+params.orderNumber.replace(/[^a-zA-Z0-9-]/g,'')+'-invoice.pdf"'}});
+  }
   return new Response(html, {
     status: 200,
     headers: {

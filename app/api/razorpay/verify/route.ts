@@ -1,3 +1,4 @@
+import { queueCheckoutReceipt, deliverCheckoutReceipts } from '@/lib/notifications/checkout-receipt';
 import { razorpayCredentials, liveCheckoutUnavailable } from '@/lib/payments/razorpay-credentials';
 // Verify Razorpay signature, bind it to the exact stored gateway order,
 // consume all checkout reservations, and materialize the paid NEEJEE Order atomically.
@@ -219,6 +220,7 @@ export async function POST(request: Request) {
               orderNumber: generateOrderNumber(),
               userId: session?.id || null,
               addressId,
+              checkoutEmail: snapshot.email,
               guestEmail: session?.id ? null : snapshot.email,
               guestName: session?.id ? null : snapshot.customerName,
               subtotal: pricing.subtotal ?? snapshot.subtotal,
@@ -293,6 +295,7 @@ export async function POST(request: Request) {
             } as any,
           });
 
+          await queueCheckoutReceipt(tx,created,{email:snapshot.email,phone:contact.phone || snapshot.phone || '',name:address.name || snapshot.customerName || 'Customer',sms:contact.smsUpdates,whatsapp:contact.whatsappUpdates});
           return created;
         });
       } catch (error: any) {
@@ -394,34 +397,7 @@ export async function POST(request: Request) {
         console.warn('[verify] invoice posting failed:', e.message);
       }
 
-      try {
-        const { notify } = await import('@/lib/notifications');
-        const { invoiceTokenFor } = await import('@/lib/finance/invoice-token');
-        const base = process.env.NEXT_PUBLIC_BASE_URL || 'https://neejee.com';
-        const invoiceUrl = `${base}/api/orders/${encodeURIComponent(order.orderNumber)}/invoice?token=${invoiceTokenFor(order.id)}`;
-        await notify({
-          event: 'ORDER_CONFIRMED',
-          ...(session?.id
-            ? { userId: session.id }
-            : {
-                recipients: [{
-                  email: snapshot.email,
-                  name: snapshot.customerName || undefined,
-                  phone: snapshot.phone || undefined,
-                }],
-              }),
-          data: {
-            orderNumber: order.orderNumber,
-            customerName: snapshot.customerName || 'friend',
-            invoiceUrl,
-            totalPaise: order.total,
-          },
-          context: { type: 'ORDER', id: order.id } as any,
-        });
-      } catch (e: any) {
-        console.warn('[verify] confirmation notification failed:', e.message);
-      }
-
+      await deliverCheckoutReceipts(order.id).catch(() => console.warn('[verify] receipt queued for retry'));
       return NextResponse.json({ success: true, order:{orderNumber:order.orderNumber} });
     }
 

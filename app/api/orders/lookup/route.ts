@@ -38,12 +38,12 @@ export async function POST(req: Request) {
         id: true,
         userId: true,
         orderNumber: true,
-        guestEmail: true,
+        guestEmail: true, checkoutEmail:true,
         user: { select: { email: true } },
       },
     });
 
-    const ownerEmail = String(order?.user?.email || order?.guestEmail || '').trim().toLowerCase();
+    const ownerEmail = String(order?.checkoutEmail || order?.guestEmail || order?.user?.email || '').trim().toLowerCase();
     if (!order || !ownerEmail || ownerEmail !== email) {
       return NextResponse.json({ error: NOT_FOUND }, { status: 404 });
     }

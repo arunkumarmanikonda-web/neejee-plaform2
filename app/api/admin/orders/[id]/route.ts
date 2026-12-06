@@ -32,7 +32,12 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
       },
     });
     if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
-    return NextResponse.json({ order, shiprocketConfigured: shiprocketConfigured() });
+    const [receipts,legacy]=await Promise.all([
+      prisma.notificationDispatch.findMany({where:{orderId:order.id,templateName:'checkout_receipt'},orderBy:{createdAt:'asc'},select:{channel:true,status:true,recipient:true,errorMessage:true}}),
+      prisma.notificationLog.findMany({where:{contextId:order.id,contextType:'ORDER',event:{in:['ORDER_CONFIRMED','ORDER_PLACED']}},orderBy:{createdAt:'desc'},take:12,select:{channel:true,status:true,recipient:true,errorMessage:true}}),
+    ]);
+    const confirmations=[...receipts,...legacy].map(r=>({...r,status:r.status.toLowerCase()}));
+    return NextResponse.json({ order:{...order,confirmations}, shiprocketConfigured: shiprocketConfigured() });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
@@ -137,7 +142,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
 
     // Unified notification on status change. Routes through the engine —
     // logs, respects user preferences, fans out across configured channels.
-    if (status && ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED', 'CONFIRMED'].includes(status)) {
+    if (status && !(status==='CONFIRMED' && await prisma.notificationDispatch.count({where:{orderId:updated.id,templateName:'checkout_receipt'}})) && ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED', 'CONFIRMED'].includes(status)) {
       try {
         const { notify } = await import('@/lib/notifications');
         const eventMap: Record<string, any> = {

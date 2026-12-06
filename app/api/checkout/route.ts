@@ -12,7 +12,8 @@ import { orderShippingAddress } from '@/lib/checkout/order-shipping-address';
 import { codAttemptKey, codRequestHash, confirmedCodOrder, findCodAttempt } from '@/lib/checkout/cod-attempt';
 import { getSession } from '@/lib/auth';
 import { generateOrderNumber } from '@/lib/utils';
-import { sendEmail, orderPlacedEmail } from '@/lib/email';
+import { queueCheckoutReceipt, deliverCheckoutReceipts } from '@/lib/notifications/checkout-receipt';
+
 import { calculateCheckoutPricing, CheckoutPricingError } from '@/lib/checkout/pricing';
 import {
   consumeUnreservedInventory,
@@ -220,6 +221,7 @@ export async function POST(request: Request) {
             ...(attempt ? { codAttemptKey: attempt.key, codRequestHash: attempt.hash } : {}),
             userId: session?.id || null,
             addressId,
+            checkoutEmail: normalizedEmail,
             guestEmail: session ? null : normalizedEmail,
             guestName: session ? null : address.name,
             subtotal,
@@ -266,6 +268,7 @@ export async function POST(request: Request) {
           });
         }
 
+        await queueCheckoutReceipt(tx, created, {email:normalizedEmail,phone:contact.phone,name:address.name,sms:contact.smsUpdates,whatsapp:contact.whatsappUpdates});
         return created;
       });
 
@@ -280,43 +283,7 @@ export async function POST(request: Request) {
         data: { recoveredOrderId: order.id, recoveredAt: new Date() },
       }).catch((e) => console.warn('[checkout] recovery mark failed:', e.message));
 
-      const orderForEmail = {
-        ...order,
-        customerName: address.name,
-        items: verifiedItems.map((item) => ({ ...item, subtotal: item.total })),
-      };
-
-      try {
-        const { notify } = await import('@/lib/notifications');
-        const recipients = order.userId
-          ? { userId: order.userId }
-          : { recipients: [{ email: normalizedEmail, phone: contact.phone, name: address.name }] };
-        await notify({
-          event: 'ORDER_PLACED',
-          ...recipients,
-          data: {
-            orderNumber: order.orderNumber,
-            totalPaise: order.total,
-            customerName: address.name,
-          },
-          context: {
-            type: 'ORDER',
-            id: order.id,
-            smsVars: {
-              orderNumber: order.orderNumber,
-              total: Math.round((order.total || 0) / 100).toString(),
-            },
-          } as any,
-        });
-      } catch (e: any) {
-        console.warn('[checkout] notify failed:', e?.message);
-        sendEmail({
-          to: normalizedEmail,
-          subject: `Order received — ${order.orderNumber}`,
-          html: orderPlacedEmail(orderForEmail),
-        }).catch(() => {});
-      }
-
+      await deliverCheckoutReceipts(order.id).catch(() => console.warn('[checkout] receipt queued for retry'));
       return NextResponse.json(confirmedCodOrder(order));
     }
 

@@ -489,6 +489,12 @@ model Order {
   user               User?         @relation(fields: [userId], references: [id])
   addressId          String?
   address            Address?      @relation(fields: [addressId], references: [id])
+  checkoutEmail      String?
+  carrierStatus      String?
+  carrierCheckedAt   DateTime?
+  pickupState        String?
+  pickupDate         String?
+  pickupReference    String?
   guestEmail         String?
   guestName          String?
   items              OrderItem[]

@@ -420,6 +420,7 @@ export interface RenderOptions {
   autoPrint?: boolean;
   hideToolbar?: boolean;
   backHref?: string;
+  downloadHref?:string;
 }
 
 export async function renderInvoiceHtml(inv: any, opts: RenderOptions = {}): Promise<string> {
@@ -473,7 +474,7 @@ ${
 <div class="nj-toolbar" data-noprint>
   <a class="nj-back" href="${esc(backHref)}">← Back</a>
   <div class="nj-actions">
-    <button class="nj-btn nj-btn-secondary" onclick="window.print()">Save PDF</button>
+    ${opts.downloadHref ? '<a class="nj-btn nj-btn-secondary" href="'+esc(opts.downloadHref)+'" download>Download PDF</a>' : '<button class="nj-btn nj-btn-secondary" onclick="window.print()">Save PDF</button>'}
     <button class="nj-btn" onclick="window.print()">Print</button>
   </div>
 </div>
@@ -977,13 +978,21 @@ const INVOICE_CSS = `
     }
 
     .nj-stage { padding: 0; }
+    .nj-header, .nj-issuer, .nj-parties, .nj-totals-wrap { margin-bottom: 6px; }
+    .nj-mark { width: 175px; }
+    .nj-story, .nj-badges, .nj-thanks-cta { display:none; }
+    .nj-signoff, .nj-thanks, .nj-bank-terms { margin-top: 6px; }
+    .nj-bank-terms, .nj-words, .nj-notes { padding: 5px 9px; }
+    .nj-totals tr td { padding: 2px 0; }
+    table.nj-lines thead th, table.nj-lines tbody td { padding: 5px; }
+    .nj-divider { margin: 4px 0; }
 
     .nj-invoice {
       width: 210mm;
       min-height: 297mm;
       max-width: none;
       margin: 0;
-      padding: 12mm 12mm 10mm 12mm;
+      padding: 8mm 10mm;
       box-shadow: none;
       background-image: none;
       background: #F4EFE6;

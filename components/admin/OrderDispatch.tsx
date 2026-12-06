@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { dispatchPayment,reviewable } from '@/lib/shipping/shiprocket-dispatch';
 
-type InputOrder={orderNumber:string;status:string;paymentMethod:string|null;paymentStatus:string;awbNumber:string|null;
+const pickupLabels:Record<string,string>={SCHEDULED:'Pickup scheduled',REQUESTED:'Pickup requested, awaiting a date',REQUESTING:'Pickup request in progress',CHECK_PICKUP:'Pickup request unconfirmed',COLLECTED:'Collected by the courier',ISSUE:'Pickup issue',NOT_CONFIRMED:'Pickup has not been confirmed',UNKNOWN:'Pickup status unavailable'};
+type InputOrder={pickupState:string|null;pickupDate:string|null;pickupReference:string|null;carrierStatus:string|null;carrierCheckedAt:string|null;orderNumber:string;status:string;paymentMethod:string|null;paymentStatus:string;awbNumber:string|null;
   shiprocketPaymentMode:string|null;shiprocketShipmentId:string|null;shiprocketStage:string|null;shiprocketClaimedAt:string|null};
 export function OrderDispatch({order,onChange,carrierConnected}:{order:InputOrder;carrierConnected:boolean;onChange:()=>Promise<void>}) {
   const [busy,setBusy]=useState(false);
@@ -29,9 +30,28 @@ export function OrderDispatch({order,onChange,carrierConnected}:{order:InputOrde
     } catch {setMessage('Could not reach the console. Refresh the order before trying again.');}
     finally{setBusy(false);}
   }
+  async function carrier(action:'refresh'|'request') {
+    setBusy(true);setMessage('');
+    try {
+      const res=await fetch('/api/admin/orders/'+encodeURIComponent(order.orderNumber)+'/pickup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});
+      const data=await res.json();
+      setMessage(data.error||data.message);
+      await onChange();
+    } catch {setMessage('Could not reach Shiprocket. Refresh carrier status.');}
+    finally {setBusy(false);}
+  }
   return <div className="mt-4 space-y-2 border-t border-mitti/20 pt-3 font-ui text-sm">
     {order.shiprocketShipmentId && <p>Shiprocket shipment {order.shiprocketShipmentId}</p>}
-    {review ? <details open><summary className="font-semibold">Reconcile with Shiprocket</summary>
+    {order.shiprocketShipmentId && <section className="space-y-2" aria-label="Carrier pickup">
+      <strong>{pickupLabels[order.pickupState||''] || 'Pickup has not been confirmed'}</strong>
+      {order.carrierStatus && <p>Shiprocket status · {order.carrierStatus}</p>}
+      {order.pickupDate && <p>Pickup date · {order.pickupDate}</p>}
+      {order.pickupReference && <p>Pickup reference · {order.pickupReference}</p>}
+      {!order.awbNumber && <p>Awaiting a courier waybill (AWB).</p>}
+      <button type="button" className="btn-outline" disabled={busy} onClick={()=>void carrier('refresh')}>Check Shiprocket status</button>
+      {order.awbNumber && expectedMode && order.pickupState==='NOT_CONFIRMED' && <button type="button" className="btn-primary" disabled={busy} onClick={()=>void carrier('request')}>Request pickup</button>}
+    </section>}
+    {review ? <details><summary className="font-semibold">Reconcile with Shiprocket</summary>
       <p className="mt-2">Search for {order.orderNumber} in the carrier dashboard and check its shipment, AWB and payment method.</p>
       <label className="block mt-2">Dashboard result<select value={choice} onChange={e=>{setChoice(e.target.value);setChecked(false);}} className="w-full p-2 bg-ivory border">
         <option value="found">Matching shipment found</option><option value="absent" disabled={paymentReview}>{order.shiprocketShipmentId?'No AWB assigned to this shipment':'No matching shipment exists'}</option></select></label>
