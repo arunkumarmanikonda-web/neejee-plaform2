@@ -102,6 +102,7 @@ export default async function AboutPage() {
 
         <section className="max-w-2xl mx-auto px-6 pb-20 pt-4 text-center">
           <Link href={content.ctaUrl} className="btn-primary inline-block">{content.ctaText}</Link>
+          <p className="mt-8 font-ui text-sm text-mitti"><Link className="underline" href="/edits/sarees/photo-credits">Photography acknowledgements</Link></p>
         </section>
       </main>
       <Footer />

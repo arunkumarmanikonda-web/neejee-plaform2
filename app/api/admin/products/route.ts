@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache';
 import { productSlug } from '@/lib/catalog/product-slug';
 import { galleryFamily, gallerySize, readDirection, readFeaturePhotos, type FeaturePhoto } from '@/lib/ai-photo-studio/gallery-plan';
 import { intakeCategories } from '@/lib/catalog/intake-categories';
@@ -520,6 +521,7 @@ export async function POST(request: Request) {
       throw lastError || new Error('Failed to create product');
     }
 
+    if (createdProduct.status === 'ACTIVE') revalidatePath('/');
     return NextResponse.json({
       success: true,
       product: createdProduct,
