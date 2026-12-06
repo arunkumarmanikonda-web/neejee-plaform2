@@ -11,15 +11,14 @@ export type PieceView = { src: string; label: string; focus?: string; zoom?: num
 
 export function catalogueViews(images: string[]): PieceView[] {
   const photos = [...new Set(images.filter(Boolean))];
-  const views = photos.map((src,i) => ({ src, label: i ? 'Photo ' + (i+1) : 'Full view' }));
-  return photos.length ? [...views, {src:photos[0],label:'Detail crop',focus:'50% 62%',zoom:2.3}] : views;
+  return photos.map((src,i) => ({ src, label: i ? 'Photo ' + (i+1) : 'Full view' }));
 }
 
 export function TileGallery({name, views, href, onOpen, children, detailView, eager = false, initialView = 0, autoCount = views.length}: {
   name:string; views:PieceView[]; href?:string; onOpen?:(index:number)=>void; children?:ReactNode; detailView?: { index:number; label:string }; eager?:boolean; initialView?:number; autoCount?:number;
 }) {
   const rail = usePhotoRail(views.length, initialView);
-  const playback = usePhotoPlayback(Math.min(autoCount, views.length), rail.active, rail.go, { resumeAfterScroll: true });
+  const playback = usePhotoPlayback(Math.min(autoCount, views.length), rail.active, rail.go, { resumeAfterScroll: true, intervalMs: 9000 });
   return <div {...playback.regionProps} className="nj-photo nj-gallery" role="group" aria-roledescription="carousel"
     aria-label={'Photographs of '+name} onKeyDown={rail.onKeyDown}>
     <div className="photo-rail nj-photo-rail" {...rail.props}>

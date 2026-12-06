@@ -7,15 +7,15 @@ import { allAccessoriesPresent, defaultStyling, editorialLooks, editorialOptions
 import type { CounterCloth } from '@/lib/counter';
 import styles from './Lookbook.module.css';
 
-type Props = {initial:Styling;personalMirror:boolean; accessories?:StyleOption[]; items?:CounterCloth[]; product?:string; variant?:string; standalone?:boolean};
+type Props = {review?:boolean;initial:Styling;personalMirror:boolean; accessories?:StyleOption[]; items?:CounterCloth[]; product?:string; variant?:string; standalone?:boolean};
 type View = 'full'|'detail'|'film';
 const savedKey='neejee.saved-look.v1';
 
-export function Lookbook({initial,personalMirror,items=[],accessories=[],product,variant,standalone=false}:Props) {
+export function Lookbook({review=false,initial,personalMirror,items=[],accessories=[],product,variant,standalone=false}:Props) {
   const [choice,setChoice]=useState(initial);
   const defaults=defaultStyling(initial.look);
   const custom=useRef({blouse:!!initial.blouse&&initial.blouse!=='none',shoe:initial.shoe!==defaults.shoe,jewel:initial.jewel!==defaults.jewel});
-  const [selectedId,setSelectedId]=useState(()=>items.find(item=>variant?item.id==='v-'+variant:item.slug===product)?.id||((product||variant)?'missing':''));
+  const [selectedId,setSelectedId]=useState(()=>items.find(item=>variant?item.id==='v-'+variant:item.slug===product)?.id||((product||variant)?'missing':review?'':items[0]?.id || ''));
   const [view,setView]=useState<View>('full');
   const [focus,setFocus]=useState(58);
   const [saved,setSaved]=useState('');
@@ -66,11 +66,12 @@ export function Lookbook({initial,personalMirror,items=[],accessories=[],product
     catch {setSaved('Open the link below to bookmark your look.');}
   }
   function switchView(next:View){setView(next);setFocus(58);}
+  if(!review && !items.length) return <section className={styles.tray}><h1 className={styles.missingTitle}>Saree styling</h1><p>Styling opens when a piece is available to try on.</p><Link className={styles.savedLink} href="/edits/sarees">Explore the saree collection</Link></section>;
   if(stale) return <section className={styles.tray}><h1 className={styles.missingTitle}>This piece has left the styling tray.</h1><p>It may have sold. Your saved link still identifies the original piece.</p><Link className={styles.savedLink} href="/looks">See current styling ideas</Link></section>;
   return <section className={styles.book} aria-label="Saree styling ideas">
     <div className={styles.spread}>
       <div className={styles.photoColumn}>
-        <div className={styles.photoNav} aria-label="Saree colours">{editorialLooks.map(item=><button key={item.id} onClick={()=>changeLook(item.id)} aria-pressed={!garment&&choice.look===item.id}><i style={{background:item.colour}}/>{item.shade}</button>)}</div>
+        {review && <div className={styles.photoNav} aria-label="Saree colours">{editorialLooks.map(item=><button key={item.id} onClick={()=>changeLook(item.id)} aria-pressed={!garment&&choice.look===item.id}><i style={{background:item.colour}}/>{item.shade}</button>)}</div>}
         <div className={styles.photoStage}>
           {view==='film' && film ? /youtu\.be|youtube\.com|vimeo\.com/i.test(film) ? <a className={styles.primary} href={film}>Watch the original film</a> : <video key={film} controls autoPlay playsInline muted preload="metadata" aria-label="Drape in motion" src={film} /> :
             <img key={image} className={view==='detail'?styles.closeUp:styles.fullPhoto} style={view==='detail'?{objectPosition:'50% '+focus+'%',transformOrigin:'50% '+focus+'%'}:undefined} src={image} alt={garment?.alt||look.shade+' saree worn head to toe with juttis and jewellery'} fetchPriority="high"/>}
@@ -96,7 +97,7 @@ export function Lookbook({initial,personalMirror,items=[],accessories=[],product
     <section className={styles.tray} ref={tray} tabIndex={-1} id="styling-tray" aria-labelledby="tray-heading">
       <div className={styles.trayHead}><div><p className={styles.kicker}>Your styling tray</p><h2 id="tray-heading">The finishing touches.</h2></div>
         {restore&&<Link href={restore} className={styles.savedLink}>Open my saved look</Link>}</div>
-      {items.length>0&&<label className={styles.stock}>Style a piece from the shop <select value={garment?.id||''} onChange={e=>{setSelectedId(e.target.value);setView('full');setSaved('');}}><option value="">Editorial saree · {look.shade}</option>{items.map(g=><option key={g.id} value={g.id}>{g.name} · {g.description}</option>)}</select></label>}
+      {items.length>0&&<label className={styles.stock}>Style a piece from the shop <select value={garment?.id||''} onChange={e=>{setSelectedId(e.target.value);setView('full');setSaved('');}}>{review && <option value="">Editorial saree · {look.shade}</option>}{items.map(g=><option key={g.id} value={g.id}>{g.name} · {g.description}</option>)}</select></label>}
       <div className={styles.trayLayout}><div>
         <div className={styles.tabs} role="group" aria-label="Choose accessory type"><button aria-pressed={picking==='blouse'} onClick={()=>setPicking('blouse')}>Blouses</button><button aria-pressed={picking==='shoe'} onClick={()=>setPicking('shoe')}>Juttis</button><button aria-pressed={picking==='jewel'} onClick={()=>setPicking('jewel')}>Jewellery</button></div>
         <div className={styles.options}>{options.filter(item=>item.slot===picking).map(item=><button key={item.id} onClick={()=>changeAccessory(item.id)} aria-pressed={choice[picking]===item.id}><span><img src={item.image} alt="" loading="lazy"/>{choice[picking]===item.id&&<b><Check size={15}/></b>}</span>{item.name}{item.price&&<small className={styles.optionPrice}>{item.price}</small>}</button>)}</div>
@@ -106,10 +107,10 @@ export function Lookbook({initial,personalMirror,items=[],accessories=[],product
           <img className={styles.garmentThumb} src={image} alt={name} loading="lazy"/>
           {[shoe,jewel].map((item,i)=>item?<img key={item.id} src={item.image} alt={item.name} loading="lazy"/>:<span key={i}>{i?'No jewellery selected':'No jutti selected'}</span>)}
         </div><h3>Your look</h3><p>{[name,blouse?.name,shoe?.name,jewel?.name].filter(Boolean).join(' · ')}</p>
-        <p className={styles.subtle}>{personalMirror?'Your Aaina preview uses your selected pieces.':'Save your selections or explore a sample fitting in Aaina.'} Priced accessories are available in the shop.</p>
+        <p className={styles.subtle}>{personalMirror?'Your Aaina preview uses your selected pieces.':'Save your selections to revisit this look.'} Priced accessories are available in the shop.</p>
         {!allPresent&&<p role="status">One of your saved accessories has sold or moved. Choose another to try the look.</p>}
         {[blouse,shoe,jewel].map(item=>item?.href&&<Link className={styles.savedLink} key={item.id} href={item.href}>{item.name} · {item.price}</Link>)}
-        <div className={styles.ctas}>{allPresent&&(!garment||garment.mirrorHref)&&<Link className={styles.primary} href={mirror}>{personalMirror?'Try my look in Aaina':'See a sample fitting'}</Link>}
+        <div className={styles.ctas}>{allPresent&&(!garment||garment.mirrorHref)&&<Link className={styles.primary} href={mirror}>{personalMirror?'Try my look in Aaina':'Open Aaina'}</Link>}
           <button onClick={save} className={styles.save}><Bookmark size={16}/> Save look</button></div>
         {saved&&<p role="status">{saved} <Link href={address}>Open look link</Link></p>}
         {garment&&<Link className={styles.savedLink} href={garment.href}>View this piece · {garment.price}</Link>}

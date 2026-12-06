@@ -134,7 +134,7 @@ export function StudioSession({mode,piece,initialVariant,signedIn,configured,sty
               {status && <p role="status" className={styles.note}>{status}</p>}
               {error && <p role="alert" className={styles.notice}>{error}</p>}</>}
       </>}
-      {mirror && !configured && !fromBag && <SampleFitting/>}
+      {editorial && mirror && !configured && !fromBag && <SampleFitting/>}
       {!fromBag && displayedImage && <PhotoPair productImage={displayedImage} name={piece.name} wearable={mirror}/>}
     </section>
   </div>;

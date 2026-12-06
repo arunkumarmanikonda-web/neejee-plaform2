@@ -9,10 +9,12 @@ const covers = {
   furniture: { title: 'Furniture', hindi: 'घर', note: 'Wood, colour and carved detail.', image: '/brand/journey-furniture.webp', alt: 'A decorated wooden bed with turned legs' },
 } as const;
 
-export function ShopSign({ department }: { department: EditSlug }) {
+export function ShopSign({ department, cover, alt }: { department: EditSlug; cover?: string | null; alt?: string }) {
   const c = covers[department];
+  const textile = ['sarees','suits','clothing'].includes(department);
+  const image = textile ? cover : c.image;
   return <header className={styles.cover} data-department={department}>
-    <img src={c.image} alt={c.alt} fetchPriority="high"/>
+    {image && <img src={image} alt={textile ? alt || '' : c.alt} fetchPriority="high"/>}
     <div className={styles.copy}><span lang="hi">{c.hindi}</span><h1>{c.title}</h1><p>{c.note}</p></div>
   </header>;
 }

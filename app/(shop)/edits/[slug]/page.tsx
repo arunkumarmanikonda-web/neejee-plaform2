@@ -1,5 +1,4 @@
-import { cookies } from 'next/headers';
-import { reviewCookie } from '@/lib/collection-review';
+import { isCollectionPreview } from '@/lib/collection-review-server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
@@ -30,10 +29,12 @@ export default async function Page(props: Props) {
   const sort = ['newest','name'].includes(searchParams.sort || '') ? searchParams.sort! : 'featured';
   const textile = typeof searchParams.textile==='string'?searchParams.textile.trim().slice(0,100):'';
   const data = await readEdit(edit, Number(searchParams.page || 1), colour, sort, textile).catch(() => null);
-  const ids = studyIdsFor(edit.slug);
-  const {email} = await getPublicContact();
+  const hasTextiles = ['sarees','suits','clothing'].includes(edit.slug);
   const preview = previewPricingEnabled();
-  const review = (await cookies()).get(reviewCookie)?.value === '1';
+  const review = await isCollectionPreview();
+  const ids = review ? studyIdsFor(edit.slug) : [];
+  const contact = ids.length ? await getPublicContact() : null;
+  const cover = data?.pieces.find(piece => piece.cover);
   function url(c=colour, s=sort, page=1) {
     const q = new URLSearchParams();
     if(c) q.set('colour',c);
@@ -43,8 +44,8 @@ export default async function Page(props: Props) {
     return '/edits/'+params.slug+(q.size?'?'+q:'');
   }
   return <><Header shop/><main className="house-collection">
-    <ShopSign department={edit.slug}/><div className="nj-market house-shelf">
-    {data && data.total > 0 ? <section className="nj-shelf" aria-label="Shop available pieces">
+    <ShopSign department={edit.slug} cover={cover?.cover} alt={cover?.name}/><div className="nj-market house-shelf">
+    {data && data.total > 0 ? <section className="nj-shelf" aria-label="Shop the collection">
       <div className="nj-shelf-head"><div><h2>The collection</h2><p>{data.matches} {data.matches===1?'piece':'pieces'}</p></div></div>
       <div className="nj-tools"><div className="nj-filters" aria-label="Filter by colour"><Link href={url('')} aria-current={!colour}>All</Link>
         {data.colours.map(c=><Link key={c} href={url(c)} aria-current={colour===c}>{c}</Link>)}</div>
@@ -57,8 +58,8 @@ export default async function Page(props: Props) {
       {data.pages>1 && <nav className="nj-aisles" aria-label="Collection pages">{data.page>1&&<Link href={url(colour,sort,data.page-1)}>Previous</Link>}<span>Page {data.page} of {data.pages}</span>{data.page<data.pages&&<Link href={url(colour,sort,data.page+1)}>Next</Link>}</nav>}
       {edit.slug==='sarees'&&<TextileGuide/>}
     </section> : null}
-    {ids.length>0 && (review || !data?.total || ids.includes(searchParams.piece || '')) ? <StudyShelf review={review} initialPiece={searchParams.piece} key={edit.slug} ids={ids} preview={preview} email={email}/> : !data?.total &&
-      <section className="nj-empty"><h2>{data?'More pieces are on their way':'The catalogue is temporarily unavailable'}</h2><Link className="nj-primary" href="/products">Shop available pieces</Link></section>}
-    <nav className="nj-aisles mt-7" aria-label="Help choosing">{ids.length ? <><Link href="/looks">Saree styling ideas</Link><Link href="/ai/mirror">Try on with Aaina</Link><Link href="/counter">Compare sarees</Link></> : <Link href="/ai/imagine">See it in my room</Link>}</nav>
+    {review && ids.length>0 ? <StudyShelf review={review} initialPiece={searchParams.piece} key={edit.slug} ids={ids} preview={preview} email={contact?.email || ''}/> : !data?.total &&
+      <section className="nj-empty"><h2>{data ? (edit.slug==='suits'?'Suit sets are coming soon':'More pieces are on their way') : 'The catalogue is temporarily unavailable'}</h2><Link className="nj-primary" href="/products">Shop available pieces</Link></section>}
+    <nav className="nj-aisles mt-7" aria-label="Help choosing">{hasTextiles ? <><Link href="/looks">Saree styling ideas</Link><Link href="/ai/mirror">Try on with Aaina</Link><Link href="/counter">Compare sarees</Link></> : <Link href="/ai/imagine">See it in my room</Link>}</nav>
   </div></main><Footer/></>;
 }

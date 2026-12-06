@@ -1,3 +1,4 @@
+import { isCollectionPreview } from '@/lib/collection-review-server';
 import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -11,6 +12,7 @@ const form = z.object({
 const reply = (id:string) => NextResponse.json({reference:'NJ-'+id.slice(0,8).toUpperCase()}, {headers:{'Cache-Control':'no-store'}});
 
 export async function POST(req:Request) {
+  if (!await isCollectionPreview()) return NextResponse.json({error:'This preview enquiry is closed.'},{status:404});
   const native = req.headers.get('content-type')?.includes('application/x-www-form-urlencoded') === true;
   const payload = native ? await req.formData().then(data=>Object.fromEntries(data)).catch(()=>null) : await req.json().catch(()=>null);
   const input = form.safeParse(payload);

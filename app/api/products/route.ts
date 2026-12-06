@@ -1,3 +1,4 @@
+import { publicListingStockWhere } from '@/lib/catalog/stock-visibility';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { stockGroup, readyToShop } from '@/lib/catalog/ready-to-shop';
@@ -124,20 +125,6 @@ function buildBaseOrderBy(sort: string) {
     { catalogueBestseller: 'desc' as const },
     { updatedAt: 'desc' as const }, { id:'asc' as const },
   ];
-}
-
-function buildPublicListingVisibilityWhere() {
-  return {
-    OR: [
-      { catalogueStockVisibility: { in: ['SHOW_ALL', 'SHOW_EXACT', 'HIDE_STOCK'] } },
-      {
-        AND: [
-          { catalogueStockVisibility: { in: ['IN_STOCK_ONLY', 'LOW_STOCK_BADGE'] } },
-          { variants: { some: { inventory: { gt: 0 } } } },
-        ],
-      },
-    ],
-  };
 }
 
 function compareProducts(sort: string) {
@@ -338,7 +325,7 @@ export async function GET(request: NextRequest) {
     const andClauses: any[] = [
       { status: 'ACTIVE', takedownAt: null },
       { catalogueExclude: false },
-      buildPublicListingVisibilityWhere(),
+      publicListingStockWhere(),
     ];
 
     if (category) {

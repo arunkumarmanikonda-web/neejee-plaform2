@@ -1,3 +1,4 @@
+import { isCollectionPreview } from '@/lib/collection-review-server';
 import Link from 'next/link';
 import { getStyleAccessories } from '@/lib/style-accessories';
 import { allAccessoriesPresent, getEditorialPiece, readStyling, stockStyling } from '@/lib/stylebook';
@@ -21,8 +22,9 @@ export async function StudioPage({mode,query}:{mode:StudioMode;query:StudioQuery
   const shelf=await studioShelf(mode,Number.isFinite(page)?page:1);
   const selectedKey=typeof query.product==='string'?query.product.slice(0,200):'';
   const requestedStyle=mirror ? readStyling(query) : null;
-  const styling=selectedKey && requestedStyle ? stockStyling(requestedStyle) : requestedStyle;
-  const study=styling && !selectedKey ? getEditorialPiece(styling) : null;
+  const review = !selectedKey && !!requestedStyle && await isCollectionPreview();
+  const styling=selectedKey && requestedStyle ? stockStyling(requestedStyle) : review ? requestedStyle : null;
+  const study=styling && review ? getEditorialPiece(styling) : null;
   const selected=study || (selectedKey ? shelf.pieces.find(p=>p.id===selectedKey||p.slug===selectedKey) || await findStudioPiece(mode,selectedKey) : null);
   const accessories=styling?await getStyleAccessories([styling.shoe,styling.jewel,styling.blouse||'none'],true):[];
   const unavailable=!!(styling && !allAccessoriesPresent(styling,accessories)) || !!(selectedKey && query.variant && selected && !selected.variants.some(v=>v.id===query.variant));
@@ -36,7 +38,7 @@ export async function StudioPage({mode,query}:{mode:StudioMode;query:StudioQuery
       <p>{mirror?'Choose something you’d like to wear. Use a photo of yourself to see the look.':'Start with a piece you like. See how it sits beside your bed, on your shelf, or in that corner by the window.'}</p></div>
     {unavailable ? <p className={styles.notice}>A selected piece is no longer available. <Link href="/looks">Choose a new pairing</Link></p> : selected ? <StudioSession accessories={accessories} key={JSON.stringify([selected.id,variant?.id,styling])} styling={styling} editorial={!!study} fromBag={query.fromBag==='sample'?'sample':query.fromBag==='shop'?'shop':undefined} ownSlots={homeSlots(query.own)} mode={mode} piece={selected} initialVariant={variant?.id||''} signedIn={!!session} configured={aiMirrorConfigured() && storageConfigured()}/> :
       <section aria-label="Choose a piece" className={styles.shelf}>
-        {mirror && <div className={styles.lookInvite}><img src="/brand/lookbook/sage.webp" alt="Pistachio saree with gold jhumkas and juttis"/><div><h2>Try a complete look</h2><p>Pick a saree, jutti and jewellery, then bring your own photo to the fitting room.</p><Link className={styles.primary} href="/looks">Explore saree styling ideas</Link></div></div>}
+        {mirror && shelf.pieces.length > 0 && <div className={styles.lookInvite}><img src={shelf.pieces[0].image} alt={shelf.pieces[0].name}/><div><h2>Try a complete look</h2><p>Pick a saree, jutti and jewellery, then bring your own photo to the fitting room.</p><Link className={styles.primary} href="/looks">Explore saree styling ideas</Link></div></div>}
         {selectedKey && <p role="status">That piece is currently unavailable for this preview.</p>}
         {shelf.pieces.length ? <><h2>Choose your piece</h2><div className={styles.grid}>{shelf.pieces.map(p=>
           <Link key={p.id} href={studioHref(mode,p.slug)}><img src={p.image} alt={p.name} loading="lazy"/><strong>{p.name}</strong><span>{formatINR(p.sellingPrice)}</span></Link>)}</div>
