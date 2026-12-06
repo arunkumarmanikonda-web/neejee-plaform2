@@ -36,7 +36,11 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
       prisma.notificationDispatch.findMany({where:{orderId:order.id,templateName:'checkout_receipt'},orderBy:{createdAt:'asc'},select:{channel:true,status:true,recipient:true,errorMessage:true}}),
       prisma.notificationLog.findMany({where:{contextId:order.id,contextType:'ORDER',event:{in:['ORDER_CONFIRMED','ORDER_PLACED']}},orderBy:{createdAt:'desc'},take:12,select:{channel:true,status:true,recipient:true,errorMessage:true}}),
     ]);
-    const confirmations=[...receipts,...legacy].map(r=>({...r,status:r.status.toLowerCase()}));
+    const byChannel = new Map(receipts.map(receipt => [receipt.channel, receipt]));
+    for (const previous of legacy) {
+      if (!byChannel.has(previous.channel)) byChannel.set(previous.channel, previous);
+    }
+    const confirmations = [...byChannel.values()].map(r => ({ ...r, status: r.status.toLowerCase() }));
     return NextResponse.json({ order:{...order,confirmations}, shiprocketConfigured: shiprocketConfigured() });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 });

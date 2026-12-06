@@ -35,17 +35,24 @@ export default function AdminOrderDetailPage() {
     if (!orderId) return;
     if (!background) setLoading(true); setError('');
     try {
-      const res = await fetch(`/api/admin/orders/${orderId}`);
+      const res = await fetch(`/api/admin/orders/${orderId}`, {cache: 'no-store'});
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load');
       setOrder(data.order);
       setCarrierConnected(data.shiprocketConfigured === true);
-      setTracking({ awbNumber: data.order.awbNumber || '', courier: data.order.courier || '', trackingUrl: data.order.trackingUrl || '' });
-    } catch (e: any) { setError(e.message); }
+      if (!background) setTracking({ awbNumber: data.order.awbNumber || '', courier: data.order.courier || '', trackingUrl: data.order.trackingUrl || '' });
+    } catch (e: any) { if (!background) setError(e.message); }
     finally { setLoading(false); }
   }, [orderId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const awaitingReport = order?.confirmations?.some((r: { status: string }) => ['pending','sending','sent'].includes(r.status));
+  useEffect(() => {
+    if (!awaitingReport) return;
+    const id = window.setInterval(() => { if (document.visibilityState === 'visible') void load(true); }, 60000);
+    return () => window.clearInterval(id);
+  }, [awaitingReport, load]);
 
   const updateStatus = async (newStatus: string) => {
     if (!confirm(`Change status to ${newStatus}?`)) return;
@@ -83,8 +90,8 @@ export default function AdminOrderDetailPage() {
       <div className="space-y-4"><section className="bg-beige p-6" aria-label="Order confirmations">
         <p className="label text-madder mb-3">ORDER CONFIRMATIONS</p>
         <ul className="space-y-2 font-ui text-sm">{order.confirmations?.map((receipt:any,index:number)=><li key={receipt.channel+index}>
-          <strong>{receipt.channel}</strong> · {({sent:'Accepted by provider',delivered:'Delivered',read:'Read',sending:'Submitting',pending:'Queued',skipped:'Skipped',failed:'Failed',review:'Needs review'} as Record<string,string>)[receipt.status]||receipt.status}
-          <div className="break-words">{receipt.recipient}{receipt.errorMessage?' · '+receipt.errorMessage:''}</div></li>)}</ul>
+          <strong>{({WHATSAPP:'WhatsApp', EMAIL:'Email', SMS:'SMS'} as Record<string,string>)[receipt.channel] || receipt.channel}</strong> · {({sent:'Accepted by provider',delivered:'Delivered',read:'Read',sending:'Submitting',pending:'Queued',skipped:'Skipped',failed:'Failed',review:'Needs review'} as Record<string,string>)[receipt.status]||receipt.status}
+          <div className="break-words">{receipt.recipient}{receipt.errorMessage && ['failed','review','skipped'].includes(receipt.status)?' · '+receipt.errorMessage:''}</div></li>)}</ul>
         {!order.confirmations?.length && <p>No confirmation attempts recorded.</p>}
         <button type="button" className="underline mt-3" onClick={()=>void load(true)}>Refresh status</button>
       </section><div className="bg-beige p-6"><p className="label text-madder mb-3">CUSTOMER</p><p className="font-display text-lg">{order.address?.name || order.guestName || order.user?.name || 'Guest'}</p><p className="text-sm text-monsoon mt-1">{order.checkoutEmail || order.guestEmail || order.user?.email}</p>{order.user?.phone && <p className="text-sm text-monsoon">{order.user.phone}</p>}</div>{order.address && <div className="bg-beige p-6"><p className="label text-madder mb-3">SHIP TO</p><p className="font-body text-sm text-kohl/85">{order.address.line1}<br />{order.address.line2 && <>{order.address.line2}<br /></>}{order.address.city}, {order.address.state}<br />{order.address.pincode}, India</p></div>}

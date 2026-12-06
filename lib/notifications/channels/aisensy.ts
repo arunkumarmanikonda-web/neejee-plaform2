@@ -89,7 +89,10 @@ export const aisensyAdapter: ChannelAdapter = {
       return { ok: false, errorMessage: 'AISENSY_API_URL must be an absolute HTTPS URL or empty to use the AiSensy default.', permanentFailure: false };
     }
 
-    const templateName = TEMPLATE_NAME_MAP[d.event];
+    const trackingCampaign = d.templateName === 'checkout_receipt'
+      && (d.event === 'ORDER_PLACED' || d.event === 'ORDER_CONFIRMED')
+      && process.env.AISENSY_CHECKOUT_TRACKING_CAMPAIGN?.trim();
+    const templateName = trackingCampaign || TEMPLATE_NAME_MAP[d.event];
     if (!templateName) {
       return {
         ok: false,
@@ -99,7 +102,9 @@ export const aisensyAdapter: ChannelAdapter = {
     }
 
     // Build positional template params
-    const order = VAR_ORDER[d.event === 'ORDER_CONFIRMED' ? 'ORDER_PLACED' : d.event] || [];
+    const order = trackingCampaign
+      ? ['firstName', 'orderNumber', 'itemsSummary', 'totalRupees', 'paymentMethod']
+      : VAR_ORDER[d.event === 'ORDER_CONFIRMED' ? 'ORDER_PLACED' : d.event] || [];
     const templateParams: string[] = [];
     for (const key of order) {
       const v = d.variables![key];
@@ -125,6 +130,8 @@ export const aisensyAdapter: ChannelAdapter = {
       userName: d.variables!.firstName || 'Customer',
       source: 'neejee-platform',
       templateParams,
+      ...(trackingCampaign ? { buttons: [{ type: 'button', sub_type: 'url', index: '0',
+        parameters: [{ type: 'text', text: encodeURIComponent(String(d.variables!.orderNumber)) }] }] } : {}),
     };
 
     try {

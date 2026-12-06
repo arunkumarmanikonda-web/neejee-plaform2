@@ -61,7 +61,7 @@ function ConfirmationInner() {
 
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-10">
           <Link href={hasAccount?'/api/orders/'+encodeURIComponent(orderNumber)+'/invoice?auto=0':'/help/track?order='+encodeURIComponent(orderNumber)} target="_blank" className="btn-outline">VIEW INVOICE</Link>
-          <Link href="/help/track" className="btn-outline">TRACK MY ORDER</Link>
+          <Link href={'/help/track?order='+encodeURIComponent(orderNumber)} className="btn-outline">TRACK MY ORDER</Link>
           <Link href="/" className="btn-primary">CONTINUE FINDING</Link>
         </div>
 
