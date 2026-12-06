@@ -1,3 +1,4 @@
+import { isCollectionPreview } from '@/lib/collection-review-server';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { outfitFor, sareeWhere } from '@/lib/outfit-catalog';
@@ -20,6 +21,7 @@ export async function GET(request:Request) {
       const [option]=await getStyleAccessories([id],true);
       return option?NextResponse.json({option}):NextResponse.json({error:'This option has sold out.'},{status:409});
     }
+    if (q.has('study') && !await isCollectionPreview()) return NextResponse.json({error:'Choose a piece from the collection.'},{status:404});
     const key=valid(q.get('study')||q.get('product'));
     if(!key)return NextResponse.json({error:'Choose a saree first.'},{status:400});
     const data=await outfitFor(key,valid(q.get('variant')),q.has('study'));

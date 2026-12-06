@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { prisma } from './prisma';
 import { aiTextConfigured, openaiChat } from './ai';
 import { faqs } from './shop-faq';
-import { studies } from './shop-studies';
 import { buildPricing } from './catalog/pricing-read';
 import { formatINR } from './money';
 import { isSoldOut } from './fulfilment';
@@ -21,9 +20,7 @@ const doors: Source[] = [
   {label:'Shop all pieces',href:'/products',fact:'Browse available pieces and use the listing to check details and current prices.'},
   {label:'Talk to the team',href:'/help/contact',fact:'The team can check unlisted measurements, product specifications and special requests.'},
 ];
-const publicNotes:Source[] = [...doors,...faqs.map(f=>({label:f.q,fact:f.a,href:'/help/faq'})),
-  ...studies.map(s=>({label:s.alias+' · '+s.name,href:'/enquire/'+s.id,
-    fact:'Collection preview. Availability and price by enquiry. '+s.caption+' '+s.pairing}))];
+const publicNotes:Source[] = [...doors,...faqs.map(f=>({label:f.q,fact:f.a,href:'/help/faq'}))];
 
 function words(value:string) {
   return new Set(value.toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu)?.filter(w=>!['what','with','would','that','this','have','from','some','does','about','like','please','there','where','could','which','something','want','need','show','help'].includes(w)) || []);

@@ -9,7 +9,7 @@ export function ProductPhotoGallery({product, galleryImages, activeImage, setAct
   product:{name:string; galleryLabels?:Record<string,string>; arTryOnEligible?:boolean; aiTryOnEligible?:boolean; video?:string};
   galleryImages:string[]; activeImage:number; setActiveImage:(index:number)=>void; onSale:boolean; discount:number;
 }) {
-  const playback=usePhotoPlayback(galleryImages.length, activeImage, setActiveImage);
+  const playback=usePhotoPlayback(galleryImages.length, activeImage, setActiveImage, {intervalMs:9000});
   return (
     <div {...playback.regionProps} role="group" aria-label={product.name+' photographs'} aria-roledescription="carousel">
           <div className="aspect-[4/5] bg-beige relative overflow-hidden">

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Filter, X, ChevronDown } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
+import { BADGE_BY_KEY, type BadgeKey } from '@/lib/badges';
 import { ProductCard, type ProductCardData } from '@/components/product/ProductCard';
 import { formatINR, paiseToRupees } from '@/lib/money';
 
@@ -413,7 +414,7 @@ function FilterGroup({ title, current, options, onChange }: { title: string; cur
       <div className="space-y-1.5">
         {options.slice(0, 10).map(([name, count]) => (
           <button key={name} type="button" onClick={() => onChange(current === name ? '' : name)} aria-pressed={current === name} className={`flex items-center justify-between w-full text-left text-xs py-1 ${current === name ? 'text-madder font-medium' : 'text-kohl hover:text-madder'}`}>
-            <span>{name}</span><span className="text-mitti">({count})</span>
+            <span>{title==='Badges & Seals' ? BADGE_BY_KEY[name as BadgeKey]?.label || name.replaceAll('_',' ') : name}</span><span className="text-mitti">({count})</span>
           </button>
         ))}
       </div>

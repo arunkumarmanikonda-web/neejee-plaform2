@@ -221,8 +221,8 @@ export async function FashionStorefront({review=false}:{review?:boolean}) {
       <main className="house-front">
         {data.spotlightCard?.buyable && <StockFeature piece={data.spotlightCard} home={data.homeLead} roomHref={data.spotlight?.roomHref} mirrorHref={data.spotlight?.mirrorHref}/>}
         <SakhiInvitation/>
-        {(!data.spotlightCard?.buyable || data.saree?.slug!==data.spotlightCard.slug) && <HouseCampaign review={review} lead={data.saree} preview={previewPricingEnabled()} email={email}/>}
-        {(!fashion.length || moreFashion.length>0) && <div className="nj-market house-shelf" style={{paddingBottom:'1rem'}}>
+        {(review || data.saree?.cover) && (!data.spotlightCard?.buyable || data.saree?.slug!==data.spotlightCard.slug) && <HouseCampaign review={review} lead={data.saree} preview={previewPricingEnabled()} email={email}/>}
+        {((review && !fashion.length) || moreFashion.length>0) && <div className="nj-market house-shelf" style={{paddingBottom:'1rem'}}>
           {fashion.length ? <section className="nj-shelf"><div className="nj-shelf-head"><h2>Sarees <em>&amp; suit sets</em></h2><Link className="nj-text-link" href="/edits/clothing">Shop the collection</Link></div><CatalogueGrid textiles products={moreFashion.map(p=>({...p,images:p.cover?[p.cover,...p.images.filter(i=>i!==p.cover)]:p.images}))}/></section> :
             <StudyShelf review={review} home ids={homeStudyIds} preview={previewPricingEnabled()} email={email}/>}
         </div>}
@@ -338,9 +338,9 @@ export async function FashionStorefront({review=false}:{review?:boolean}) {
           <Link className="nj-text-link" href="/help/returns">Returns by product</Link>
           <Link className="nj-text-link" href="/help/track">Track your order</Link>
         </nav>
-        <HomePrint lead={data.saree} fashion={fashion.length ? moreFashion : null}
+        <HomePrint lead={data.saree} fashion={review && !fashion.length ? null : moreFashion}
           curated={data.spotlightCard ? [data.spotlightCard, ...data.founder] : data.founder}
-          arrivals={data.newArrivals} founderNote={data.founderNoteBody} preview={review || previewPricingEnabled()}/>
+          arrivals={data.newArrivals} founderNote={data.founderNoteBody} preview={review}/>
       </main>
       <Footer />
     </>

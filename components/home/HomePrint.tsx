@@ -92,7 +92,7 @@ export function HomePrint({lead,fashion,curated,arrivals,founderNote,preview}:Pr
   const items = fashion ? fashion.map(cataloguePiece) : homeStudyIds.map(id=>collectionPiece(studies.find(p=>p.id===id)!,preview));
   const founder = founderNote?.trim().split(/\n\s*\n/)[0];
   return <><style media="print">{'@page {size:A4 landscape;margin:8mm 10mm}'}</style><div className="neejee-home-print">
-    <Sheet label="Featured saree">
+    {(stock || preview) && <Sheet label="Featured saree">
       <div className="folio-feature">
         <div className="folio-photo"><PrintPhoto className="folio-hero-image" src={hero.image} alt={hero.title}/>
           {hero.detailImage && <figure><PrintPhoto src={hero.detailImage} alt={'Detail of '+hero.title}/><figcaption>{stock ? 'Another view' : 'Border detail'}</figcaption></figure>}
@@ -108,7 +108,7 @@ export function HomePrint({lead,fashion,curated,arrivals,founderNote,preview}:Pr
       <div className="folio-foot"><p><strong>Aaina</strong> Try a saree with your own blouse, juttis or jewellery.</p>
         {founder && <p><strong>Nidhi’s note</strong> {founder}</p>}
       </div>
-    </Sheet>
+    </Sheet>}
     <Shelf title="Sarees &amp; suit sets" pieces={items} note={fashion ? undefined : preview ? 'Collection preview · Sample prices' : 'Collection preview · Not yet on sale'}/>
     {curated.length>0 && <Shelf title="Nidhi’s picks" pieces={curated.slice(0,4).map(cataloguePiece)}/>}
     {curated.length>4 && <Shelf title="Nidhi’s picks" pieces={curated.slice(4).map(cataloguePiece)}/>}

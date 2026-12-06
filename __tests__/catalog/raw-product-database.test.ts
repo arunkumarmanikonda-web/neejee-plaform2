@@ -9,7 +9,7 @@ const isolated = !!process.env.NEEJEE_LOCAL_CHECKOUT_TEST_URL && /@(localhost|12
 test('raw intake saves, reopens and reviews a real private record in the disposable shop', {skip:!isolated},async t=>{
   const {prisma}=await import('../../lib/prisma');
   const key=randomUUID(), id=creationProductId('raw-test-editor',key)!;
-  const category=await prisma.category.create({data:{name:'Test lamp',slug:'test-lamp-'+key}});
+  const category=await prisma.category.create({data:{name:'Test lamp',slug:'test-lamp-'+key,path:'home/test-lamp-'+key}});
   const photo='https://media.example/products/new/lamp.jpg';
   let providerCalls=0, unavailable=false, submitted=0, reviews=0;
   const reads=new Map<string,number>();
@@ -88,6 +88,19 @@ test('raw intake saves, reopens and reviews a real private record in the disposa
     assert.equal(live.product.inStock,false);
     assert.equal(live.product.galleryLabels[variant.url],variant.sceneNote);
     assert.equal((await prisma.product.findUniqueOrThrow({where:{id}})).catalogueStockVisibility,'HIDE_STOCK');
+    const {getEdit}=require('../../lib/shop-edits');
+    const {readEdit,editListingWhere}=require('../../lib/shop-edit-catalog');
+    const department=getEdit('home');
+    const listing=await readEdit(department,1,'','featured',saved.name);
+    const tile=listing.pieces.find((piece:{id:string})=>piece.id===id);
+    assert.equal(tile.inventory,0);
+    assert.equal(tile.cover,variant.url);
+    await prisma.product.update({where:{id},data:{catalogueImageApproved:false}});
+    const withoutPhoto=await readEdit(department,1,'','featured',saved.name);
+    assert.equal(withoutPhoto.pieces.find((piece:{id:string})=>piece.id===id).cover,null);
+    await prisma.product.update({where:{id},data:{catalogueStockVisibility:'IN_STOCK_ONLY'}});
+    assert.equal(await prisma.product.count({where:{AND:[editListingWhere(department),{id}]}}),0);
+
   }finally{
     await prisma.aiPhotoJob.deleteMany({where:{productId:id}});
     await prisma.banner.deleteMany({where:{id:draftBannerId(id)}});

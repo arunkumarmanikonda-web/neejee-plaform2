@@ -34,6 +34,7 @@ function rank(base:{colour:string;craft:string|null;material:string|null;region:
   return {score:matches.reduce((n,m)=>n+m.weight,0),reason:matches[0]?.note};
 }
 export async function getPairBoard(key:{product?:string;variant?:string;study?:string}, review=false):Promise<PairBoard|null>{
+  if (key.study && !review) return null;
   const study=key.study?studies.find(s=>s.id===key.study):undefined;
   if(key.study&&!study || !key.study&&!key.product) return null;
   const row=study?null:await prisma.product.findFirst({where:{AND:[publicStock,{OR:[{id:key.product},{slug:key.product}]}]},select:fields});

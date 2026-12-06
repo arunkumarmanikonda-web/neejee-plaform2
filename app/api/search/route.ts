@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { studies } from '@/lib/shop-studies';
-import { studyTextiles } from '@/lib/study-textiles';
-import { normalizeSareeText } from '@/lib/saree-vocabulary';
+import { publicListingStockWhere } from '@/lib/catalog/stock-visibility';
+import { resolveMedia } from '@/lib/catalog/media-read';
 import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
@@ -17,17 +16,6 @@ function effectivePrice(product: any, now: Date): number {
   return Number(saleLive ? product.salePrice : product.sellingPrice || 0);
 }
 
-function primaryImage(product: any): string | null {
-  if (product.catalogueImageApproved && product.cataloguePreferredImage) return product.cataloguePreferredImage;
-  const images = Array.isArray(product.images) ? product.images.filter(Boolean) : [];
-  if (images[0]) return images[0];
-  for (const variant of product.variants || []) {
-    const variantImages = Array.isArray(variant?.images) ? variant.images.filter(Boolean) : [];
-    if (variantImages[0]) return variantImages[0];
-  }
-  return null;
-}
-
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const q = String(url.searchParams.get('q') || '').trim().slice(0, 120);
@@ -41,15 +29,10 @@ export async function GET(request: Request) {
   try {
     const products = await prisma.product.findMany({
       where: {
-        status: 'ACTIVE',
+        status: 'ACTIVE', takedownAt: null, category: {active: true, hidden: false},
         catalogueExclude: false,
         AND: [
-          {
-            OR: [
-              { catalogueStockVisibility: { in: ['SHOW_ALL', 'SHOW_EXACT', 'HIDE_STOCK'] } },
-              { catalogueStockVisibility: { in: ['IN_STOCK_ONLY', 'LOW_STOCK_BADGE'] }, variants: { some: { inventory: { gt: 0 } } } },
-            ],
-          },
+          publicListingStockWhere(),
           {
             OR: [
               { name: { contains: q, mode: 'insensitive' } },
@@ -95,7 +78,7 @@ export async function GET(request: Request) {
         catalogueStockVisibility: true,
         variants: {
           select: {
-            inventory: true,
+            id: true, inventory: true,
             images: true,
           },
         },
@@ -105,6 +88,7 @@ export async function GET(request: Request) {
     const now = new Date();
     const results = products.map((product) => {
       const inventory = product.variants.reduce((sum, variant) => sum + Math.max(0, variant.inventory || 0), 0);
+      const image = resolveMedia(product).approvedPrimaryImage;
       return {
         id: product.id,
         slug: product.slug,
@@ -119,8 +103,8 @@ export async function GET(request: Request) {
         mrp: product.mrp,
         sellingPrice: effectivePrice(product, now),
         salePrice: product.salePrice,
-        images: primaryImage(product) ? [primaryImage(product)] : [],
-        image: primaryImage(product),
+        images: image ? [image] : [],
+        image,
         badges: product.badges,
         aiTryOnEligible: product.aiTryOnEligible,
         aiRoomEligible: product.aiRoomEligible,
@@ -129,14 +113,7 @@ export async function GET(request: Request) {
       };
     });
 
-    const words = normalizeSareeText(q).split(/\s+/).filter(Boolean);
-    const enquiries = studies.filter(piece => {
-      const textile = studyTextiles[piece.id];
-      const text = normalizeSareeText([piece.group, piece.group === 'suits' ? 'suit sets' : 'saree', piece.name, piece.alias, piece.shade,
-        textile?.region, ...(textile?.traditionIds || []), ...(textile?.searchNames || [])].join(' '));
-      return words.length > 0 && words.every(word => text.includes(word));
-    }).map(({id,name,shade,group,image})=>({id,name,shade,group,image}));
-    const response = NextResponse.json({ results, enquiries, count: results.length, query: q, source: 'catalogue' });
+    const response = NextResponse.json({ results, enquiries: [], count: results.length, query: q, source: 'catalogue' });
     response.headers.set('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
     return response;
   } catch (error: any) {

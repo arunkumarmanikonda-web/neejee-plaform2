@@ -1,6 +1,7 @@
+import { isCollectionPreview } from '@/lib/collection-review-server';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { studies } from '@/lib/shop-studies';
@@ -12,6 +13,7 @@ export default async function Page({params}:{params:Promise<{piece:string}>}){
   const {piece:id} = await params;
   const piece = studies.find(item=>item.id===id);
   if (!piece) notFound();
+  if (!await isCollectionPreview()) redirect('/edits/'+piece.group);
   const contact = await getPublicContact();
   return <><Header shop/><main className="mx-auto max-w-3xl px-5 py-10 sm:py-16">
     <Link href={'/edits/'+piece.group} className="inline-flex items-center min-h-11 font-ui text-sm text-mitti">← Back to {piece.group}</Link>

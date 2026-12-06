@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 export function usePhotoPlayback(count: number, active: number, select: (index: number) => void,
-  { resumeAfterScroll = false }: { resumeAfterScroll?: boolean } = {}) {
+  { resumeAfterScroll = false, intervalMs = 4800 }: { resumeAfterScroll?: boolean; intervalMs?: number } = {}) {
   const region = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(true);
@@ -46,9 +46,9 @@ export function usePhotoPlayback(count: number, active: number, select: (index: 
 
   useEffect(() => {
     if (count < 2 || reduced || paused || hovered || pointerDown || !visible || !tabVisible) return;
-    const timer = window.setTimeout(() => select((active + 1) % count), 4800);
+    const timer = window.setTimeout(() => select((active + 1) % count), intervalMs);
     return () => clearTimeout(timer);
-  }, [count, active, select, reduced, paused, hovered, pointerDown, visible, tabVisible]);
+  }, [count, active, select, intervalMs, reduced, paused, hovered, pointerDown, visible, tabVisible]);
 
   return {
     controls: count > 1 && !reduced, paused, toggle: () => setPaused(value => !value),
@@ -56,8 +56,8 @@ export function usePhotoPlayback(count: number, active: number, select: (index: 
       ref: region,
       onPointerUpCapture: () => setPointerDown(false),
       onPointerCancelCapture: () => setPointerDown(false),
-      onMouseEnter: () => { if (!resumeAfterScroll) setHovered(true); },
-      onMouseLeave: () => setHovered(false),
+      onPointerEnter: (event: React.PointerEvent<HTMLDivElement>) => { if (event.pointerType === 'mouse') setHovered(true); },
+      onPointerLeave: () => setHovered(false),
       onFocusCapture: (event: React.FocusEvent<HTMLDivElement>) => {
         const target = event.target as Element;
         if (!target.closest('[data-playback]') && (!resumeAfterScroll || target.matches(':focus-visible'))) setPaused(true);

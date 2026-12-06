@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { isCollectionPreview } from '@/lib/collection-review-server';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { CounterStudio } from '@/components/counter/CounterStudio';
@@ -16,5 +18,7 @@ export default async function Page(props:{searchParams:Promise<Record<string,str
   const contact = await getPublicContact();
   let stock:CounterCloth[]=[],stockError=false;
   try {stock=await getCounterStock([link.one,link.two]);} catch {stockError=true;}
-  return <><Header/><CounterStudio contactEmail={contact.email} key={q.toString()} link={link} items={[...stock,...archiveCloths]} photoStart={q.get('start')==='photo'} stockError={stockError}/><Footer/></>;
+  const review = await isCollectionPreview();
+  if (!review && stock.length < 2) return <><Header/><main className="mx-auto max-w-3xl px-6 py-16"><h1 className="font-display text-4xl">Compare sarees</h1><p className="my-4">{stockError ? 'The collection is temporarily unavailable.' : 'Compare colours and details when two pieces are available.'}</p><Link className="nj-text-link" href="/edits/sarees">Explore sarees</Link></main><Footer/></>;
+  return <><Header/><CounterStudio contactEmail={contact.email} key={q.toString()} link={link} items={review ? [...stock,...archiveCloths] : stock} photoStart={q.get('start')==='photo'} stockError={stockError}/><Footer/></>;
 }
