@@ -181,16 +181,18 @@ const carrierText=(value:unknown)=> typeof value==='string' || typeof value==='n
 const pickupDate=(value:unknown)=>{const date=carrierText(value);return /^20\d{2}[-/]\d\d[-/]\d\d/.test(date)?date:null;};
 
 export function readShipmentDetails(payload:any,shipmentId:string,carrierOrderId:string|null) {
-  const shipment=payload?.data;
+  const shipment=payload?.data ?? payload;
   if (!shipment || String(shipment.id ?? shipment.shipment_id)!==shipmentId ||
       (carrierOrderId && shipment.order_id && String(shipment.order_id)!==carrierOrderId)) throw Error('Shiprocket returned a different shipment reference.');
-  const state=carrierText(shipment.status || shipment.shipment_status).toUpperCase().replace(/_/g,' ');
+  const statuses:Record<string,string>={'1':'AWB ASSIGNED','2':'LABEL GENERATED','3':'PICKUP SCHEDULED','4':'PICKUP QUEUED','6':'SHIPPED','7':'DELIVERED','8':'CANCELLED','11':'PENDING','13':'PICKUP ERROR','15':'PICKUP RESCHEDULED','17':'OUT FOR DELIVERY','18':'IN TRANSIT','19':'OUT FOR PICKUP','20':'PICKUP EXCEPTION','42':'PICKED UP'};
+  const raw=carrierText(shipment.status_text || shipment.shipment_status || shipment.status || shipment.shipment_status_id).toUpperCase().replace(/_/g,' ');
+  const state=statuses[raw] || raw;
   const awb=validAwb(shipment.awb || shipment.awb_code)?String(shipment.awb || shipment.awb_code):null;
   const date=pickupDate(shipment.pickup_scheduled_date || shipment.pickup_scheduled_on);
   const reference=carrierText(shipment.pickup_token_number)||null;
-  const pickupState=/CANCEL|PICKUP ERROR|PICKUP FAILED/.test(state)?'ISSUE'
+  const pickupState=/CANCEL|PICKUP ERROR|PICKUP FAILED|PICKUP EXCEPTION/.test(state)?'ISSUE'
     : /PICKED UP|IN TRANSIT|^SHIPPED$|^DELIVERED$|OUT FOR DELIVERY/.test(state)?'COLLECTED'
-    : /PICKUP (RE)?SCHEDULED/.test(state)||date?'SCHEDULED'
+    : /PICKUP (RE)?SCHEDULED|OUT FOR PICKUP/.test(state)||date?'SCHEDULED'
     : /PICKUP (QUEUE|REQUEST)/.test(state)||reference?'REQUESTED'
     : awb || /^(NEW|INVOICED|AWB ASSIGNED|READY TO SHIP|PENDING)$/.test(state)?'NOT_CONFIRMED':'UNKNOWN';
   return {carrierStatus:state || 'Status unavailable',awb,courier:carrierText(shipment.courier_name)||null,pickupState,pickupDate:date,pickupReference:reference};
@@ -199,10 +201,23 @@ export function readShipmentDetails(payload:any,shipmentId:string,carrierOrderId
 export async function lookupShipment(shipmentId:string,carrierOrderId:string|null) {
   const token=await getToken();
   if(!token || !validShipmentId(shipmentId)) throw Error('Shiprocket lookup unavailable.');
-  const res=await fetch(SR_BASE+'/shipments/'+shipmentId,{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+  const options={headers:{Authorization:'Bearer '+token},cache:'no-store' as const,redirect:'error' as const};
+  const res=await fetch(SR_BASE+'/shipments/'+shipmentId,{...options,signal:AbortSignal.timeout(10000)});
   if(res.status===401) cachedToken=null;
-  if(!res.ok) throw Error('Shiprocket lookup returned HTTP '+res.status+'.');
-  return readShipmentDetails(await res.json(),shipmentId,carrierOrderId);
+  if(res.ok) {
+    const payload=await res.json();
+    try { return readShipmentDetails(payload,shipmentId,carrierOrderId); }
+    catch { if(!carrierOrderId) throw Error('Shiprocket did not return the saved shipment.'); }
+  } else if(![403,404].includes(res.status)) throw Error('Shiprocket lookup returned HTTP '+res.status+'.');
+  if(!validShipmentId(carrierOrderId)) throw Error('Shiprocket lookup returned no matching shipment.');
+  const alternate=await fetch(SR_BASE+'/orders/show/'+carrierOrderId,{...options,signal:AbortSignal.timeout(8000)});
+  if(!alternate.ok) throw Error('Shiprocket order lookup returned HTTP '+alternate.status+'.');
+  const data=(await alternate.json())?.data;
+  if(String(data?.id)!==carrierOrderId) throw Error('Shiprocket returned a different order reference.');
+  const shipments=Array.isArray(data.shipments)?data.shipments:[data.shipments];
+  const shipment=shipments.find((entry:any)=>String(entry?.id ?? entry?.shipment_id)===shipmentId);
+  if(!shipment) throw Error('The carrier order does not contain the recorded shipment.');
+  return readShipmentDetails({data:{...shipment,status_text:shipment.status_text || (typeof data.status==='string' && !/^\d+$/.test(data.status) && !shipment.status ? data.status : null)}},shipmentId,carrierOrderId);
 }
 
 export async function requestCarrierPickup(shipmentId:string) {

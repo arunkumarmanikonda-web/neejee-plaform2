@@ -360,8 +360,8 @@ function renderOneInvoice(inv: any, issuer: IssuerProfile, pageBreak = false): s
 
     ${DIVIDER}
 
-    <section class="nj-bank-terms">
-      <div>
+    <section class="nj-bank-terms" ${outstanding <= 0 ? 'style="display:block"' : ''}>
+      ${outstanding > 0 ? `<div>
         <div class="nj-label">Bank details for payment</div>
         <div class="nj-line"><b>${esc(issuer.bankAccountName || issuer.legalName)}</b></div>
         ${
@@ -378,12 +378,12 @@ function renderOneInvoice(inv: any, issuer: IssuerProfile, pageBreak = false): s
             : ''
         }
         ${issuer.bankIfsc ? `<div class="nj-line">IFSC <span class="nj-mono">${esc(issuer.bankIfsc)}</span></div>` : ''}
-      </div>
+      </div>` : ''}
       <div>
         <div class="nj-label">Terms</div>
-        <div class="nj-line">Payment due as per invoice terms. Goods governed by ${esc(
+        <div class="nj-line">${outstanding > 0 ? 'Payment due as per invoice terms. ' : ''}Goods governed by ${esc(
           issuer.brandName
-        )} return policy at ${esc(issuer.website)}/returns. Disputes subject to ${esc(
+        )} return policy at ${esc(issuer.website)}/help/returns. Disputes subject to ${esc(
     issuer.city || 'Mumbai'
   )} jurisdiction.</div>
       </div>
@@ -980,7 +980,9 @@ const INVOICE_CSS = `
     .nj-stage { padding: 0; }
     .nj-header, .nj-issuer, .nj-parties, .nj-totals-wrap { margin-bottom: 6px; }
     .nj-mark { width: 175px; }
-    .nj-story, .nj-badges, .nj-thanks-cta { display:none; }
+    .nj-story, .nj-badges, .nj-thanks, .nj-signoff-greeting { display:none; }
+    .nj-signature-img { max-height: 34px; }
+    .nj-signature-name { font-size: 18pt; }
     .nj-signoff, .nj-thanks, .nj-bank-terms { margin-top: 6px; }
     .nj-bank-terms, .nj-words, .nj-notes { padding: 5px 9px; }
     .nj-totals tr td { padding: 2px 0; }

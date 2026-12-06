@@ -72,6 +72,7 @@ export async function PATCH(request:Request, props:{params: Promise<{id:string}>
   const awb=(typeof body.awb==='string'?body.awb:'').trim();
   const sid=(typeof body.shipmentId==='string'?body.shipmentId:'').trim();
   if ((paymentMismatch || order.shiprocketStage==='CHECK_PAYMENT') && body.action!=='found') return fail('Verify the collection method on the saved carrier shipment.',400);
+  if (awb && (awb===sid || awb===order.shiprocketOrderId)) return fail('Enter the courier waybill printed on the shipping label. Leave it empty if Shiprocket has only created a shipment.',400);
   if (body.action==='found' && expectedMode && body.carrierPaymentMode!==expectedMode) return fail('Confirm the carrier payment method matches the current order before resuming dispatch.',409);
   if (body.action==='absent' && (sid || awb)) return fail('Choose found to record a carrier reference.',400);
   if (body.action==='found' && (!validShipmentId(sid) || (order.shiprocketShipmentId && order.shiprocketShipmentId!==sid) || (awb && !validAwb(awb))))

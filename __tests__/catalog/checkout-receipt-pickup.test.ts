@@ -18,6 +18,9 @@ test('confirmation follows the checkout contact and phone permission is scoped t
 });
 test('carrier shipment, waybill, pickup request and confirmed collection are distinct',()=>{
   const read=(fields:object)=>readShipmentDetails({data:{id:777,order_id:888,...fields}},'777','888');
+  assert.equal(read({status:11}).carrierStatus,'PENDING');
+  assert.equal(read({status:3}).pickupState,'SCHEDULED');
+  assert.equal(read({status:20}).pickupState,'ISSUE');
   assert.equal(read({status:'NEW'}).pickupState,'NOT_CONFIRMED');
   assert.equal(read({status:'AWB ASSIGNED',awb:'XYZ-123'}).pickupState,'NOT_CONFIRMED');
   assert.equal(read({status:'PICKUP QUEUE'}).pickupState,'REQUESTED');
