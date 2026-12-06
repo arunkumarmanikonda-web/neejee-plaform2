@@ -5,6 +5,7 @@ import { usePhotoRail } from '@/components/gallery/usePhotoRail';
 import Link from 'next/link';
 import { PhotoControls } from '@/components/gallery/PhotoControls';
 import { usePhotoPlayback } from '@/components/gallery/usePhotoPlayback';
+import { PublicShopImage } from '@/components/product/PublicShopImage';
 import { ShareFind } from '@/components/product/ShareFind';
 import styles from './HeroCarousel.module.css';
 
@@ -78,10 +79,7 @@ export function HeroCarousel({ banners, spotlight }: { banners: HeroBanner[]; sp
       )}
       {slides.map((banner,i) => <div key={banner.id} data-slide="" className={styles.campaign}
         aria-hidden={active!==i+(piece?1:0)} ref={el=>{el?.toggleAttribute('inert',active!==i+(piece?1:0));}}>
-          {banner.image && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={banner.image} alt="" loading="lazy" decoding="async" />
-          )}
+          {banner.image && Math.abs(active-i-(piece?1:0))<=1 && <PublicShopImage src={banner.image} alt="" width={1440} height={780} sizes="100vw" loading="lazy"/>}
           <div className={styles.campaignCopy}>
             <p className={styles.kicker}>NEEJEE</p>
             <h2 className={styles.title}>{banner.title || 'Found. Personal.'}</h2>
