@@ -263,14 +263,15 @@ interface ChatArgs {
   model?: string;
   temperature?: number;
   jsonMode?: boolean;
+  maxOutputTokens?: number;
   timeoutMs?: number;
   onText?: (text:string)=>void;
   signal?: AbortSignal;
 }
 
-export async function openaiChat({ system, messages, model = 'gpt-4o-mini', temperature = 0.7, jsonMode = false, timeoutMs, onText, signal }: ChatArgs): Promise<{ ok: boolean; text?: string; json?: any; error?: string }> {
+export async function openaiChat({ system, messages, model = 'gpt-4o-mini', temperature = 0.7, jsonMode = false, timeoutMs, onText, signal, maxOutputTokens }: ChatArgs): Promise<{ ok: boolean; text?: string; json?: any; error?: string; errorCode?: string }> {
   const key = process.env.OPENAI_API_KEY;
-  if (!key) return { ok: false, error: 'OPENAI_API_KEY not set' };
+  if (!key) return { ok: false, error: 'OPENAI_API_KEY not set', errorCode:'not_configured' };
 
   try {
     const body: any = {
@@ -278,6 +279,7 @@ export async function openaiChat({ system, messages, model = 'gpt-4o-mini', temp
       messages: [{ role: 'system', content: system }, ...messages],
       temperature,
     };
+    if (maxOutputTokens) body.max_completion_tokens=maxOutputTokens;
     if (onText) body.stream=true;
     if (jsonMode) body.response_format = { type: 'json_object' };
 
@@ -304,18 +306,18 @@ export async function openaiChat({ system, messages, model = 'gpt-4o-mini', temp
       return complete && text.trim() ? {ok:true,text} : {ok:false,error:'Reply interrupted'};
     }
     const data = await res.json();
-    if (!res.ok) return { ok: false, error: data.error?.message || 'OpenAI request failed' };
+    if (!res.ok) return { ok: false, error: data.error?.message || 'OpenAI request failed', errorCode: 'http_'+res.status+'_'+String(data.error?.code || data.error?.type || 'rejected').replace(/[^a-z0-9_]/gi,'').slice(0,50) };
     const text = data.choices?.[0]?.message?.content || '';
     if (jsonMode) {
       try {
         return { ok: true, json: JSON.parse(text), text };
       } catch {
-        return { ok: false, error: 'Could not parse JSON from model' };
+        return { ok: false, error: 'Could not parse JSON from model', errorCode:'invalid_json' };
       }
     }
     return { ok: true, text };
   } catch (e: any) {
-    return { ok: false, error: e.message };
+    return { ok: false, error: e.message, errorCode:e.name==='TimeoutError' || e.name==='AbortError' ? 'timeout' : 'transport' };
   }
 }
 
