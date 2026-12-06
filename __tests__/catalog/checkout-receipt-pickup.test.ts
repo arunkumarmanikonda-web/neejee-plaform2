@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { queueCheckoutReceipt } from '../../lib/notifications/checkout-receipt';
+import { fast2smsAdapter } from '../../lib/notifications/channels/fast2sms';
 import { readShipmentDetails } from '../../lib/shiprocket';
 
 test('confirmation follows the checkout contact and phone permission is scoped to that number', async()=>{
@@ -27,4 +28,24 @@ test('carrier shipment, waybill, pickup request and confirmed collection are dis
   assert.equal(read({status:'PICKUP SCHEDULED',pickup_scheduled_date:'2026-12-07'}).pickupDate,'2026-12-07');
   assert.equal(read({status:'PICKUP ERROR',pickup_scheduled_date:'2026-12-07'}).pickupState,'ISSUE');
   assert.throws(()=>readShipmentDetails({data:{id:456}},'777','888'));
+});
+
+test('checkout SMS authenticates its POST and records the provider reference',async (t)=>{
+  const original={key:process.env.FAST2SMS_API_KEY,template:process.env.FAST2SMS_TPL_ORDER_CONFIRMED};
+  process.env.FAST2SMS_API_KEY='fake-test-key';
+  process.env.FAST2SMS_TPL_ORDER_CONFIRMED='219001';
+  try {
+    t.mock.method(globalThis,'fetch',async (_url:unknown,options:RequestInit)=>{
+      assert.equal(new Headers(options.headers).get('authorization'),'fake-test-key');
+      const form=new URLSearchParams(String(options.body));
+      assert.equal(form.has('authorization'),false);
+      assert.equal(form.get('variables_values'),'Buyer|NEE-EXAMPLE');
+      return Response.json({return:true,request_id:'example-reference'});
+    });
+    const result=await fast2smsAdapter.send({id:'test',channel:'SMS',event:'ORDER_CONFIRMED',recipient:'9900000011',status:'queued',attempt:1,variables:{firstName:'Buyer',orderNumber:'NEE-EXAMPLE'}});
+    assert.equal(result.providerRequestId,'example-reference');
+  } finally {
+    if(original.key==null)delete process.env.FAST2SMS_API_KEY;else process.env.FAST2SMS_API_KEY=original.key;
+    if(original.template==null)delete process.env.FAST2SMS_TPL_ORDER_CONFIRMED;else process.env.FAST2SMS_TPL_ORDER_CONFIRMED=original.template;
+  }
 });
