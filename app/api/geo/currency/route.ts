@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { currencyForCountry } from '@/lib/currency';
 
 export const dynamic = 'force-dynamic';
-export const runtime = 'nodejs';
+export const runtime = 'edge';
 
 export async function GET(request: NextRequest) {
   const country = request.headers.get('x-vercel-ip-country');

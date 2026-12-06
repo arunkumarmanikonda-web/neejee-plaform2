@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CurrencySwitcher } from '@/components/i18n/CurrencySwitcher';
 import { Instagram } from 'lucide-react';
 import { houseNavigation, editHref } from '@/lib/shop-edits';
@@ -32,27 +32,31 @@ const FALLBACK_CONTACT: PublicContact = {
 export function Footer() {
   const [contact, setContact] = useState<PublicContact>(FALLBACK_CONTACT);
 
-  useEffect(() => {
-    let active = true;
-    fetch('/api/public/site-config')
-      .then(async r => {
-        const body = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(body?.error || 'Site configuration unavailable');
-        return body;
-      })
-      .then(d => {
-        if (!active) return;
-        if (d.contact) setContact({ ...FALLBACK_CONTACT, ...d.contact });
-      })
-      .catch(() => {});
+  const footer = useRef<HTMLElement>(null);
 
-    return () => { active = false; };
+  useEffect(() => {
+    const controller = new AbortController();
+    let observer:IntersectionObserver | undefined;
+    const readContact = async () => {
+      observer?.disconnect();
+      try {
+        const response=await fetch('/api/public/site-config?fields=contact',{signal:controller.signal});
+        if (!response.ok) return;
+        const data=await response.json();
+        if (!controller.signal.aborted && data.contact) setContact({...FALLBACK_CONTACT,...data.contact});
+      } catch {}
+    };
+    if (footer.current && 'IntersectionObserver' in window) {
+      observer=new IntersectionObserver(([entry])=>{if(entry.isIntersecting) void readContact();},{rootMargin:'600px'});
+      observer.observe(footer.current);
+    } else void readContact();
+    return () => {observer?.disconnect();controller.abort();};
   }, []);
 
   const year = new Date().getFullYear();
 
   return (
-    <footer className="bg-kohl text-ivory mt-24">
+    <footer ref={footer} className="bg-kohl text-ivory mt-24">
       <div className="max-w-8xl mx-auto px-6 lg:px-12 py-16 grid lg:grid-cols-5 gap-12">
         <div className="lg:col-span-2">
           <NeejeeLogo size="lg" variant="ivory" showTagline />
