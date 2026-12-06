@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     }
     if (!strategy) strategy = 'GENERIC_LIFESTYLE';
 
-    const variantCount = Math.min(Math.max(Number(body.variantCount || 6), 1), 6);
+    const variantCount = Math.min(Math.max(Number(body.variantCount || 6), 1), 8);
     const modelArchetype = body.modelArchetype || 'mixed';
     const stylePreset = body.stylePreset || 'editorial';
     const addScaleShot = !!body.addScaleShot;

@@ -1,4 +1,6 @@
-import { rawBriefSlug } from '@/lib/catalog/creation-intake';
+import { revalidatePath } from 'next/cache';
+import { applyApprovedVariantsToProduct } from '@/lib/ai-photo-studio/generate';
+import { intakeJobId, rawBriefSlug } from '@/lib/catalog/creation-intake';
 // Admin single product endpoint - GET, PATCH, DELETE
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -196,7 +198,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
           { sku: lookupKey.toUpperCase() },
         ],
       },
-      select: { id: true, slug: true, mrp:true, sellingPrice:true, status:true },
+      select: { id: true, slug: true, mrp:true, sellingPrice:true, status:true,takedownAt:true,updatedAt:true,catalogueStockVisibility:true },
     });
 
     if (!existing) {
@@ -224,7 +226,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       'sustainabilityNote',
       'returnPolicy',
       'seoTitle',
-      'seoDesc',
+      'seoDesc', 'semHeadline','semDescription','semKeywords',
       'status',
       'fulfilmentMode',
       'cataloguePreferredImage',
@@ -363,16 +365,29 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       );
     }
 
-    const updated = await prisma.product.update({
-      where: { id: existing.id },
-      data,
-      include: {
-        category: true,
-        variants: { orderBy: { sku: 'asc' } },
-        seller: true,
-      },
-    });
+    const include={category:true,variants:{orderBy:{sku:'asc' as const}},seller:true};
+    const publishing=body.publishReviewed===true;
+    if (publishing && (existing.takedownAt || !['DRAFT','PENDING_QC'].includes(existing.status) || data.status!=='ACTIVE'))
+      return NextResponse.json({error:'This product is not an eligible draft. Refresh its current status.'},{status:409});
+    const selections=publishing && Array.isArray(body.approvedPhotoIds)?body.approvedPhotoIds:[];
+    if (selections.length && (!user || !requireRole(user,['ADMIN','SUPER_ADMIN'])))
+      return NextResponse.json({error:'An administrator must approve generated photography.'},{status:403});
+    const updated=publishing ? await prisma.$transaction(async tx=>{
+      const hasStock=await tx.variant.count({where:{productId:existing.id,inventory:{gt:0}}});
+      if (!hasStock && (data.catalogueStockVisibility??existing.catalogueStockVisibility)==='IN_STOCK_ONLY') data.catalogueStockVisibility='HIDE_STOCK';
+      const saved=await tx.product.updateMany({where:{id:existing.id,status:existing.status,updatedAt:body.reviewedAt ? new Date(body.reviewedAt) : existing.updatedAt,takedownAt:null},
+        data:{...data,status:'ACTIVE',catalogueExclude:false}});
+      if (!saved.count) throw new Error('This draft changed while you reviewed it. Refresh before publishing.');
+      if (selections.length) await applyApprovedVariantsToProduct(intakeJobId(existing.id),selections,user!.id,tx);
+      return tx.product.findUniqueOrThrow({where:{id:existing.id},include});
+    }) : await prisma.product.update({where:{id:existing.id},data,include});
 
+    if (publishing) {
+      revalidatePath('/');
+      revalidatePath('/products');
+      revalidatePath('/products/'+updated.slug);
+      if (updated.category?.slug) revalidatePath('/categories/'+updated.category.slug);
+    }
     return NextResponse.json({
       success: true,
       product: normalizeProductForAdmin(updated),

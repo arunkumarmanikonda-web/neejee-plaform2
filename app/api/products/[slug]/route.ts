@@ -154,6 +154,9 @@ export async function GET(_request: Request, props: { params: Promise<{ slug: st
     );
 
     const notes = await prisma.cmsPage.findFirst({where:{slug:notesSlug(row.id),status:'PUBLISHED',pageType:notesPageType,template:notesTemplate},select:{sections:true}});
+    const publishedPhotos=[...new Set([...row.images,...row.variants.flatMap(v=>v.images)])];
+    const captions=publishedPhotos.length ? await prisma.aiPhotoVariant.findMany({where:{job:{productId:row.id},decision:'APPROVED',url:{in:publishedPhotos}},select:{url:true,sceneNote:true}}) : [];
+    const galleryLabels=Object.fromEntries(captions.filter(v=>v.sceneNote).map(v=>[v.url,v.sceneNote]));
     const response = NextResponse.json({
       readModel: {
         version: ROUTE_READ_MODEL_VERSION,
@@ -161,7 +164,7 @@ export async function GET(_request: Request, props: { params: Promise<{ slug: st
         generatedAt: now.toISOString(),
         stockVisibility: CATALOGUE_STOCK_VISIBILITY,
       },
-      product: { ...mapPublicProductDetail(row as any, read), pieceFacts: readPieceFacts(notes?.sections) },
+      product: { ...mapPublicProductDetail(row as any, read), galleryLabels, pieceFacts: readPieceFacts(notes?.sections) },
     });
 
     response.headers.set('x-read-model-version', ROUTE_READ_MODEL_VERSION);

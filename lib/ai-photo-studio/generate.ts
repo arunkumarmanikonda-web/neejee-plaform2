@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 // AI Photo Studio orchestrator.
 //
 // Given an AiPhotoJob row (already persisted with sourceImageUrls + strategy):
@@ -13,7 +14,10 @@
 //   - It still respects aspect ratio + composition prompts
 
 import { bannerJobId, draftBannerId, intakeJobId, rawBriefSlug, reviewedImages } from '@/lib/catalog/creation-intake';
-import { uploadFile } from '@/lib/storage';
+import { storeStudioImage } from './store-image';
+import { buildGallery, galleryFamily, readDirection } from './gallery-plan';
+import { advanceGallery } from './gallery-worker';
+import type { GalleryReview } from './gallery-review';
 import { prisma } from '@/lib/prisma';
 import { runCreativeImages } from '@/lib/ai/creative-images';
 import { STRATEGIES, type StrategyKey, type ScenePreset } from './category-strategies';
@@ -31,34 +35,10 @@ export type RunJobResult = {
   firstError?: string;
 };
 
-// Stock photos are fetched only from provider-owned image hosts, then retained with the SKU.
-async function storeStudioImage(raw: string, path: string) {
-  const url = new URL(raw);
-  if (url.protocol !== 'https:' || !(url.hostname === 'fal.media' || url.hostname.endsWith('.fal.media'))) {
-    throw new Error('The provider returned an unrecognised image host.');
-  }
-  const response = await fetch(url, {redirect:'error', signal:AbortSignal.timeout(30000)});
-  if (!response.ok || !response.body) throw new Error('The generated photograph could not be downloaded.');
-  const reader=response.body.getReader(), chunks:Uint8Array[]=[];
-  let bytes=0;
-  try {
-    while (true) {
-      const part=await reader.read();
-      if (part.done) break;
-      bytes+=part.value.byteLength;
-      if (bytes>15*1024*1024) { await reader.cancel(); throw new Error('Generated photograph exceeds the file limit.'); }
-      chunks.push(part.value);
-    }
-  } finally { reader.releaseLock(); }
-  const jpeg=Buffer.concat(chunks);
-  if (jpeg.length<4 || jpeg[0]!==255 || jpeg[1]!==216 || jpeg.at(-2)!==255 || jpeg.at(-1)!==217) {
-    throw new Error('The generated image is not a complete JPEG.');
-  }
-  return (await uploadFile(path,jpeg,'image/jpeg')).url;
-}
-
 // Both the editor and the scheduled worker may see a queued job. Only one can claim it.
 export async function runAiPhotoJob(jobId: string): Promise<RunJobResult> {
+  const current = await prisma.aiPhotoJob.findUnique({where:{id:jobId},select:{gallerySpec:true}});
+  if (current?.gallerySpec) return advanceGallery(jobId);
   const claim = await prisma.aiPhotoJob.updateMany({where:{id:jobId,status:'QUEUED'},
     data:{status:'RUNNING',startedAt:new Date(),completedAt:null,errorMessage:null}});
   if (!claim.count) return {ok:false,variantCount:0,failedCount:0,firstError:'Already claimed or finished'};
@@ -101,7 +81,12 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
   const isBanner = !!job.productId && job.id === bannerJobId(job.productId);
   const wideScene: ScenePreset = { sceneType:'hero', sceneNote:'Wide homepage banner', aspectRatio:'16:9',
     composition:strategy.scenes[0].composition + '. Wide horizontal campaign photograph. Keep the full product in frame on the right, with quiet negative space at left for the shop headline. No lettering, graphics or watermarks.' };
-  const scenes = isBanner ? [wideScene] : strategy.scenes.slice(0, Math.min(job.variantCount, strategy.scenes.length));
+  const family=galleryFamily([job.categorySlug,job.product?.category?.name,job.product?.name].filter(Boolean).join(' '));
+  const extended=family==='unstitched' || job.variantCount>strategy.scenes.length;
+  const extra=extended ? buildGallery({version:1,family,direction:readDirection(null),features:[]},strategy.key,job.sourceImageUrls,job.variantCount,[]).map(r=>({
+    sceneType:r.sceneType,sceneNote:r.label,aspectRatio:r.aspect,composition:r.composition,
+  })):strategy.scenes;
+  const scenes:ScenePreset[] = isBanner ? [wideScene] : extra.slice(0,job.variantCount);
   if (job.addScaleShot && strategy.scaleShot) {
     // Replace the last scene with the scale shot if requested
     scenes[scenes.length - 1] = strategy.scaleShot;
@@ -192,9 +177,9 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
   return {ok:!!generated.length,variantCount:generated.length,failedCount:failed.length,firstError};
 }
 
-async function originalPhotos(job:{id:string;productId:string | null;sourceImageUrls:string[]}) {
+async function originalPhotos(job:{id:string;productId:string | null;sourceImageUrls:string[]}, db:Prisma.TransactionClient=prisma) {
   if (!job.productId || job.id!==intakeJobId(job.productId)) return job.sourceImageUrls;
-  const brief = await prisma.cmsPage.findUnique({where:{slug:rawBriefSlug(job.productId)},select:{sections:true}});
+  const brief = await db.cmsPage.findUnique({where:{slug:rawBriefSlug(job.productId)},select:{sections:true}});
   const source = brief?.sections;
   const originals = source && typeof source==='object' && !Array.isArray(source) ? source.originals : null;
   return Array.isArray(originals) ? originals.filter((url):url is string=>typeof url==='string') : job.sourceImageUrls;
@@ -273,8 +258,8 @@ export async function reapplyApprovedVariantsToProduct(jobId: string) {
   };
 }
 
-export async function applyApprovedVariantsToProduct(jobId: string, approvedVariantIds: string[], actorUserId: string) {
-  const job = await prisma.aiPhotoJob.findUnique({
+export async function applyApprovedVariantsToProduct(jobId: string, approvedVariantIds: string[], actorUserId: string, transaction?:Prisma.TransactionClient) {
+  const job = await (transaction??prisma).aiPhotoJob.findUnique({
     where: { id: jobId },
     include: {
       variants: true,
@@ -294,10 +279,12 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
   const sceneOrder: Record<string, number> = { hero: 0, lifestyle: 1, detail: 2, scale: 3 };
   approvedVariants.sort((a, b) => (sceneOrder[a.sceneType] ?? 9) - (sceneOrder[b.sceneType] ?? 9));
 
+  const cover=(job.galleryReview as unknown as GalleryReview | null)?.cover;
+  if (cover) approvedVariants.sort((a,b)=>Number(b.id===cover)-Number(a.id===cover));
   if (approvedVariants.length !== new Set(approvedVariantIds).size) throw new Error('An image does not belong to this photo job.');
-  const newImageUrls = reviewedImages(job.id, approvedVariants.map(v => v.url), await originalPhotos(job));
+  const newImageUrls = reviewedImages(job.id, approvedVariants.map(v => v.url), await originalPhotos(job,transaction));
 
-  await prisma.$transaction(async tx => {
+  const apply = async (tx:Prisma.TransactionClient) => {
     // Variant-scoped → write to Variant.images. Otherwise → Product.images.
     if (job.variantId && job.variant) {
       await tx.variant.update({
@@ -335,7 +322,9 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
         data: { productImageIndex: i },
       });
     }
-  });
+  };
+  if (transaction) await apply(transaction);
+  else await prisma.$transaction(apply);
 
   return {
     applied: approvedVariants.length,

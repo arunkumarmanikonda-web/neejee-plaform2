@@ -98,6 +98,7 @@ export default function AdminProductEdit() {
         badges: Array.isArray(p.badges) ? p.badges : [],
         seoTitle: p.seoTitle || '',
         seoDesc: p.seoDesc || '',
+        semHeadline:p.semHeadline||'',semDescription:p.semDescription||'',semKeywords:p.semKeywords||'',
         aiTryOnEligible: !!p.aiTryOnEligible,
         aiRoomEligible: !!p.aiRoomEligible,
         arTryOnEligible: !!p.arTryOnEligible,
@@ -130,6 +131,7 @@ export default function AdminProductEdit() {
 
   useEffect(() => { if (productId) load(); }, [productId]);
 
+  const [approvedPhotoIds,setApprovedPhotoIds]=useState<string[]>([]);
   const [retryingCopy,setRetryingCopy]=useState(false);
   async function retryRawCopy() {
     setRetryingCopy(true);
@@ -163,17 +165,17 @@ export default function AdminProductEdit() {
     finally {setRetryingCopy(false);}
   }
 
-  const save = async () => {
+  const save = async (publish=false) => {
     setSaving(true); setError(''); setSuccess('');
     try {
       const res = await fetch(`/api/admin/products/${productId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(publish?{...form,status:'ACTIVE',publishReviewed:true,reviewedAt:product.updatedAt,approvedPhotoIds}:form),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      setSuccess('Product saved');
+      setSuccess(publish?'Product published to the storefront.':'Product saved');
       setTimeout(() => setSuccess(''), 2500);
       await load();
     } catch (e: any) { setError(e.message); }
@@ -392,7 +394,9 @@ export default function AdminProductEdit() {
           <button onClick={archive} className="btn-outline flex items-center gap-2">
             <Archive className="w-4 h-4" /> ARCHIVE
           </button>
-          <button onClick={save} disabled={saving} className="btn-primary disabled:opacity-50 flex items-center gap-2">
+          {['DRAFT','PENDING_QC'].includes(product.status) && <button type="button" disabled={saving} onClick={()=>save(true)} className="btn-primary">Publish reviewed product</button>}
+          {product.status==='ACTIVE' && <Link className="btn-outline" href={'/products/'+encodeURIComponent(product.slug)}>View live listing</Link>}
+          <button onClick={()=>save()} disabled={saving} className="btn-primary disabled:opacity-50 flex items-center gap-2">
             <Save className="w-4 h-4" /> {saving ? 'SAVING...' : 'SAVE CHANGES'}
           </button>
         </div>
@@ -414,7 +418,7 @@ export default function AdminProductEdit() {
         <div className="flex flex-wrap gap-3 mt-3">{(['CATALOGUE','SEO','PRICING','INVENTORY'] as const).map(t=><button key={t} type="button" className="btn-outline" onClick={()=>setTab(t)}>{t==='CATALOGUE' ? 'Review listing card' : t==='SEO' ? 'Review SEO' : t==='PRICING' ? 'Enter pricing' : 'Review variants and stock'}</button>)}</div>
       </section>}
       {product.rawIntake?.includeBanner && <ProductIntakeStatus banner productId={product.id} openStudio={()=>setTab('IMAGES')}/>}
-      {product.id.startsWith('njp_') && <ProductIntakeStatus productId={product.id} openStudio={()=>setTab('IMAGES')} />}
+      {product.id.startsWith('njp_') && <ProductIntakeStatus selected={approvedPhotoIds} onSelect={['DRAFT','PENDING_QC'].includes(product.status)?setApprovedPhotoIds:undefined} productId={product.id} openStudio={()=>setTab('IMAGES')} />}
 
       {error && <p className="mt-4 font-ui text-sm text-madder bg-madder/10 p-3">{error}</p>}
       {success && <p className="mt-4 font-ui text-sm text-neem bg-neem/10 p-3">{success}</p>}
@@ -834,6 +838,10 @@ export default function AdminProductEdit() {
               <p className="label text-madder mb-4">SEO</p>
               <Field label="SEO Title" value={form.seoTitle} onChange={(v: string) => setForm((f: any) => ({...f, seoTitle: v}))} help="Shown in browser tab and Google results. Falls back to product name if empty." />
               <Field label="SEO Description" value={form.seoDesc} onChange={(v: string) => setForm((f: any) => ({...f, seoDesc: v}))} multiline rows={3} help="155-160 characters ideal" />
+              <Field label="Search ad headline" value={form.semHeadline} onChange={(v:string)=>setForm((f:any)=>({...f,semHeadline:v}))}/>
+              <Field label="Search ad description" value={form.semDescription} onChange={(v:string)=>setForm((f:any)=>({...f,semDescription:v}))}/>
+              <Field label="Search advertising keywords" value={form.semKeywords} onChange={(v:string)=>setForm((f:any)=>({...f,semKeywords:v}))} help="Editable campaign draft. Advertising requires a separate campaign launch."/>
+
               <div className="mt-1">
                 <AiCopyButton
                   field="seo"

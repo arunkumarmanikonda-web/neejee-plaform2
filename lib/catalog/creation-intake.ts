@@ -1,3 +1,4 @@
+import { maxIntakePhotos } from '../ai-photo-studio/gallery-plan';
 import { createHash } from 'node:crypto';
 
 export const intakePrefix = 'intake-';
@@ -12,7 +13,7 @@ export function intakeJobId(productId: string) { return intakePrefix + productId
 export function intakeReferences(images: unknown, getPath: (value: string) => string | null) {
   if (!Array.isArray(images)) return [];
   const refs = images.filter((url): url is string => typeof url === 'string' && !!getPath(url)?.startsWith('products/'));
-  return Array.from(new Set(refs)).slice(0, 10);
+  return Array.from(new Set(refs)).slice(0, maxIntakePhotos);
 }
 
 export function reviewedImages(jobId: string, generated: string[], originals: string[]) {

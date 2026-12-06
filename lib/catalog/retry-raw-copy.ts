@@ -1,3 +1,4 @@
+import {readFeaturePhotos} from '../ai-photo-studio/gallery-plan';
 import { prisma } from '@/lib/prisma';
 import { storagePathFromPublicUrl } from '@/lib/storage';
 import { intakeReferences, rawBriefSlug } from './creation-intake';
@@ -39,7 +40,7 @@ export async function runRawCopy(id:string) {
     if (!product || !refs.length || !source.notes) throw Error('invalid_brief');
     // Reproduce the original unclassified submission for a restored brief.
     const categories = source.copySource === 'recovered' ? await intakeCategories() : [product.category];
-    const draft = await draftFromOriginals(source.notes, refs, categories, {allowNotesDraft:false});
+    const draft = await draftFromOriginals(source.notes, refs, categories, {allowNotesDraft:false,features:readFeaturePhotos(source.features,refs)});
     await prisma.$transaction(async tx=>{
       const apply=await tx.product.updateMany({where:{id,status:'DRAFT',updatedAt:new Date(source.copyBaseAt)},
         data:draft.copy});

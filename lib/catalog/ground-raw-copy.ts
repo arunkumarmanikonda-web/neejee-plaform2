@@ -7,7 +7,7 @@ const claims = [
   /\b(?:zari|artisan[s]?|organic|certified|sustainable|sustainability|recycled|biodegradable)\b/gi,
   /\b(?:natural fib(?:re|er)s?|minimal chemical processing|dry[\s-]?clean(?:ing)?|machine wash(?:able)?)\b/gi,
 ];
-const quotedFields = new Set(['craft','material','region','technique','craftNote','careInstructions','sustainabilityNote']);
+const quotedFields = new Set(['craft','material','region','technique','careInstructions','sustainabilityNote']);
 const quotedFacts: (keyof PieceFacts)[] = ['cloth','weave','handfeel','fit','dimensions','contents','variation'];
 
 const normal = (text:string) => text.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -55,6 +55,11 @@ export function groundedRawCopy(result:Record<string,unknown>, notes:string, cat
   }
   copy.seoDesc ||= fitText(copy.description,copyFields.seoDesc);
   copy.catalogueStoryBlock ||= copy.poeticLine;
+  copy.story ||= copy.description;
+  copy.craftNote ||= [copy.material,copy.technique,copy.craft].filter(Boolean).join(' · ') || copy.poeticLine;
+  copy.semHeadline ||= fitText(copy.shortName || copy.name,copyFields.semHeadline);
+  copy.semDescription ||= fitText(copy.poeticLine,copyFields.semDescription);
+  copy.semKeywords ||= [...new Set([copy.name,copy.shortName,categoryName,[copy.material,categoryName].filter(Boolean).join(' ')].filter(Boolean))].join(', ');
   return copy;
 }
 
