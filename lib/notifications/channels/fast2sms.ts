@@ -184,7 +184,7 @@ export const fast2smsAdapter: ChannelAdapter = {
   },
 
   async send(d: DispatchRecord): Promise<ChannelSendResult> {
-    const apiKey = process.env.FAST2SMS_API_KEY;
+    const apiKey = process.env.FAST2SMS_API_KEY?.trim();
     const senderId = process.env.FAST2SMS_SENDER_ID || 'NEEJEY';
     const baseUrl = process.env.FAST2SMS_BASE_URL || 'https://www.fast2sms.com/dev/bulkV2';
 
@@ -243,7 +243,6 @@ export const fast2smsAdapter: ChannelAdapter = {
     }
 
     const params = new URLSearchParams({
-      authorization: apiKey,
       route: fast2smsRoute(),
       sender_id: templateSender,
       message: messageId,
@@ -260,7 +259,9 @@ export const fast2smsAdapter: ChannelAdapter = {
     try {
       const res = await fetch(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers: { authorization: apiKey, 'Content-Type': 'application/x-www-form-urlencoded' },
+        cache: 'no-store',
+        redirect: 'error',
         body: params.toString(),
         signal: AbortSignal.timeout(15000),
       });
