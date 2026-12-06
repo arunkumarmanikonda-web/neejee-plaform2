@@ -208,8 +208,7 @@ async function getHomeData() {
 }
 
 export async function FashionStorefront({review=false}:{review?:boolean}) {
-  const data = await getHomeData();
-  const fashion = await homeEditPieces(shopEdits[3]).catch(() => []);
+  const [data, fashion] = await Promise.all([getHomeData(), homeEditPieces(shopEdits[3]).catch(() => [])]);
   const moreFashion = fashion.filter(p=>p.slug!==data.saree?.slug && p.slug!==data.spotlight?.slug).slice(0,4) || [];
   const email=review ? (await getPublicContact()).email : '';
   return (

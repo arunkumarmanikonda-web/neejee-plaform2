@@ -1,4 +1,4 @@
-import { draftMerchandise, editorialExtras, listingEvidence } from '@/lib/catalog/narrative-service';
+import { draftPieceDetails, draftMerchandise, editorialExtras, listingEvidence } from '@/lib/catalog/narrative-service';
 // AI Content Assistant — admin tool to draft product story, care notes, SEO copy
 // from artisan-supplied metadata.
 import { NextResponse } from 'next/server';
@@ -50,6 +50,7 @@ interface BriefInput {
 }
 
 const FIELD_DIRECTIVES: Record<string, string> = {
+  pieceFacts:'Draft confirmed physical details for the product editor.',
   productName: 'A useful colour, product type and defining feature.',
   craftLabel: 'A clean 1-3 word craft NAME suitable as a facet/filter label (e.g. "Banarasi", "Kalamkari", "Phulkari", "Block Print", "Turkish Mosaic"). Title Case. Return ONLY the label — NO sentences, NO punctuation other than spaces, NO description.',
   shortName: 'The supplied short house name.',
@@ -145,6 +146,10 @@ export async function POST(request: Request) {
 
     if (!isEditorRole && !(isMarketingField && isMarketingRole)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (brief.field==='pieceFacts') {
+      const pieceFacts=await draftPieceDetails(brief);
+      return NextResponse.json({ok:true,source:'facts',pieceFacts});
     }
     const copyFields = ['productName','shortName','nameSuggestions','poeticLine','description','seo','story','craftNote','careInstructions','sustainabilityNote'];
     if (copyFields.includes(brief.field)) {

@@ -29,6 +29,16 @@ export function readFeaturePhotos(input:unknown, originals:string[]):FeaturePhot
   }).slice(0,maxExtraPhotos);
 }
 
+export function referenceDirections(refs:string[], features:FeaturePhoto[]) {
+  return features.flatMap(feature=>{
+    const index=refs.indexOf(feature.url);
+    if (index<0) return [];
+    const rule = feature.label==='Colour' ? 'Match this reference for the body colour, depth and undertone in every view.'
+      : feature.label==='Border or edge' ? 'Reproduce the placement, width, stripe order and motif spacing of this edge in every visible section.' : '';
+    return ['Reference '+(index+1)+' ('+feature.label+'). '+rule+(feature.note ? ' Merchant observation: '+JSON.stringify(feature.note)+'.' : '')];
+  }).join(' ');
+}
+
 export function galleryFamily(category:string) {
   const name=category.toLowerCase().replace(/[-_/]/g,' ');
   if (/\bunstitched\b|dress material|semi stitched/.test(name)) return 'unstitched';
@@ -97,17 +107,25 @@ export function buildGallery(spec:GallerySpec,strategy:StrategyKey,urls:string[]
   const core=group?6:4;
   const ordered=[...views.slice(0,core),...views.slice(core).sort((a,b)=>score(b[0])-score(a[0]))].slice(0,count);
   const features=spec.features.filter(f=>urls.includes(f.url));
+  const anchors=features.filter(f=>f.label==='Colour' || f.label==='Border or edge');
   const preferred=spec.direction.detail.map(i=>urls[i-1]).filter(Boolean);
   return ordered.map(([label,sceneType,composition,focus],index)=>{
+    const isBorder=(url:string)=>anchors.some(f=>f.url===url && f.label==='Border or edge');
+    const palluRefs=urls.filter(url=>url.toLowerCase().includes('-pallu.'));
+    if (focus==='pallu' && palluRefs.length && palluRefs.every(isBorder)) {
+      label='Running border along the drape';
+      composition='Show the lengthwise border following the drape continuously. Keep the free end folded out of view.';
+      focus='border';
+    }
     const feature=features.find(f=>focus && (f.label+' '+f.note).toLowerCase().includes(focus)) ||
       (focus==='motif'||focus==='texture'?features[index%Math.max(1,features.length)]:undefined);
     const guide=focus && urls.find(u=>u.toLowerCase().includes('-'+focus+'.'));
-    const refs=[...new Set([urls[0],feature?.url,guide,...(focus?preferred:[]),...urls].filter((u):u is string=>!!u))].slice(0,8);
+    const refs=[...new Set([urls[0],...anchors.map(f=>f.url),feature?.url,guide,...(focus?preferred:[]),...urls].filter((u):u is string=>!!u))].slice(0,8);
     const featureContext=feature ? 'Reference '+(refs.indexOf(feature.url)+1)+' is the merchant’s feature close-up ('+feature.label+'). Match its visible detail.' : '';
     const styling=sceneType==='detail'?'True-colour neutral daylight, clean tight composition.':looks[look];
     const consistency=spec.family==='unstitched'?'Show fabric lengths only. Keep every cut unstitched.':
       'Use consistent styling across the set. Keep the product unobscured and accessories understated. Never imply a styling prop is included.';
-    return {label,sceneType,aspect:sceneType==='detail'?'1:1':'4:5',composition:[composition,styling,featureContext,consistency,
-      'Image one establishes the product identity and colourway. All other references are details of that same item. Only depict features visible in the originals.'].join(' '),refs,look};
+    return {label,sceneType,aspect:sceneType==='detail'?'1:1':'4:5',composition:[composition,styling,featureContext,referenceDirections(refs,anchors),consistency,
+      'Image one establishes the product identity. A merchant-labelled colour reference takes precedence for shade and depth. Only depict features supported by the originals.'].join(' '),refs,look};
   });
 }

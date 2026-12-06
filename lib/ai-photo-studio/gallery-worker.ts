@@ -126,7 +126,7 @@ export async function advanceGallery(id:string) {
     const variants=await prisma.aiPhotoVariant.findMany({where:{jobId:id}});
     const candidates=ready.flatMap(s=>{const v=variants.find(v=>v.id===s.id);return v?[{id:v.id,url:v.url,label:v.sceneNote||'',sceneType:v.sceneType}]:[];});
     const refs=[...new Set([job.sourceImageUrls[0],...spec.features.map(f=>f.url),...job.sourceImageUrls])].filter(Boolean);
-    const review=candidates.length?await reviewGallery(refs,candidates,shade):{status:'unavailable',cover:null,items:[]};
+    const review=candidates.length?await reviewGallery(refs,candidates,shade,spec.features):{status:'unavailable',cover:null,items:[]};
     await prisma.aiPhotoJob.update({where:{id},data:{galleryReview:review,status:failed.length?'FAILED':'COMPLETED',completedAt:new Date(),
       errorMessage:failed.length?ready.length+' of '+states.length+' views saved. '+(failed[0]?.error||'Review missing views.') :null}});
   } else if (job.galleryReview && job.updatedAt < expired()) {

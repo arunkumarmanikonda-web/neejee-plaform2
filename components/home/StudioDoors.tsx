@@ -1,11 +1,12 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { studioHref } from '@/lib/studio';
 import styles from './StudioDoors.module.css';
 
 export function StudioDoors({roomPiece,wearable,landing=false}: {roomPiece?:string;wearable?:string;landing?:boolean}) {
   if (!landing) return <section className={styles.fitting} aria-label="Aaina fitting room">
-    <div className={styles.composition}><img className={styles.cloth} src="/brand/study-views/neel.webp" alt="Indigo saree laid out to see its border" loading="lazy"/>
-      <div className={styles.accessories}><img src="/brand/pairing/ivory-blouse.webp" alt="Ivory blouse" loading="lazy"/><img src="/brand/lookbook/jutti-gold.webp" alt="Gold juttis" loading="lazy"/></div></div>
+    <div className={styles.composition}><Image width={768} height={850} sizes="(max-width:670px) 70vw, 36vw" className={styles.cloth} src="/brand/study-views/neel.webp" alt="Indigo saree laid out to see its border" loading="lazy"/>
+      <div className={styles.accessories}><Image width={620} height={650} sizes="(max-width:670px) 28vw, 15vw" src="/brand/pairing/ivory-blouse.webp" alt="Ivory blouse" loading="lazy"/><Image width={512} height={512} sizes="(max-width:670px) 28vw, 15vw" src="/brand/lookbook/jutti-gold.webp" alt="Gold juttis" loading="lazy"/></div></div>
     <div className={styles.fittingCopy}><span><b lang="hi">आईना</b> Your fitting room</span><h2>Aaina</h2><p>See the saree with your own blouse. Add a pair of juttis, choose your jewellery, then try the look on your photo.</p>
       <Link href={studioHref('mirror',wearable)}>Try a saree with my blouse</Link>
       <Link className={styles.roomLink} href={studioHref('imagine',roomPiece)}>See a home piece in my room</Link></div>

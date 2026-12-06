@@ -3,10 +3,11 @@
 // Starts in INR so the root layout remains cacheable, then performs one
 // lightweight geo lookup on first visit unless the customer has chosen a
 // currency explicitly. Manual choice is persisted in localStorage.
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { CURRENCIES, DEFAULT_CURRENCY, formatCurrency as formatPaise, paiseToDisplay } from '@/lib/currency';
 
 const STORAGE_KEY = 'neejee.currency';
+const DETECTED_KEY = 'neejee.detectedCurrency';
 
 interface CurrencyContextValue {
   currency: string;
@@ -27,6 +28,8 @@ const CurrencyContext = createContext<CurrencyContextValue>({
 export function CurrencyProvider({ children }: { children: ReactNode }) {
   const [currency, setCurrencyState] = useState(DEFAULT_CURRENCY);
 
+  const manualSelection = useRef(false);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -36,13 +39,19 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
         setCurrencyState(stored);
         return () => { cancelled = true; };
       }
+      const detected = sessionStorage.getItem(DETECTED_KEY);
+      if (detected && Object.hasOwn(CURRENCIES,detected)) {
+        setCurrencyState(detected);
+        return;
+      }
     } catch {}
 
     fetch('/api/geo/currency', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         const detected = data?.currency;
-        if (!cancelled && typeof detected === 'string' && CURRENCIES[detected]) {
+        if (!cancelled && !manualSelection.current && typeof detected === 'string' && Object.hasOwn(CURRENCIES,detected)) {
+          try { sessionStorage.setItem(DETECTED_KEY,detected); } catch {}
           setCurrencyState(detected);
         }
       })
@@ -52,7 +61,8 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setCurrency = (code: string) => {
-    if (!CURRENCIES[code]) return;
+    if (!Object.hasOwn(CURRENCIES,code)) return;
+    manualSelection.current = true;
     setCurrencyState(code);
     try { localStorage.setItem(STORAGE_KEY, code); } catch {}
   };

@@ -1,11 +1,3 @@
-// v26.3e ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Edge middleware:
-//   (1) Bare-root legacy redirects (e.g. /sarees ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ /categories/women/sarees)
-//   (2) Existing slug-rename redirects under /categories/* via DB lookup
-//
-// Both paths return 308 (permanent) so search engines reindex.
-//
-// Bare roots are a hardcoded map (small, stable, known SEO surface).
-// /categories/* renames are DB-driven via CategoryRedirect table.
 import {isSourcePhoto} from './lib/catalog/raw-photo-reference';
 import { NextResponse, NextRequest } from 'next/server';
 
@@ -59,7 +51,7 @@ const BARE_ROOT_REDIRECTS: Record<string, string> = {
 };
 
 export async function middleware(request: NextRequest) {
-  const { pathname, origin } = request.nextUrl;
+  const { pathname } = request.nextUrl;
   if (pathname==='/_next/image' || pathname==='/_vercel/image') {
     const target=request.nextUrl.searchParams.get('url');
     if (isSourcePhoto(target)) return new NextResponse(null,{status:410,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex, noimageindex'}});
@@ -113,29 +105,6 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(bareDest, request.url), 308);
   }
 
-  // ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ (2) Existing logic ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â /categories/<oldSlug> rename via DB lookup ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
-  if (!pathname.startsWith('/categories/')) return NextResponse.next();
-
-  const slug = pathname.replace('/categories/', '').replace(TRAILING_SLASH, '');
-  if (!slug) return NextResponse.next();
-
-  // Multi-level paths handled by the [...path] catch-all page
-  if (slug.includes('/')) return NextResponse.next();
-
-  try {
-    const r = await fetch(`${origin}/api/categories/redirect?slug=${encodeURIComponent(slug)}`, {
-      cache: 'no-store',
-    });
-    if (!r.ok) return NextResponse.next();
-    const data = await r.json();
-    if (data?.found && data?.toSlug) {
-      const newPath = `/categories/${data.toSlug}${request.nextUrl.search || ''}`;
-      const status = data.permanent ? 308 : 307;
-      return NextResponse.redirect(new URL(newPath, request.url), status);
-    }
-  } catch {
-    // Silent fail ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â never break the user's request
-  }
   return NextResponse.next();
 }
 
@@ -145,7 +114,6 @@ export const config = {
   matcher: [
     '/_next/image', '/_vercel/image', '/', '/payment', '/api/checkout/:path*', '/api/razorpay/:path*', '/api/cart/:path*',
 
-    '/categories/:path*',
     '/admin/taxonomy/ai',
     '/admin/integrations/meta',
     '/admin/taxonomy-ai',

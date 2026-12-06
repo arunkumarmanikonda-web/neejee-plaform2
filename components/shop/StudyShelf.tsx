@@ -11,7 +11,6 @@ import { changeSample, useSampleBag } from '@/lib/sample-bag';
 import { TileGallery, type PieceView } from '@/components/product/TileGallery';
 import { studyTextiles } from '@/lib/study-textiles';
 import { findSareeTerms, normalizeSareeText, sareeVocabulary } from '@/lib/saree-vocabulary';
-import { TextileGuide } from './TextileGuide';
 import { usePhotoRail } from '@/components/gallery/usePhotoRail';
 import './shop.css';
 import styles from './PieceTicket.module.css';
@@ -146,7 +145,6 @@ export function StudyShelf({ids, preview, email, initialPiece, home = false, rev
       </article>)}
     </div>
     {!shown.length && <p className="nj-no-results">No pieces match this selection. <button onClick={()=>{setOnlySaved(false);setShade('');setQuery('');}}>Clear filters</button></p>}
-    {!home && hasSarees && <TextileGuide/>}
     <dialog ref={dialog} className="nj-dialog loom-dialog" aria-labelledby="nj-modal-title" onClick={e => {if(e.target === dialog.current) dialog.current.close();}}>
       <div className="nj-modal-content"><button className="nj-modal-close" aria-label="Close" autoFocus onClick={() => dialog.current?.close()}><X size={21}/></button>
       {picked && photoSession.version>0 && <div className="nj-piece loom-piece">

@@ -17,7 +17,8 @@ import { SakhiDetails } from './SakhiDetails';
 type Turn = { question: string; answer: PitariReply; failed?:boolean; quick?:boolean };
 const eventName = 'neejee:ask-pitari';
 
-export function Pitari({ showLauncher = false, identity, name }: { showLauncher?: boolean; identity?: string | null; name?: string | null } = {}) {
+export function Pitari({ initialQuestion, identity, name }: { initialQuestion?: string; identity?: string | null; name?: string | null } = {}) {
+  const initial = useRef(initialQuestion);
   const pathname = usePathname();
   const activeProduct = pathname?.match(/^\/products\/([^/]+)\/?$/)?.[1];
   const dialog = useRef<HTMLDialogElement>(null);
@@ -137,8 +138,9 @@ export function Pitari({ showLauncher = false, identity, name }: { showLauncher?
       if(typeof q==='string' && q.trim()) setQueued(q);
     };
     const onHide = () => { dialog.current?.close(); clear(); };
-    if (new URLSearchParams(location.search).get('ask')==='sakhi') {
-      open(new Event(eventName));
+    if (initial.current !== undefined) {
+      open(new CustomEvent(eventName,{detail:initial.current}));
+      initial.current=undefined;
     }
     window.addEventListener('pagehide',onHide);
     window.addEventListener(eventName,open);
@@ -146,9 +148,6 @@ export function Pitari({ showLauncher = false, identity, name }: { showLauncher?
   },[activeProduct,clear,reactTo]);
   useEffect(()=>{if(dialog.current?.open) end.current?.scrollIntoView({block:'nearest'});},[turns,pending]);
   return <>
-    {showLauncher && <button type="button" className={styles.launch} title="Ask Sakhi" aria-label="Ask Sakhi, shopping help" aria-haspopup="dialog" onClick={()=>window.dispatchEvent(new CustomEvent(eventName))}>
-      <SakhiAvatar size={38}/> Ask Sakhi
-    </button>}
     <dialog ref={dialog} onClose={()=>{
       setIsOpen(false); setQueued('');
       if (pending || turns.some(t=>t.answer.order || t.answer.links.some(l=>l.href.startsWith('/orders/') || l.href.includes('tab=orders')))) clear();

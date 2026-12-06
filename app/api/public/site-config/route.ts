@@ -7,10 +7,11 @@ import { getPublicContact } from '@/lib/public-contact';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export async function GET() {
+export async function GET(request:Request) {
+  const contactOnly=new URL(request.url).searchParams.get('fields')==='contact';
   const [contact, categories] = await Promise.all([
     getPublicContact().catch(() => null),
-    prisma.category.findMany({
+    contactOnly ? undefined : prisma.category.findMany({
       where: {
         active: true, hidden: false,
         products: { some: {
@@ -28,7 +29,7 @@ export async function GET() {
   ]);
 
   const response = NextResponse.json({ contact, categories });
-  response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
+  response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=300');
   response.headers.set('CDN-Cache-Control', 'max-age=60, stale-while-revalidate=300');
   response.headers.set('Vercel-CDN-Cache-Control', 'max-age=60, stale-while-revalidate=300');
   return response;

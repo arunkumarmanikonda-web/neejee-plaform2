@@ -56,10 +56,10 @@ export default async function Page(props: Props) {
       <CatalogueGrid textiles={edit.slug==='sarees'||edit.slug==='suits'} products={data.pieces.map(p=>({...p,images:p.cover?[p.cover,...p.images.filter(i=>i!==p.cover)]:p.images}))}/>
       {!data.matches && <p className="nj-no-results">No pieces match this selection. <Link className="nj-text-link" href={editHref(edit.slug)}>See all pieces</Link></p>}
       {data.pages>1 && <nav className="nj-aisles" aria-label="Collection pages">{data.page>1&&<Link href={url(colour,sort,data.page-1)}>Previous</Link>}<span>Page {data.page} of {data.pages}</span>{data.page<data.pages&&<Link href={url(colour,sort,data.page+1)}>Next</Link>}</nav>}
-      {edit.slug==='sarees'&&<TextileGuide/>}
     </section> : null}
     {review && ids.length>0 ? <StudyShelf review={review} initialPiece={searchParams.piece} key={edit.slug} ids={ids} preview={preview} email={contact?.email || ''}/> : !data?.total &&
       <section className="nj-empty"><h2>{data ? (edit.slug==='suits'?'Suit sets are coming soon':'More pieces are on their way') : 'The catalogue is temporarily unavailable'}</h2><Link className="nj-primary" href="/products">Shop available pieces</Link></section>}
+    {edit.slug==='sarees' && <TextileGuide/>}
     <nav className="nj-aisles mt-7" aria-label="Help choosing">{hasTextiles ? <><Link href="/looks">Saree styling ideas</Link><Link href="/ai/mirror">Try on with Aaina</Link><Link href="/counter">Compare sarees</Link></> : <Link href="/ai/imagine">See it in my room</Link>}</nav>
   </div></main><Footer/></>;
 }

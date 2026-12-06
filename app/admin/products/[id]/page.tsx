@@ -14,8 +14,8 @@ import { Trash2, Plus, Save, Archive } from 'lucide-react';
 const STATUSES = ['DRAFT', 'PENDING_QC', 'ACTIVE', 'ARCHIVED', 'REJECTED'];
 import { AiCopyButton } from '@/components/admin/AiCopyButton';
 import { ProductIntakeStatus } from '@/components/admin/ProductIntakeStatus';
-import AiPhotoStudio from '@/components/admin/AiPhotoStudio';
-import VariantImageManager from '@/components/admin/VariantImageManager';
+import dynamic from 'next/dynamic';
+
 import AiDraftAllButton from '@/components/admin/AiDraftAllButton';
 import AiNameSuggester from '@/components/admin/AiNameSuggester';
 import AiFieldRedraft from '@/components/admin/AiFieldRedraft';
@@ -23,6 +23,9 @@ import AiCatalogueDraftButton from '@/components/admin/AiCatalogueDraftButton';
 import CategoryPicker, { CategoryPickerValue } from '@/components/admin/CategoryPicker';
 import { BADGE_CATALOG } from '@/lib/badges';
 import { suggestSizesForCategory, suggestColorsForCategory } from '@/lib/variant-suggestions';
+
+const AiPhotoStudio = dynamic(() => import('@/components/admin/AiPhotoStudio'), {loading:()=> <p role="status">Opening the photo studio…</p>});
+const VariantImageManager = dynamic(() => import('@/components/admin/VariantImageManager'));
 
 const TABS = ['BASIC', 'IMAGES', 'PRICING', 'CATALOGUE', 'INVENTORY', 'STORY', 'SEO'] as const;
 const STOCK_VISIBILITY_OPTIONS = ['IN_STOCK_ONLY', 'SHOW_ALL', 'HIDE_STOCK'] as const;
@@ -896,13 +899,19 @@ export default function AdminProductEdit() {
                 </div>
               </div>
               <div>
-                <PieceNotesEditor facts={form.pieceFacts || {}} onChange={pieceFacts=>setForm((f:any)=>({...f,pieceFacts}))}/>
+                <PieceNotesEditor facts={form.pieceFacts || {}} onChange={pieceFacts=>setForm((f:any)=>({...f,pieceFacts}))}
+                  action={<AiCopyButton field="pieceFacts" label="Draft details with AI" brief={{ productId:product.id, name:form.name, categoryName:product.category?.name, material:form.material, description:form.description, variants, pieceFacts:form.pieceFacts }}
+                    onApply={d=>{setForm((f:any)=>({...f,pieceFacts:{...d.pieceFacts,...readPieceFacts(f.pieceFacts)}}));setSuccess('Available details are filled. Review them before saving.');}}/>}/>
                 <Field label="Care Instructions" value={form.careInstructions} onChange={(v: string) => setForm((f: any) => ({...f, careInstructions: v}))} multiline rows={3} />
                 <div className="mt-1">
                   <AiCopyButton field="careInstructions" brief={{ productId:product.id, pieceFacts:form.pieceFacts, categoryName:product.category?.name, poeticLine:form.poeticLine, description:form.description, name: form.name, craft: form.craft, region: form.region, artisanName: form.artisanName, material: form.material, technique: form.technique, occasion: form.occasion }} onApply={(d: any) => setForm((f: any) => ({ ...f, careInstructions: d.text }))} />
                 </div>
               </div>
-              <Field label="Sustainability Note" value={form.sustainabilityNote} onChange={(v: string) => setForm((f: any) => ({...f, sustainabilityNote: v}))} multiline rows={2} />
+              <div>
+                <Field label="Sustainability Note" value={form.sustainabilityNote} onChange={(v: string) => setForm((f: any) => ({...f, sustainabilityNote: v}))} multiline rows={2} />
+                <AiCopyButton field="sustainabilityNote" label="Draft sustainability note with AI" brief={{productId:product.id,name:form.name,categoryName:product.category?.name,material:form.material,description:form.description,pieceFacts:form.pieceFacts}}
+                  onApply={d=>setForm((f:any)=>({...f,sustainabilityNote:d.text}))}/>
+              </div>
             </div>
           )}
 

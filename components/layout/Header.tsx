@@ -1,7 +1,8 @@
 'use client';
 import MegaMenuNav, { stockedDepartments } from './MegaMenuNav';
 import { houseNavigation, editHref } from '@/lib/shop-edits';
-import { Pitari } from '@/components/home/Pitari';
+import { SakhiLauncher } from '@/components/home/SakhiLauncher';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import styles from './ShopUtilities.module.css';
@@ -11,10 +12,12 @@ import { useClientReady } from '@/lib/use-client-ready';
 import { inCollectionReview } from '@/lib/collection-review';
 import { useSampleBag } from '@/lib/sample-bag';
 import { useCart } from '@/lib/cart-store';
-import { SearchBar } from '@/components/ui/SearchBar';
+
 import { AnnouncementBar } from '@/components/ui/AnnouncementBar';
 import { NeejeeLogo } from '@/components/brand/Logo';
 import { getCategoryTree } from '@/lib/client/category-tree';
+
+const SearchBar = dynamic(() => import('@/components/ui/SearchBar').then(module => module.SearchBar));
 
 interface Me { id: string; email: string; name?: string | null; role?: string }
 
@@ -154,7 +157,7 @@ export function Header({ shop = false, home = false }: { shop?: boolean; home?: 
           </div>
         </div>
         <MegaMenuNav onNavigate={()=>setOpen(false)}/>
-        <Pitari showLauncher={home} name={me?.name} identity={me === undefined ? undefined : me?.id || null}/>
+        <SakhiLauncher home={home} name={me?.name} identity={me === undefined ? undefined : me?.id || null}/>
 
         {open && (
           <div id="neejee-shop-menu" className={styles.drawer + " border-t border-beige bg-ivory overflow-y-auto"}>
