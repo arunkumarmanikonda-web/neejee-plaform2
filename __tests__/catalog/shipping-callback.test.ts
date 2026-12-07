@@ -5,7 +5,11 @@ import Module from 'node:module';
 test('courier callbacks keep terminal orders closed, accept duplicates and retry a conflicting database update', async t => {
   let orderStatus = 'CANCELLED', carrierStatus = 'IN TRANSIT', writes = 0, messages = 0, race = false, fail = false;
   const order = {
-    async findUnique() { messages++; return null; },
+    async findUnique(args:any) {
+      // Count event dispatch lookups separately from the milestone queue's contact lookup.
+      if (args.include) messages++;
+      return null;
+    },
     async findFirst() { if (fail) throw new Error('test unavailable'); return {id:'fixture',status:orderStatus,awbNumber:'AWB1'}; },
     async updateMany({where,data}: any) {
       assert.equal(where.status,orderStatus);
@@ -15,7 +19,8 @@ test('courier callbacks keep terminal orders closed, accept duplicates and retry
     },
   };
   const replacements: Record<string, unknown> = {
-    '@/lib/prisma': {prisma:{order,$transaction:(work:any)=>work({order})}},
+    '@/lib/prisma': {prisma:{order,$transaction:(work:any)=>work({order}),
+      notificationDispatch:{updateMany:async()=>({count:0}),findMany:async()=>[]}}},
     '@/lib/webhooks/auth': {verifyShiprocketWebhook:()=>true,webhookSecretConfigured:()=>true},
   };
   const prototype = Module.prototype as unknown as {require:(id:string)=>any};
