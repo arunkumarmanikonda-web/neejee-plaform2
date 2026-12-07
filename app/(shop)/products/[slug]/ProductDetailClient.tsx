@@ -21,6 +21,7 @@ import { ShareFind } from '@/components/product/ShareFind';
 import { defaultStyling, lookUrl } from '@/lib/stylebook';
 import { pickupLink } from '@/lib/counter';
 import { studioHref } from '@/lib/studio';
+import { houseNavigation, editHref } from '@/lib/shop-edits';
 import '@/components/shop/dressing.css';
 import '@/components/product/merchandise.css';
 import { CompleteTheLook } from '@/components/product/CompleteTheLook';
@@ -118,11 +119,8 @@ function PDPInner({product}:{product:any}) {
   };
 
   const TABS = [
-    { id: 'craft', label: 'CRAFT STORY', body: product.story || product.craftNote },
-    { id: 'artisan', label: 'ARTISAN', body: product.artisanName
-      ? `${[product.artisanName,product.region].filter(Boolean).join(' · ')}${product.cluster ? ', ' + product.cluster : ''}. ${product.craftNote || ''}`
-      : (product.craftNote || product.seller?.businessName || 'Ask our team about the maker of this piece.')
-    },
+    { id: 'craft', label: 'CRAFT STORY', body: product.story },
+    { id: 'artisan', label: 'ARTISAN', body: product.artisanName && [product.artisanName,product.cluster,product.region].filter(Boolean).join(' · ') },
     { id: 'care', label: 'CARE', body: product.careInstructions || 'Care guidance will be confirmed with your piece.' },
     { id: 'delivery', label: 'DELIVERY & RETURNS', body: [
       product.deliveryInfo || 'Delivery timing is confirmed at checkout.',
@@ -133,6 +131,15 @@ function PDPInner({product}:{product:any}) {
   const variants = Array.isArray(product.variants) ? product.variants : [];
   const sizes = Array.from(new Set(variants.map((v: any) => v.size).filter(Boolean)));
   const colors = Array.from(new Set(variants.map((v: any) => v.color).filter(Boolean)));
+
+  const categoryPath = (product.category?.path || '').toLowerCase();
+  const collection = houseNavigation.find(edit => edit.paths.some(path => categoryPath === path || categoryPath.startsWith(path + '/')));
+  const jewellery = /jewell?ery/i.test([categoryPath, product.category?.name, product.category?.parent?.name].join(' '));
+  const mirrorHref = product.aiTryOnEligible && inStock ? studioHref('mirror', product.slug, activeVariant?.id) : null;
+  const garment = /(?:^|\/)(?:sarees|suits|apparel)(?:\/|$)/.test(categoryPath);
+  const tryOnHref = product.arTryOnEligible && (jewellery || (!product.aiTryOnEligible && !garment))
+    ? '/ai/tryon?product=' + encodeURIComponent(product.id)
+    : mirrorHref;
 
   const byline = [...new Set([activeVariant?.color, product.craft || product.technique, product.region || product.state].filter(Boolean))].join(' · ');
   const productPhotos: string[] = Array.isArray(product.images) ? product.images : [];
@@ -184,7 +191,15 @@ function PDPInner({product}:{product:any}) {
           </div>
           <p className="font-ui text-xs text-mitti mt-1">Inclusive of all taxes</p>
 
-          <CraftOptions options={product.craftOptions} craft={product.craft} slug={product.slug}/>
+          {tryOnHref && (
+            <Link href={tryOnHref} className="mt-5 inline-flex w-full items-center justify-center gap-3 rounded-sm bg-madder px-5 py-3 text-ivory transition-colors hover:bg-kohl focus-visible:outline-offset-4 sm:w-auto">
+              <Sparkles aria-hidden="true" size={20} />
+              <span className="font-ui font-semibold">Try it on with Aaina</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          )}
+          <CraftOptions options={product.craftOptions} craft={product.craft} slug={product.slug}
+            collection={collection ? {href: editHref(collection.slug), name: collection.name} : undefined}/>
           <details className="house-product-facts"><summary>Material &amp; origin</summary>
           <dl className="nj-product-facts">{[
             ['Colour',activeVariant?.color || product.pieceFacts?.colour],['Craft',product.craft],['Technique',product.technique],['Fabric',activeVariant?.material || product.material],['Origin',[product.cluster,product.region,product.state].filter((v,i,a)=>v && a.indexOf(v)===i).join(', ')],
@@ -284,7 +299,6 @@ function PDPInner({product}:{product:any}) {
 
           {(product.aiTryOnEligible || product.aiRoomEligible) && inStock && <div className="my-5 flex flex-wrap gap-3">
             {product.aiRoomEligible && <Link className="border border-mitti px-4 py-3 font-ui text-sm" href={studioHref('imagine',product.slug,activeVariant?.id)}>See it in my room</Link>}
-            {product.aiTryOnEligible && <Link className="border border-mitti px-4 py-3 font-ui text-sm" href={studioHref('mirror',product.slug,activeVariant?.id)}>Try on with Aaina</Link>}
             {product.aiTryOnEligible && activeVariant?.inStock && <Link className="border border-mitti px-4 py-3 font-ui text-sm" href={lookUrl('/looks',defaultStyling(),product.slug,activeVariant.id)}>Style with juttis &amp; jewellery</Link>}
           </div>}
           {activeVariant?.inStock && (/^(women\/(sarees|apparel|suits)|men\/apparel)(\/|$)/.test(product.category?.path||'')) && <Link className="my-3 inline-block text-madder underline underline-offset-4" href={pickupLink(activeVariant.id)}>Compare this saree</Link>}
@@ -293,7 +307,7 @@ function PDPInner({product}:{product:any}) {
           <section aria-label="Details about this piece" className="mt-8 border-y border-mitti/25 py-5">
             <h2 className="font-display text-2xl">The piece, up close</h2>
             <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
-              {Object.entries({Origin:product.region,Material:product.material,Technique:product.technique,Maker:product.artisanName}).filter(([,v])=>v).map(([key,value])=><div className="contents" key={key}><dt className="font-medium">{key}</dt><dd>{String(value)}</dd></div>)}
+              {Object.entries({Origin:product.region,Material:product.material,Technique:product.technique,'Craft detail':product.craftNote,Maker:product.artisanName}).filter(([,v])=>v).map(([key,value])=><div className="contents" key={key}><dt className="font-medium">{key}</dt><dd>{String(value)}</dd></div>)}
               <dt>Delivery</dt><dd><Link className="underline" href="/help/shipping">Shipping and delivery</Link></dd>
               <dt>Returns</dt><dd>{product.returnPolicy || (product.returnEligible?'Eligible under the returns policy.':'This piece is marked ineligible for return.')} <Link className="underline" href="/help/returns">Read policy</Link></dd>
             </dl>
@@ -301,29 +315,16 @@ function PDPInner({product}:{product:any}) {
             <ShareFind href={'/products/'+product.slug} name={product.name}/>
           </section>
 
-          {product.arTryOnEligible && (
-            <Link href={`/ai/tryon?product=${product.id}`}
-              className="mt-3 block bg-madder text-ivory p-5 hover:bg-kohl transition-colors">
-              <div className="flex items-center gap-3">
-                <Sparkles className="w-5 h-5 text-banarasi" />
-                <div>
-                  <p className="font-ui text-[10px] tracking-widest text-banarasi">AR TRY-ON</p>
-                  <p className="font-display text-lg">See this piece on you</p>
-                </div>
-              </div>
-            </Link>
-          )}
-
           <div className="mt-10 border-t border-mitti/15">
             {TABS.filter(t=>t.body).map(t => (
               <div key={t.id} className="border-b border-mitti/15">
-                <button onClick={() => setOpenTab(openTab === t.id ? '' : t.id)}
+                <button aria-expanded={openTab === t.id} onClick={() => setOpenTab(openTab === t.id ? '' : t.id)}
                   className="w-full flex items-center justify-between py-4 text-left">
                   <span className="label text-kohl">{t.label}</span>
                   <ChevronDown className={`w-4 h-4 transition-transform ${openTab === t.id ? 'rotate-180' : ''}`} />
                 </button>
                 {openTab === t.id && (
-                  <div className="pb-5 font-body text-kohl/85 text-sm">
+                  <div className="pb-5 whitespace-pre-line font-body text-kohl/85 text-sm">
                     {t.body}
                   </div>
                 )}

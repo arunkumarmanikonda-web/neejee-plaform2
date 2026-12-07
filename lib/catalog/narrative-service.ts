@@ -50,10 +50,10 @@ export async function authorNewProduct(input:Input, options:Options = {}) {
   return {...result,draft:{...result.draft,...Object.fromEntries(Object.entries(generated).map(([key,text])=>[key,value(input[key]) || text]))}};
 }
 
-export function editorialExtras(input:Input,draft:ProductNarrative,search:{seoTitle?:string;seoDesc?:string}={}) {
+export function editorialExtras(input:Input,draft:ProductNarrative,search:{seoTitle?:string;seoDesc?:string}={}, rewriteStory=false) {
   const extras=listingEditorial({...draft,...input,description:value(input.description) || draft.description});
   const line=(s:string,n:number)=>s.length<=n?s:s.slice(0,n+1).replace(/\s+\S*$/,'').slice(0,n).trim();
-  const result={...extras,story:value(input.story) && !value(input.story).startsWith('Place of making:') ? value(input.story) : extras.story,
+  const result={...extras,story:!rewriteStory && value(input.story) && !value(input.story).startsWith('Place of making:') ? value(input.story) : extras.story,
     craftNote:value(input.craftNote) || extras.craftNote,seoTitle:search.seoTitle || line(draft.name,70),seoDesc:search.seoDesc || line(draft.description || draft.poeticLine,160),
     semHeadline:line(draft.shortName || draft.name,30),semDescription:line(draft.poeticLine || draft.description,90),
     semKeywords:[draft.name,value(input.categoryName),[extras.craft,value(input.material)].filter(Boolean).join(' ')].filter(Boolean).join(', ')};

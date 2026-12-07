@@ -28,7 +28,7 @@ import { suggestSizesForCategory, suggestColorsForCategory } from '@/lib/variant
 const AiPhotoStudio = dynamic(() => import('@/components/admin/AiPhotoStudio'), {loading:()=> <p role="status">Opening the photo studio…</p>});
 const VariantImageManager = dynamic(() => import('@/components/admin/VariantImageManager'));
 
-const TABS = ['BASIC', 'IMAGES', 'PRICING', 'CATALOGUE', 'SIMILAR PIECES', 'INVENTORY', 'STORY', 'SEO'] as const;
+const TABS = ['BASIC', 'IMAGES', 'PRICING', 'CATALOGUE', 'SIMILAR OPTIONS', 'INVENTORY', 'STORY', 'SEO'] as const;
 const STOCK_VISIBILITY_OPTIONS = ['IN_STOCK_ONLY', 'SHOW_ALL', 'HIDE_STOCK'] as const;
 type Tab = typeof TABS[number];
 
@@ -517,7 +517,7 @@ export default function AdminProductEdit() {
 
       <div className="mt-6 grid grid-cols-3 gap-6">
         <div className="col-span-2 space-y-6">
-          {tab === 'SIMILAR PIECES' && <CraftOptionsEditor key={product.id} id={product.id}/>}
+          {tab === 'SIMILAR OPTIONS' && <CraftOptionsEditor key={product.id} id={product.id}/>}
           {tab === 'BASIC' && (
             <div className="bg-beige p-6">
               <p className="label text-madder mb-4">BASIC INFORMATION</p>
@@ -889,7 +889,7 @@ export default function AdminProductEdit() {
             <div className="bg-beige p-6">
               <p className="label text-madder mb-4">STORY & CRAFT</p>
               <div>
-                <Field label="Story" value={form.story} onChange={(v: string) => setForm((f: any) => ({...f, story: v}))} multiline rows={5} help="The narrative shown in the PDP 'Craft Story' tab" />
+                <Field label="Story" value={form.story} onChange={(v: string) => setForm((f: any) => ({...f, story: v}))} multiline rows={5} help="Explain the craft behind the piece, its origins and what the technique brings to the fabric or finish." />
                 <div className="mt-1">
                   <AiCopyButton field="story" brief={{ productId:product.id, pieceFacts:form.pieceFacts, categoryName:product.category?.name, poeticLine:form.poeticLine, description:form.description, name: form.name, craft: form.craft, region: form.region, artisanName: form.artisanName, material: form.material, technique: form.technique, occasion: form.occasion }} onApply={(d: any) => setForm((f: any) => ({ ...f, story: d.text }))} />
                 </div>

@@ -155,7 +155,7 @@ export async function POST(request: Request) {
     if (copyFields.includes(brief.field)) {
       const input=await listingEvidence({...brief,name:brief.workingName || (brief.name==='PRODUCT_NAME_SUGGESTION' ? '' : brief.name)});
       const {draft,source,search}=await draftMerchandise(input,{rewrite:true,feedback:brief.feedback});
-      const extras=editorialExtras(input,draft,search);
+      const extras=editorialExtras(input,draft,search,brief.field==='story');
       const response={ok:true,configured:source==='ai',source};
       if (brief.field==='seo') return NextResponse.json({...response,...extras,json:{seoTitle:extras.seoTitle,seoDesc:extras.seoDesc}});
       if (brief.field==='nameSuggestions') {

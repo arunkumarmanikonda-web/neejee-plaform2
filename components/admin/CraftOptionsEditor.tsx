@@ -50,14 +50,14 @@ export function CraftOptionsEditor({id}:{id:string}) {
       </li>)}</ul>;
   }
   return <section className="bg-beige p-5 space-y-4">
-    <h2 className="font-display text-2xl">Similar pieces</h2>
+    <h2 className="font-display text-2xl">Similar options</h2>
     {error && <p role="alert">{error} <button type="button" className="underline" onClick={()=>refresh(n=>n+1)}>Retry</button></p>}
     {notice && <p role="status">{notice}</p>}
     {!data && !error && <p role="status">Loading pieces…</p>}
     {data && <>
       {data.anchor.craft?.trim() ? <>
         <p>Choose which {data.anchor.craft} pieces shoppers can browse together. Each has its own photos, price and stock.</p>
-        <Link className="btn-outline inline-block" href={'/admin/products/new?optionOf='+encodeURIComponent(id)}>Upload another {data.anchor.craft} piece</Link>
+        <Link className="btn-outline inline-block" href={'/admin/products/new?optionOf='+encodeURIComponent(id)}>Add a {data.anchor.craft} option</Link>
       </> : <p>Save the craft in Basic information to add similar pieces.</p>}
       <h3 className="font-display text-xl">Linked pieces</h3>
       {data.members.length ? list(data.members,'unlink') : <p>No pieces linked yet.</p>}

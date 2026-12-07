@@ -64,7 +64,7 @@ test('shop and catalogue API expose linked published products with their own app
     const detail=await fetch(localShop+'/products/'+anchor.slug);
     assert.equal(detail.status,200);
     const html=await detail.text();
-    assert.ok(html.includes('More in Chanderi') && html.includes('href="/products/'+second.slug+'"'));
+    assert.ok(html.includes('Similar options') && html.includes('href="/products/'+second.slug+'"'));
     await prisma.$transaction(tx=>changeCraftOption(tx,anchor.id,second.id,'unlink'));
     assert.deepEqual((await withCraftOptions([second]))[0].craftOptions,[]);
   } finally {
