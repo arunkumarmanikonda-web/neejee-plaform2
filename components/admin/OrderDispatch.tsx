@@ -47,6 +47,7 @@ export function OrderDispatch({order,onChange,carrierConnected}:{order:InputOrde
       {order.carrierStatus && <p>Shiprocket status · {order.carrierStatus}</p>}
       {order.carrierCheckedAt && <p>Last checked · {new Date(order.carrierCheckedAt).toLocaleString('en-IN', {timeZone:'Asia/Kolkata'})} IST</p>}
       {order.pickupDate && <p>Pickup date · {order.pickupDate}</p>}
+      {order.awbNumber && <form method="post" target="_blank" rel="noopener noreferrer" action={'/api/admin/orders/'+encodeURIComponent(order.orderNumber)+'/shipping-label'}><button className="btn-outline">Open shipping label</button></form>}
       {order.pickupReference && <p>Pickup reference · {order.pickupReference}</p>}
       {!order.awbNumber && <p>No courier waybill has been assigned. Assign a waybill before requesting pickup.</p>}
       <button type="button" className="btn-outline" disabled={busy} onClick={()=>void carrier('refresh')}>Check Shiprocket status</button>

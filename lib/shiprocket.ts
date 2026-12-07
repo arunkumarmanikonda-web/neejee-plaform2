@@ -231,3 +231,21 @@ export async function requestCarrierPickup(shipmentId:string) {
   const date=pickupDate(details.pickup_scheduled_date || details.pickup_scheduled_on);
   return {pickupState:date?'SCHEDULED':'REQUESTED',pickupDate:date,pickupReference:carrierText(details.pickup_token_number)||null};
 }
+
+/** Generate the printable shipping label for a previously assigned waybill. */
+export async function shippingLabelUrl(shipmentId:string) {
+  if(!validShipmentId(shipmentId)) throw Error('Invalid shipment ID.');
+  const token=await getToken();
+  if(!token) throw Error('Shiprocket API login failed.');
+  const response=await fetch(SR_BASE+'/courier/generate/label',{method:'POST',cache:'no-store',redirect:'error',
+    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify({shipment_id:[Number(shipmentId)]}),signal:AbortSignal.timeout(15000)});
+  const data=await response.json().catch(()=>null);
+  if(!response.ok || !data?.label_url) throw Error('Shiprocket has not issued a label for this waybill.');
+  const url=new URL(data.label_url);
+  const host=url.hostname;
+  const carrierHost=host==='shiprocket.in'||host.endsWith('.shiprocket.in')||/^kr-multichannel\.s3([.-][a-z0-9-]+)?\.amazonaws\.com$/.test(host)
+    || (/^s3([.-][a-z0-9-]+)?\.amazonaws\.com$/.test(host)&&url.pathname.startsWith('/kr-multichannel/'));
+  if(url.protocol!=='https:'||url.username||url.password||url.port||!carrierHost) throw Error('The carrier returned an unrecognised label link.');
+  return url.href;
+}
