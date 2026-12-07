@@ -9,6 +9,7 @@ export const runtime = 'nodejs';
 
 const TABS = [
   { href: '/admin/finance',                 label: 'Dashboard' },
+  { href: '/admin/finance/cod',             label: 'Shiprocket COD' },
   { href: '/admin/finance/pnl',             label: 'P&L Report' },
   { href: '/admin/finance/bills',           label: 'Bills (AP)' },
   { href: '/admin/finance/expenses',        label: 'Expenses' },
