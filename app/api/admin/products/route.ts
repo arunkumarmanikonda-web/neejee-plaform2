@@ -1,3 +1,4 @@
+import { changeCraftOption, CraftOptionError } from '@/lib/catalog/craft-options';
 import { revalidatePath } from 'next/cache';
 import { productSlug } from '@/lib/catalog/product-slug';
 import { galleryFamily, gallerySize, readDirection, readFeaturePhotos, type FeaturePhoto } from '@/lib/ai-photo-studio/gallery-plan';
@@ -391,6 +392,17 @@ export async function POST(request: Request) {
     };
     const previous = await replay();
     if (previous) return previous;
+    if (body.optionOf !== undefined && (typeof body.optionOf !== 'string' || !body.optionOf.trim())) {
+      throw new CraftOptionError('Choose an existing piece.');
+    }
+    if (body.optionOf && !requireRole(user,['ADMIN','SUPER_ADMIN','CONTENT_EDITOR'])) throw new CraftOptionError('Catalogue access required.',403);
+    const anchor = body.optionOf ? await prisma.product.findUnique({where:{id:body.optionOf},select:{id:true,craft:true,categoryId:true}}) : null;
+    if (body.optionOf && !anchor?.craft?.trim()) throw new CraftOptionError('Save a craft on the original piece before adding an option.');
+    if (anchor) {
+      body.categoryId ||= anchor.categoryId;
+      body.craft = anchor.craft;
+      body.status = 'DRAFT';
+    }
     let intake: Awaited<ReturnType<typeof draftFromOriginals>> | undefined;
     let notes = '', includeBanner = false;
     let features:FeaturePhoto[]=[];
@@ -403,7 +415,7 @@ export async function POST(request: Request) {
       if (body.featurePhotos !== undefined && (!Array.isArray(body.featurePhotos) || features.length!==body.featurePhotos.length || originals.length-features.length>10 || originals.length===features.length))
         return NextResponse.json({error:'Attach 1–10 main photos and up to 8 additional feature photos.'},{status:400});
       const restored=await prisma.product.findUnique({where:{id:restoredDraftId(originals,notes)}});
-      if (restored?.status==='DRAFT' && (!body.categoryId || body.categoryId===restored.categoryId) && body.includeBanner!==true)
+      if (!anchor && restored?.status==='DRAFT' && (!body.categoryId || body.categoryId===restored.categoryId) && body.includeBanner!==true)
         return NextResponse.json({success:true,product:restored});
       includeBanner = body.includeBanner === true;
       const leaves = await intakeCategories(typeof body.categoryId === 'string' ? body.categoryId : undefined);
@@ -445,6 +457,7 @@ export async function POST(request: Request) {
     const draft = intake?.copy ?? (await authorNewProduct(body)).draft;
     if (!normalizeText(draft.name)) return NextResponse.json({error:'Add a working name for this product type so its listing has a title.'},{status:400});
     Object.assign(body,draft);
+    if (anchor) { body.craft = anchor.craft; body.status = 'DRAFT'; }
     let slug = await buildUniqueSlug(String(body.name), body.slug);
     let sku = await buildSku(body);
     const userSuppliedSku = !!normalizeText(body.sku);
@@ -459,6 +472,7 @@ export async function POST(request: Request) {
         if (isSourcePhoto(data.cataloguePreferredImage)||refs.includes(data.cataloguePreferredImage)) data.cataloguePreferredImage=null;
         createdProduct = await prisma.$transaction(async tx=>{
           const item=await tx.product.create({data: productId ? {...data,id:productId} : data});
+          if (anchor) await changeCraftOption(tx,anchor.id,item.id,'link');
           if (refs.length && user) {
             const category=await tx.category.findUnique({where:{id:item.categoryId},select:{name:true,slug:true,path:true}});
             const strategy=detectStrategy({categoryName:[category?.name,category?.path].filter(Boolean).join(' '),categorySlug:category?.slug,
@@ -527,6 +541,7 @@ export async function POST(request: Request) {
       product: createdProduct,
     });
   } catch (error: any) {
+    if (error instanceof CraftOptionError) return NextResponse.json({error:error.message},{status:error.status});
     if (error instanceof IntakeError) return NextResponse.json({error:error.message},{status:error.status});
     const message =
       error?.code === 'P2002'

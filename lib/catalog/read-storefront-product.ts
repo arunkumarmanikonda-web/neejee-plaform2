@@ -1,3 +1,4 @@
+import { withCraftOptions } from '@/lib/catalog/craft-options';
 import { notesPageType, notesSlug, notesTemplate, readPieceFacts } from '@/lib/catalog/piece-notes';
 import { prisma } from '@/lib/prisma';
 import {
@@ -144,10 +145,11 @@ export async function readStorefrontProduct(slug:string) {
     );
 
     const publishedPhotos=[...new Set([...row.images,...row.variants.flatMap(v=>v.images)])];
-    const [notes,captions]=await Promise.all([
+    const [options,notes,captions]=await Promise.all([
+      withCraftOptions([{id:row.id}]),
       prisma.cmsPage.findFirst({where:{slug:notesSlug(row.id),status:'PUBLISHED',pageType:notesPageType,template:notesTemplate},select:{sections:true}}),
       publishedPhotos.length ? prisma.aiPhotoVariant.findMany({where:{job:{productId:row.id},decision:'APPROVED',url:{in:publishedPhotos}},select:{url:true,sceneNote:true}}) : [],
     ]);
     const galleryLabels=Object.fromEntries(captions.filter(v=>v.sceneNote).map(v=>[v.url,v.sceneNote]));
-    return {...mapPublicProductDetail(row as any,read),galleryLabels,pieceFacts:readPieceFacts(notes?.sections)};
+    return {...mapPublicProductDetail(row as any,read),galleryLabels,craftOptions:options[0].craftOptions,pieceFacts:readPieceFacts(notes?.sections)};
 }

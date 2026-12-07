@@ -1,3 +1,4 @@
+import { withCraftOptions } from '@/lib/catalog/craft-options';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { deriveStock, publicListingStockWhere } from '@/lib/catalog/stock-visibility';
@@ -49,7 +50,7 @@ export async function editLead(edit:Edit) {
 }
 export async function homeEditPieces(edit:Edit) {
   const rows=await prisma.product.findMany({where:editListingWhere(edit),select:pick,orderBy:order,take:5});
-  return rows.map(card);
+  return withCraftOptions(rows.map(card));
 }
 export function sareeStyleWhere(textile:string):Prisma.ProductWhereInput {
   const terms=findSareeTerms(textile).filter(t=>!['silk','cotton'].includes(t.id));
@@ -78,5 +79,5 @@ export async function readEdit(edit:Edit,requestedPage:number,colour = '',sort =
   const pages = Math.max(1, Math.ceil(matches/12));
   const page = Math.min(pages, requested);
   const rows = firstPage ?? (matches ? await getPage(page) : []);
-  return {pieces:rows.map(card),page,pages,total,matches,colours:variants.flatMap(v=>v.color?[v.color]:[])};
+  return {pieces:await withCraftOptions(rows.map(card)),page,pages,total,matches,colours:variants.flatMap(v=>v.color?[v.color]:[])};
 }

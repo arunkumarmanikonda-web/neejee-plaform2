@@ -1,4 +1,5 @@
 'use client';
+import { CraftOptions, type CraftOption } from './CraftOptions';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Bookmark } from 'lucide-react';
@@ -21,6 +22,7 @@ export interface ProductCardData {
   shortName?: string | null;
   poeticLine?: string | null;
   craft?: string | null;
+  craftOptions?: CraftOption[];
   material?: string | null;
   technique?: string | null;
   colours?: string[];
@@ -65,6 +67,7 @@ export function ProductCard({ product, closeUp = false }: { product: ProductCard
       <h3 className={ticket.name}><Link href={href}>{product.name}</Link></h3>
       {story && <p className={ticket.caption}>{story}</p>}
       {descriptor && descriptor!==story && <p className="loom-spec">{descriptor}</p>}
+      <CraftOptions compact options={product.craftOptions} craft={product.craft} slug={product.slug}/>
       <div className="loom-actions"><TileAdd slug={product.slug} name={product.name} soldOut={product.inventory===0}/>
         <Link className="loom-detail" href={href}>Details</Link>
         {product.aiTryOnEligible && <Link className="loom-detail" href={studioHref('mirror',product.slug)}>Aaina</Link>}

@@ -1,7 +1,7 @@
 'use client';
 import { productSlug } from '@/lib/catalog/product-slug';
-import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { PriceInput } from '@/components/admin/PriceInput';
 import { formatINR, discountPct } from '@/lib/money';
@@ -19,6 +19,13 @@ const STOCK_VISIBILITY_OPTIONS = [
 ] as const;
 
 export default function AdminNewProduct() {
+  return <Suspense><NewProductForm/></Suspense>;
+}
+
+function NewProductForm() {
+  const optionOf = useSearchParams()?.get('optionOf') || undefined;
+  const [sourceName,setSourceName] = useState('');
+  const [sourceError,setSourceError] = useState('');
   const router = useRouter();
   const [categories, setCategories] = useState<any[]>([]);
   const [categoryPick, setCategoryPick] = useState<CategoryPickerValue>(null);
@@ -97,6 +104,22 @@ export default function AdminNewProduct() {
   });
 
   useEffect(() => {
+    if (!optionOf) return;
+    const controller = new AbortController();
+    fetch('/api/admin/products/'+encodeURIComponent(optionOf)+'/craft-options',{cache:'no-store',signal:controller.signal})
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Could not load the original piece.');
+        const {name,craft,category} = result.anchor;
+        setSourceName(name);
+        setCategoryPick({...category, label:category.name, path:category.path || category.slug});
+        setForm((f:any) => ({...f,craft,categoryId:category.id}));
+      })
+      .catch(e => { if (!controller.signal.aborted) setSourceError(e.message); });
+    return () => controller.abort();
+  },[optionOf]);
+
+  useEffect(() => {
     fetch('/api/categories?counts=false')
       .then(r => r.json())
       .then(d => setCategories(d.categories || []))
@@ -173,7 +196,7 @@ export default function AdminNewProduct() {
       const res = await fetch('/api/admin/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({...brief, sku:skuEditable ? form.sku : undefined, creationKey:requestKey.current, generateCreatives:generatePhotos && form.images.length > 0}),
+        body: JSON.stringify({...brief, optionOf, sku:skuEditable ? form.sku : undefined, creationKey:requestKey.current, generateCreatives:generatePhotos && form.images.length > 0}),
       });
 
       const data = await res.json();
@@ -192,7 +215,9 @@ export default function AdminNewProduct() {
       </Link>
 
       <h1 className="font-display text-4xl text-kohl mt-2">Add new product</h1>
-      <RawProductIntake images={form.images} onImages={images=>setForm((f:any)=>({...f,images,cataloguePreferredImage:images[0] || ''}))}
+      {optionOf && <p className="mt-3">This new piece will be linked to the <Link className="underline" href={'/admin/products/'+encodeURIComponent(optionOf)}>{sourceName || 'original piece'}</Link> as a draft.</p>}
+      {sourceError && <p role="alert">{sourceError}</p>}
+      <RawProductIntake optionOf={optionOf} images={form.images} onImages={images=>setForm((f:any)=>({...f,images,cataloguePreferredImage:images[0] || ''}))}
         onCreated={id=>router.push('/admin/products/'+encodeURIComponent(id))} />
       <details className="mt-8">
         <summary className="cursor-pointer font-ui text-sm text-mitti">Enter product details manually</summary>

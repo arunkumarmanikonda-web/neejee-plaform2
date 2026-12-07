@@ -4,7 +4,8 @@ import { ImageUploader } from './ImageUploader';
 import { featureTypes, maxExtraPhotos, type FeaturePhoto } from '@/lib/ai-photo-studio/gallery-plan';
 import CategoryPicker, { type CategoryPickerValue } from './CategoryPicker';
 
-export function RawProductIntake({images,onImages,onCreated}:{
+export function RawProductIntake({images,onImages,onCreated,optionOf}:{
+  optionOf?:string;
   images:string[]; onImages:(images:string[])=>void; onCreated:(id:string)=>void;
 }) {
   const [notes,setNotes]=useState('');
@@ -26,7 +27,7 @@ export function RawProductIntake({images,onImages,onCreated}:{
     key.current ||= crypto.randomUUID();
     try {
       const response=await fetch('/api/admin/products',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({mode:'raw-intake',creationKey:key.current,images:[...images,...details.map(f=>f.url)],featurePhotos:details,notes,categoryId:category?.id,includeBanner:banner})});
+        body:JSON.stringify({mode:'raw-intake',optionOf,creationKey:key.current,images:[...images,...details.map(f=>f.url)],featurePhotos:details,notes,categoryId:category?.id,includeBanner:banner})});
       const data=await response.json();
       if (!response.ok) {
         if (response.status===422) setChooseCategory(true);

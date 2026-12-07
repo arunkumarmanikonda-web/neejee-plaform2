@@ -1,3 +1,4 @@
+import { withCraftOptions } from '@/lib/catalog/craft-options';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { publicListingStockWhere } from '@/lib/catalog/stock-visibility';
@@ -45,5 +46,5 @@ export async function readHomeCatalogue(after?: CatalogueCursor): Promise<HomeCa
   const rows = await prisma.product.findMany({where,select,orderBy:[{createdAt:'desc'},{id:'asc'}],take:pageSize+1});
   const page = rows.slice(0,pageSize);
   const last = page.at(-1);
-  return {products:page.map(homeProductCard),next:rows.length>pageSize && last ? {createdAt:last.createdAt.toISOString(),id:last.id} : null};
+  return {products:await withCraftOptions(page.map(homeProductCard)),next:rows.length>pageSize && last ? {createdAt:last.createdAt.toISOString(),id:last.id} : null};
 }
