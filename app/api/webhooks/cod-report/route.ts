@@ -1,6 +1,10 @@
 import { authorizedReport, importCodReport } from '@/lib/finance/cod-ledger';
 import { allowedReportUrl, readReportBody, ReportError } from '@/lib/finance/cod-report';
 
+export function GET() {
+  return Response.json({service:'COD report receiver'},{headers:{'Cache-Control':'no-store'}});
+}
+
 export async function POST(req:Request) {
   const token=req.headers.get('x-api-key') || req.headers.get('x-webhook-token') || req.headers.get('x-auth-token') || req.headers.get('token') || (req.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');
   if(!authorizedReport(token)) return new Response(null,{status:401});
