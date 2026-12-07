@@ -44,7 +44,7 @@ test('shop and catalogue API expose linked published products with their own app
   const add = (suffix:string,status:'DRAFT'|'ACTIVE',price:number) => prisma.product.create({data:{
     slug:prefix+'-'+suffix,sku:prefix+'-'+suffix,name:'Tissue silk '+suffix,craft:'Chanderi',categoryId:category.id,
     material:'Tissue silk',status,sellingPrice:price,mrp:price,catalogueStockVisibility:'SHOW_ALL',
-    images:['/api/admin/raw-photos/products/new/source.jpg','/products/'+suffix+'.jpg'],catalogueImageApproved:true,
+    images:['/products/'+suffix+'.jpg'],catalogueImageApproved:true,
   },select:{id:true,slug:true,sku:true}});
   try {
     const anchor=await add('copper','ACTIVE',1100000);
