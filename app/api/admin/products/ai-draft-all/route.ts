@@ -17,7 +17,7 @@ export async function POST(request:Request) {
   }
   const input=await listingEvidence(body);
   const {draft,source,search}=await draftMerchandise(input,{rewrite:body.overwrite===true,feedback:body.feedback});
-  const fields={...draft,...editorialExtras(input,draft,search)};
+  const fields={...draft,...editorialExtras(input,draft,search,body.overwrite===true)};
   const filled: string[]=[];
   const skipped: string[]=[];
   const changes:Record<string,string>={};

@@ -30,7 +30,7 @@ export function listingOrigin(input:Input) {
   return {region,state,craft,cluster:text(input.cluster)};
 }
 
-export function listingEditorial(input:Input) {
+export function listingEditorial(input:Input, suggestedCraftStory = '') {
   const facts=readPieceFacts(input.pieceFacts);
   const origin=listingOrigin(input);
   const identity=[text(input.name),text(input.categoryName),text(input.categoryPath)].join(' ').toLowerCase();
@@ -39,9 +39,21 @@ export function listingEditorial(input:Input) {
   const features: [keyof PieceFacts,string][]=[['border','Border'],['pallu','Pallu'],['motif','Pattern'],['finish','Finish'],['drape','Drape'],['contents','Included']];
   const details=features.filter(([key])=>facts[key]).map(([key,label])=>sentence(label+' detail — '+facts[key]));
   const location=[origin.region,origin.state].filter(Boolean).join(', ');
-  const supplied=text(input.description);
   const headline=text(input.poeticLine);
-  const story=[supplied || headline || (facts.colour?sentence('The '+noun+' features '+facts.colour):''),location && !supplied.toLowerCase().includes(location.toLowerCase()) ? sentence('This '+noun+' comes from '+location) : ''].filter(Boolean).join(' ');
+  // Introduce the tradition separately from claims about how this particular piece was made.
+  const namedCrafts = findSareeTerms(origin.craft, false).filter(term => term.kind === 'tradition' || term.kind === 'technique');
+  const tradition = namedCrafts.length === 1 && !/inspir|imitation|style|lookalike/i.test(origin.craft) ? namedCrafts[0] : undefined;
+  let story = '';
+  if (tradition?.id === 'chanderi') {
+    story = 'In Chanderi, Madhya Pradesh, weavers use fine yarns to create a light cloth that lets the border and motifs stand out. To weave a small motif, an extra thread can be carried across just the part of the cloth where the pattern appears.';
+    if (/\btissue[ -]silk\b|\bsilk[ -]tissue\b/i.test(text(input.material))) {
+      story += ' In tissue silk, fine metallic threads catch the light as the folds turn.';
+    }
+  } else if (tradition) {
+    story = tradition.name + ' is associated with ' + tradition.origin + '. ' + tradition.description;
+  } else {
+    story = suggestedCraftStory || [origin.craft && sentence('The craft is ' + origin.craft), text(input.technique) && sentence('The technique used here is ' + text(input.technique)), location && sentence('This ' + noun + ' comes from ' + location)].filter(Boolean).join(' ');
+  }
   const craftNote=details.slice(0,2).join(' ') || (text(input.technique)?sentence('Technique — '+text(input.technique)):'') || (facts.designReference?sentence('The design draws on '+facts.designReference):'') || headline || (text(input.material)?sentence('Material — '+text(input.material)):'');
   const careInstructions=text(input.careInstructions) || (textile?'Follow the sewn-in or supplied care label for cleaning. Store the '+noun+' clean and dry, away from direct sunlight.':'Follow the supplied care instructions. Handle the piece by its strongest parts and keep it protected during storage.');
   const sustainabilityNote=text(input.sustainabilityNote) || (textile?'To extend the life of the '+noun+', give it space in storage and attend to loose threads or small snags before the next wear.':'Keep the piece in use for longer by protecting the finish during storage and transport.');

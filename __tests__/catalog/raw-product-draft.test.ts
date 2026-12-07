@@ -126,6 +126,10 @@ test('saree drafts keep visible design, finish SEO cleanly and withhold undocume
   assert.equal(copy.craft,'Chanderi');assert.equal(copy.state,'Madhya Pradesh');assert.equal(copy.cluster,'');
   assert.equal(copy.material,'Tissue silk');assert.equal(copy.catalogueStoryBlock,'Deep pink stripes on gold.');
   assert.equal(pieceFacts.weave,undefined);assert.equal(pieceFacts.border,'deep pink');
+  assert.equal(pieceFacts.cloth,undefined);
+  assert.match(copy.story,/In Chanderi, Madhya Pradesh/);
+  assert.match(copy.story,/metallic threads/);
+  assert.doesNotMatch(copy.story,/pink stripes/i);
   const documented=readRawDraft(input,[category],'Handloom weaving. Dry clean only.');
   assert.equal(documented.copy.careInstructions,'Dry clean only.');
   assert.equal(documented.copy.craft,'Handloom weaving');

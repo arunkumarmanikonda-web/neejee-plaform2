@@ -23,8 +23,9 @@ export function readRawDraft(result: any, leaves: Leaf[], notes: string, images:
   }
   const copy = groundedRawCopy(result,notes,category.name);
   const pieceFacts=groundedRawFacts(readPieceFacts(result.pieceFacts),notes);
-  const extras=listingEditorial({...copy,notes,categoryName:category.name,categoryPath:category.path,pieceFacts});
+  const extras=listingEditorial({...copy,notes,categoryName:category.name,categoryPath:category.path,pieceFacts},copy.story);
   for(const [key,value] of Object.entries(extras)) if(!copy[key]) copy[key]=value;
+  if (extras.craft && extras.story) copy.story = extras.story;
   if (!result.craftNote && extras.craftNote) copy.craftNote=extras.craftNote;
   const variants: {size: string | null; color: string | null; images:string[]}[] = [];
   const seen = new Set<string>();
@@ -69,7 +70,7 @@ export async function draftFromOriginals(notes: string, images: string[], leaves
     shopperCopyGuidance,
     'Choose the most specific matching categorySlug from the supplied list. If no category fits, return null. A single supplied category is the merchant selection.',
     'Return one JSON object with categorySlug, variants, pieceFacts and these string fields: '+Object.keys(copyFields).join(', ')+'.',
-    'Draft every applicable editorial section in this one response. story is a concise product-specific narrative about what the eye sees, craftNote describes a visible construction or design detail. Avoid unverified history and manufacturing methods. semHeadline is a search-ad headline up to 30 characters, semDescription a distinct factual ad line up to 90 characters, semKeywords six relevant buyer search phrases separated by commas. Never promise discounts or availability.',
+    'Draft every applicable editorial section in this one response. story explains a documented craft, where it is practised and how the technique shapes the fabric or finish. Keep colour, border descriptions and styling in the merchandise copy. Leave story empty if the craft is unknown. craftNote describes a supported construction or design detail. Avoid unverified history and manufacturing methods. semHeadline is a search-ad headline up to 30 characters, semDescription a distinct factual ad line up to 90 characters, semKeywords six relevant buyer search phrases separated by commas. Never promise discounts or availability.',
     'Write a specific searchable title, a short listing-card caption, a factual description, distinct SEO title and meta description, and catalogue card copy. Use natural Indian English.',
     'Use images for visible design, silhouette, colour and pattern. Material composition, maker, origin, technique, measurements, provenance, sustainability and care claims require explicit support in the notes. Leave unknown fields empty. Avoid filler and promotional claims.',
     'Keep seoTitle within 70 characters and seoDesc within 160 characters, using complete words. Keep both direct and specific. For craft, material, region, state, cluster, technique, careInstructions and sustainabilityNote, use a short exact extract from the notes or an empty string. Never infer handloom, zari, yarn content, dyes, artisan labour or care methods from a photograph.',

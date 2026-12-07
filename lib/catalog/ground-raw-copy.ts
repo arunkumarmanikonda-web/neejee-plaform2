@@ -56,7 +56,6 @@ export function groundedRawCopy(result:Record<string,unknown>, notes:string, cat
   }
   copy.seoDesc ||= fitText(copy.description,copyFields.seoDesc);
   copy.catalogueStoryBlock ||= copy.poeticLine;
-  copy.story ||= copy.description;
   copy.craftNote ||= [copy.material,copy.technique,copy.craft].filter(Boolean).join(' · ') || copy.poeticLine;
   copy.semHeadline ||= fitText(copy.shortName || copy.name,copyFields.semHeadline);
   copy.semDescription ||= fitText(copy.poeticLine,copyFields.semDescription);
@@ -67,7 +66,9 @@ export function groundedRawCopy(result:Record<string,unknown>, notes:string, cat
 export function groundedRawFacts(facts:PieceFacts, notes:string) {
   for (const key of Object.keys(facts) as (keyof PieceFacts)[]) {
     const value = shopperCopy(facts[key]!);
-    if (!value || !supportedSentence(value,notes) || (quotedFacts.includes(key) && !recorded(notes,value))) delete facts[key];
+    // This field records measurements. A material name copied from the brief is not a length.
+    const missingMeasurement = key === 'cloth' && !/(?:[0-9०-९¼½¾]|\b(?:metres?|meters?|yards?|inches|feet|centimetres?|centimeters?)\b)/iu.test(value);
+    if (!value || missingMeasurement || !supportedSentence(value,notes) || (quotedFacts.includes(key) && !recorded(notes,value))) delete facts[key];
     else facts[key] = value;
   }
   return facts;

@@ -8,7 +8,7 @@ import { usePhotoPlayback } from '@/components/gallery/usePhotoPlayback';
 import './tile-gallery.css';
 
 export function ProductPhotoGallery({product, galleryImages, onSale, discount}: {
-  product:{name:string; galleryLabels?:Record<string,string>; arTryOnEligible?:boolean; aiTryOnEligible?:boolean; video?:string};
+  product:{name:string; galleryLabels?:Record<string,string>; aiTryOnEligible?:boolean; video?:string};
   galleryImages:string[]; onSale:boolean; discount:number;
 }) {
   const rail=usePhotoRail(galleryImages.length);
@@ -28,9 +28,6 @@ export function ProductPhotoGallery({product, galleryImages, onSale, discount}: 
             <DetailViewer photos={galleryImages} selected={activeImage} onSelect={setActiveImage} name={product.name} onOpenChange={setInspecting}/>
             {onSale && (
               <span className="absolute top-4 left-4 badge-founder">ON SALE · -{discount}%</span>
-            )}
-            {galleryImages.length > 0 && product.arTryOnEligible && (
-              <span className="absolute top-20 right-4 bg-madder/85 text-ivory text-[10px] px-3 py-1 font-ui tracking-widest">✦ AR TRY-ON</span>
             )}
           </div>
           {product.galleryLabels?.[galleryImages[activeImage]] && <p className="mt-2 font-ui text-sm text-mitti">{product.galleryLabels[galleryImages[activeImage]]}</p>}
