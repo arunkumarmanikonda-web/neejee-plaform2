@@ -26,7 +26,7 @@ export function ReportControls({canPair}:{canPair:boolean}) {
   return <section className="my-6 space-y-2 border-y border-mitti/20 py-4">
     <label className="block">Import a Shiprocket CSV <input className="ml-2" type="file" accept=".csv,text/csv" disabled={busy}
       onChange={e=>{const file=e.target.files?.[0]; e.target.value=''; if(file) void upload(file);}}/></label>
-    <p className="text-sm">Use the scheduled report for COD due. For settlements, include the waybill, remitted amount and bank UTR. Bank matches use credits from Finance bank statements.</p>
+    <p className="text-sm">Use the scheduled report for COD due. For payouts, upload the COD Remitted export with CRF, UTR, deductions and remitted amount. For a waybill-level settlement, include AWB, remitted amount and UTR. Bank matches use credits from Finance bank statements.</p>
     {canPair && <details onToggle={e=>{if(!e.currentTarget.open)setToken('');}}><summary>Connect scheduled reports</summary>
       <p className="my-2">In Shiprocket’s Report Scheduler, select Remittance Report and Webhook. Use this URL and the report token.</p>
       <code>https://www.neejee.com/api/webhooks/cod-report</code>

@@ -17,3 +17,9 @@ test('report downloads must be on carrier infrastructure',()=>{
   assert.ok(allowedReportUrl('https://sr-cdn-1.shiprocket.in/file.csv'));
   for(const u of ['https://shiprocket.in.example.com/a','https://s3.amazonaws.com/other/file','http://shiprocket.in/a','https://other.example.com/a']) assert.equal(allowedReportUrl(u),null);
 });
+import { parseTransfers } from '../../lib/finance/cod-report';
+test('carrier payout exports preserve fees, method, status and zero values separately',()=>{
+  const parsed=parseTransfers('Date,CRF,UTR,COD Available,Deductions,Remitted Amount,Remittance Method,Status\n07/12/2026,CRF45,UTR12,1000,25,975,Bank,Remitted');
+  assert.equal(parsed?.[0].net,97500);assert.equal(parsed?.[0].fees,2500);
+  assert.equal(parseTransfers('Tracking Number,Total COD Due\n12345,45'),null);
+});

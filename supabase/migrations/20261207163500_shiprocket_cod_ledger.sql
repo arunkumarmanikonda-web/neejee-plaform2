@@ -13,6 +13,28 @@ ALTER TABLE public.shiprocket_cod_report ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.shiprocket_cod_line ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.shiprocket_cod_report, public.shiprocket_cod_line FROM PUBLIC, anon, authenticated;
 
+CREATE TABLE public.shiprocket_cod_transfer (
+  fingerprint text PRIMARY KEY, digest text NOT NULL REFERENCES public.shiprocket_cod_report(digest),
+  crf text NOT NULL, utr text NOT NULL, gross bigint CHECK(gross>=0), fees bigint CHECK(fees>=0),
+  net bigint NOT NULL CHECK(net>=0), method text NOT NULL, status text NOT NULL, reported_date text NOT NULL
+);
+CREATE INDEX shiprocket_cod_transfer_crf ON public.shiprocket_cod_transfer(crf);
+ALTER TABLE public.shiprocket_cod_transfer ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.shiprocket_cod_transfer FROM PUBLIC, anon, authenticated;
+CREATE VIEW public.shiprocket_cod_payouts WITH (security_invoker=true) AS
+SELECT DISTINCT ON (t.crf) t.crf,t.utr,t.gross,t.fees,t.net,t.method,t.status,t.reported_date,r.received_at,
+  CASE WHEN t.method ILIKE '%wallet%' THEN 'Wallet transfer'
+    WHEN t.status ~* '(fail|revers|cancel|hold|pend|initiat|process)' THEN 'Check carrier status'
+    WHEN t.utr='' THEN 'Awaiting UTR'
+    WHEN t.gross IS NOT NULL AND t.fees IS NOT NULL AND t.gross-t.fees<>t.net THEN 'Amount difference'
+    WHEN (SELECT count(*) FROM public."BankTransaction" b WHERE upper(trim(b.reference))=t.utr
+      AND b."creditPaise"=t.net AND b."creditPaise">0 AND b."debitPaise"=0)=1
+      AND NOT EXISTS(SELECT 1 FROM public.shiprocket_cod_transfer ot WHERE ot.utr=t.utr AND ot.crf<>t.crf)
+      THEN 'Bank matched' ELSE 'Awaiting bank match' END AS bank_state
+FROM public.shiprocket_cod_transfer t JOIN public.shiprocket_cod_report r ON r.digest=t.digest
+ORDER BY t.crf,r.received_at DESC,t.fingerprint;
+REVOKE ALL ON public.shiprocket_cod_payouts FROM PUBLIC, anon, authenticated;
+
 CREATE VIEW public.shiprocket_cod_ledger WITH (security_invoker = true) AS
 WITH evidence AS (
   SELECT awb, min(due) due, min(paid) paid, nullif(min(utr) FILTER (WHERE utr <> ''),'') utr,

@@ -85,3 +85,21 @@ export function allowedReportUrl(value: unknown) {
     return carrier || bucket ? url : null;
   } catch { return null; }
 }
+
+export type CodTransfer = {crf:string;utr:string;gross:number|null;fees:number|null;net:number;method:string;status:string;date:string};
+export function parseTransfers(csv:string):CodTransfer[]|null {
+  const [header,...rows]=csvRows(csv.replace(/^\uFEFF/,''));
+  if(!header)return null;
+  const names=header.map(x=>x.toLowerCase().replace(/[^a-z0-9]/g,''));
+  const ix=(...keys:string[])=>names.findIndex(x=>keys.includes(x));
+  const crf=ix('crf','crfid','crfnumber'),net=ix('remittedamount','amountremitted','netremittedamount','netremittanceamount'),ref=ix('utr','utrid','utrnumber','utrno');
+  if(crf<0 || net<0 || ref<0 || ix('trackingnumber','awb','awbnumber','awbno')>=0)return null;
+  if(rows.length>15000)throw new ReportError('Use a CSV with up to 15,000 rows.');
+  return rows.map((r,i)=>{
+    const get=(n:number)=>(r[n]||'').trim();
+    const id=get(crf),utr=get(ref).toUpperCase().replace(/\s/g,''),amount=paise(get(net));
+    if(!id||id.length>100||amount===null)throw new ReportError('Invalid transfer on row '+(i+2)+'.');
+    return {crf:id,utr:['-','NA','N/A','PENDING'].includes(utr)?'':utr,gross:paise(get(ix('codavailable','totalcodavailable'))),fees:paise(get(ix('deductions','totaldeductions','deduction'))),net:amount,
+      method:get(ix('remittancemethod','paymentmethod','remittancemode')).slice(0,80),status:get(ix('status','remittancestatus')).slice(0,80),date:get(ix('date','remittancedate')).slice(0,64)};
+  });
+}
