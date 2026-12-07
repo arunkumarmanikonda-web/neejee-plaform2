@@ -1,4 +1,5 @@
 'use client';
+import { CraftOptionsEditor } from '@/components/admin/CraftOptionsEditor';
 import { readPieceFacts } from '@/lib/catalog/piece-notes';
 import { copyFields } from '@/lib/catalog/raw-copy-fields';
 import { PieceNotesEditor } from '@/components/admin/PieceNotesEditor';
@@ -27,7 +28,7 @@ import { suggestSizesForCategory, suggestColorsForCategory } from '@/lib/variant
 const AiPhotoStudio = dynamic(() => import('@/components/admin/AiPhotoStudio'), {loading:()=> <p role="status">Opening the photo studio…</p>});
 const VariantImageManager = dynamic(() => import('@/components/admin/VariantImageManager'));
 
-const TABS = ['BASIC', 'IMAGES', 'PRICING', 'CATALOGUE', 'INVENTORY', 'STORY', 'SEO'] as const;
+const TABS = ['BASIC', 'IMAGES', 'PRICING', 'CATALOGUE', 'SIMILAR PIECES', 'INVENTORY', 'STORY', 'SEO'] as const;
 const STOCK_VISIBILITY_OPTIONS = ['IN_STOCK_ONLY', 'SHOW_ALL', 'HIDE_STOCK'] as const;
 type Tab = typeof TABS[number];
 
@@ -503,7 +504,7 @@ export default function AdminProductEdit() {
         {(form.cataloguePreferredImage || form.images[0]) && <img src={form.cataloguePreferredImage || form.images[0]} alt={form.name} className="w-full h-52 object-contain"/>}
         <figcaption className="p-4"><h3 className="font-display text-xl">{form.name}</h3><p className="font-ui text-sm mt-1">{form.poeticLine}</p>{eff.price>0 && <p className="mt-2">{formatINR(eff.price)}</p>}</figcaption>
       </figure>}
-      <div className="flex gap-1 mt-6 border-b border-mitti/20">
+      <div className="flex flex-wrap gap-1 mt-6 border-b border-mitti/20">
         {TABS.map(t => (
           <button key={t} onClick={() => setTab(t)}
             className={`px-4 py-2 font-ui text-xs tracking-widest transition-colors ${
@@ -516,6 +517,7 @@ export default function AdminProductEdit() {
 
       <div className="mt-6 grid grid-cols-3 gap-6">
         <div className="col-span-2 space-y-6">
+          {tab === 'SIMILAR PIECES' && <CraftOptionsEditor key={product.id} id={product.id}/>}
           {tab === 'BASIC' && (
             <div className="bg-beige p-6">
               <p className="label text-madder mb-4">BASIC INFORMATION</p>

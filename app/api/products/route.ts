@@ -1,3 +1,4 @@
+import { withCraftOptions } from '@/lib/catalog/craft-options';
 import { publicListingStockWhere } from '@/lib/catalog/stock-visibility';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -448,7 +449,7 @@ export async function GET(request: NextRequest) {
         hasNextPage: page < totalPages,
         hasPrevPage: page > 1,
       },
-      products,
+      products: await withCraftOptions(products),
       count: products.length,
     });
     response.headers.set('x-read-model-version', ROUTE_READ_MODEL_VERSION);

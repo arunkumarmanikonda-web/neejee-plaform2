@@ -93,6 +93,7 @@ function mapProductToCardData(product: any): ProductCardData {
       : [];
 
   return {
+    craftOptions: product?.craftOptions,
     id: String(product?.id ?? ''),
     slug: String(product?.slug ?? ''),
     name: String(product?.name ?? 'Untitled Product'),

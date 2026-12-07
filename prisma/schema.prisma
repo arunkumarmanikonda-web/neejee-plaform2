@@ -238,6 +238,7 @@ model Product {
   aiPhotoJobs          AiPhotoJob[]
   aiPhotoRequests      AiPhotoRequest[]
   craft                String? // Banarasi, Chanderi, etc.
+  craftOptionGroup     String? @db.Uuid
   region               String? // Varanasi, Kanchipuram, etc.
   state                String?
   cluster              String?
@@ -314,6 +315,7 @@ model Product {
   @@index([categoryId])
   @@index([sellerId])
   @@index([status])
+  @@index([craftOptionGroup])
   @@index([catalogueExclude])
   @@index([cataloguePinHero])
   @@index([catalogueFeatured])

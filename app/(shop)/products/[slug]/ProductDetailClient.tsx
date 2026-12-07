@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { CraftOptions } from '@/components/product/CraftOptions';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Header } from '@/components/layout/Header';
@@ -183,6 +184,7 @@ function PDPInner({product}:{product:any}) {
           </div>
           <p className="font-ui text-xs text-mitti mt-1">Inclusive of all taxes</p>
 
+          <CraftOptions options={product.craftOptions} craft={product.craft} slug={product.slug}/>
           <details className="house-product-facts"><summary>Material &amp; origin</summary>
           <dl className="nj-product-facts">{[
             ['Colour',activeVariant?.color || product.pieceFacts?.colour],['Craft',product.craft],['Technique',product.technique],['Fabric',activeVariant?.material || product.material],['Origin',[product.cluster,product.region,product.state].filter((v,i,a)=>v && a.indexOf(v)===i).join(', ')],
