@@ -65,9 +65,9 @@ export function ProductCard({ product, closeUp = false }: { product: ProductCard
         <div className={ticket.livePrice}><strong>{formatINR(info.effectivePrice)}</strong>{info.mrp>info.effectivePrice && <del>{formatINR(info.mrp)}</del>}</div>
       </div>
       <h3 className={ticket.name}><Link href={href}>{product.name}</Link></h3>
+      <CraftOptions compact options={product.craftOptions} craft={product.craft} slug={product.slug}/>
       {story && <p className={ticket.caption}>{story}</p>}
       {descriptor && descriptor!==story && <p className="loom-spec">{descriptor}</p>}
-      <CraftOptions compact options={product.craftOptions} craft={product.craft} slug={product.slug}/>
       <div className="loom-actions"><TileAdd slug={product.slug} name={product.name} soldOut={product.inventory===0}/>
         <Link className="loom-detail" href={href}>Details</Link>
         {product.aiTryOnEligible && <Link className="loom-detail" href={studioHref('mirror',product.slug)}>Aaina</Link>}

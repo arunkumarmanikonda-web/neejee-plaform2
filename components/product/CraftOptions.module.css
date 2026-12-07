@@ -1,0 +1,53 @@
+.card { margin: .65rem 0; }
+.card .action {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  width: 100%;
+  min-height: 46px;
+  padding: .65rem .9rem;
+  border-radius: 3px;
+  background: #54283a;
+  color: #fff9ee;
+  font: 600 1rem/1.25 var(--font-ui, sans-serif);
+  text-decoration: none;
+}
+.action:hover { background: #40202d; }
+.arrow { margin-left: auto; }
+.panel {
+  margin: 1.1rem 0;
+  padding: clamp(1rem, 2vw, 1.4rem);
+  border: 1px solid #c4a891;
+  border-left: 4px solid #753b4d;
+  border-radius: 3px;
+  background: #f7eee4;
+  color: #39232b;
+  scroll-margin-top: 12rem;
+}
+.panel .title {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin: 0;
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  line-height: 1.2;
+}
+.panel .note { margin: .5rem 0 .15rem; }
+.browse {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  color: #54283a;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.choices { display: flex; flex-wrap: wrap; gap: .55rem; list-style: none; margin: .75rem 0 0; padding: 0; }
+.choices li { max-width: 100%; }
+.choice { display: inline-flex; align-items: center; gap: .6rem; max-width: 100%; min-height: 44px; padding: .25rem; border: 1px solid #baa998; border-radius: 3px; background: #fffaf3; color: #39232b; }
+.choice:hover { border-color: #54283a; }
+.choice span { padding: .3rem; overflow-wrap: anywhere; }
+.thumbnail { width: 64px; height: 76px; object-fit: cover; }
+.card .thumbnail { width: 44px; height: 48px; }
+.card a:focus-visible, .panel a:focus-visible { outline: 2px solid #54283a; outline-offset: 3px; }
