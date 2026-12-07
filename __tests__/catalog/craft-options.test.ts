@@ -31,3 +31,44 @@ test('only selected same-craft pieces join the reciprocal set; retries preserve 
   await unlink('B','C'); await unlink('B','C'); assert.equal(byId('C').craftOptionGroup,null);
   await unlink('B','A'); assert.equal(byId('A').craftOptionGroup,null); assert.equal(byId('B').craftOptionGroup,null);
 });
+
+const localShop = process.env.NEEJEE_LOCAL_CHECKOUT_TEST_URL;
+const localDatabase = process.env.DATABASE_URL && new URL(process.env.DATABASE_URL).hostname === '127.0.0.1';
+test('shop and catalogue API expose linked published products with their own approved images', {
+  skip:localShop !== 'http://127.0.0.1:3031' || !localDatabase,
+}, async()=>{
+  const {prisma} = await import('../../lib/prisma');
+  const {readCraftEditor,withCraftOptions} = await import('../../lib/catalog/craft-options');
+  const prefix = 'craft-'+crypto.randomUUID();
+  const category = await prisma.category.create({data:{slug:prefix,name:'Test textiles'},select:{id:true}});
+  const add = (suffix:string,status:'DRAFT'|'ACTIVE',price:number) => prisma.product.create({data:{
+    slug:prefix+'-'+suffix,sku:prefix+'-'+suffix,name:'Tissue silk '+suffix,craft:'Chanderi',categoryId:category.id,
+    material:'Tissue silk',status,sellingPrice:price,mrp:price,catalogueStockVisibility:'SHOW_ALL',
+    images:['/api/admin/raw-photos/products/new/source.jpg','/products/'+suffix+'.jpg'],catalogueImageApproved:true,
+  },select:{id:true,slug:true,sku:true}});
+  try {
+    const anchor=await add('copper','ACTIVE',1100000);
+    const second=await add('teal','DRAFT',980000);
+    await add('unselected','ACTIVE',650000);
+    const editor = await readCraftEditor(anchor.id,second.sku);
+    assert.deepEqual(editor.candidates.map(p=>p.id),[second.id]);
+    await prisma.$transaction(tx=>changeCraftOption(tx,anchor.id,second.id,'link'));
+    assert.deepEqual((await withCraftOptions([anchor]))[0].craftOptions,[]);
+    await prisma.product.update({where:{id:second.id},data:{status:'ACTIVE'}});
+    const linked = (await withCraftOptions([anchor]))[0].craftOptions;
+    assert.deepEqual(linked,[{id:second.id,slug:second.slug,name:'Tissue silk teal',image:'/products/teal.jpg'}]);
+    const listed=await fetch(localShop+'/api/products?ids='+anchor.id);
+    assert.equal(listed.status,200);
+    const json=await listed.json();
+    assert.deepEqual(json.products.find((p:{id:string})=>p.id===anchor.id).craftOptions,linked);
+    const detail=await fetch(localShop+'/products/'+anchor.slug);
+    assert.equal(detail.status,200);
+    const html=await detail.text();
+    assert.ok(html.includes('More in Chanderi') && html.includes('href="/products/'+second.slug+'"'));
+    await prisma.$transaction(tx=>changeCraftOption(tx,anchor.id,second.id,'unlink'));
+    assert.deepEqual((await withCraftOptions([second]))[0].craftOptions,[]);
+  } finally {
+    await prisma.product.deleteMany({where:{categoryId:category.id}});
+    await prisma.category.delete({where:{id:category.id}});
+  }
+});

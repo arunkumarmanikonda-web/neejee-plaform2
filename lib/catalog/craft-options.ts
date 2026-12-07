@@ -24,8 +24,8 @@ export async function readCraftEditor(id:string, query:string) {
   return {anchor:{name:anchor.name,craft:anchor.craft,category:anchor.category},members,candidates};
 }
 
-export async function withCraftOptions<T extends {id:string}>(rows:T[]) {
-  const ids = rows.map(row => row.id);
+export async function withCraftOptions<T extends {id:string|null}>(rows:T[]) {
+  const ids = rows.flatMap(row => row.id ? [row.id] : []);
   const anchors = ids.length ? await prisma.product.findMany({where:{id:{in:ids},craftOptionGroup:{not:null},status:'ACTIVE',takedownAt:null,catalogueExclude:false,category:{active:true,hidden:false}},
     select:{id:true,craft:true,craftOptionGroup:true}}) : [];
   const groups = [...new Set(anchors.flatMap(row => row.craftOptionGroup ? [row.craftOptionGroup] : []))];
@@ -47,7 +47,7 @@ export async function withCraftOptions<T extends {id:string}>(rows:T[]) {
   }
   const anchorsById = new Map(anchors.map(p=>[p.id,key(p)]));
   return rows.map(row => {
-    const options = byCraft.get(anchorsById.get(row.id) || '') || [];
+    const options = byCraft.get(anchorsById.get(row.id || '') || '') || [];
     return {...row,craftOptions:options.filter(option=>option.id !== row.id)};
   });
 }
