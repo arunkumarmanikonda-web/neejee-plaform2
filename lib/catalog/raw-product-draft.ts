@@ -23,7 +23,7 @@ export function readRawDraft(result: any, leaves: Leaf[], notes: string, images:
   }
   const copy = groundedRawCopy(result,notes,category.name);
   const pieceFacts=groundedRawFacts(readPieceFacts(result.pieceFacts),notes);
-  const extras=listingEditorial({...copy,notes,categoryName:category.name,categoryPath:category.path,pieceFacts});
+  const extras=listingEditorial({...copy,notes,categoryName:category.name,categoryPath:category.path,pieceFacts},copy.story);
   for(const [key,value] of Object.entries(extras)) if(!copy[key]) copy[key]=value;
   if (extras.craft && extras.story) copy.story = extras.story;
   if (!result.craftNote && extras.craftNote) copy.craftNote=extras.craftNote;
