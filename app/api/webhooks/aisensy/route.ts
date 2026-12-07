@@ -1,5 +1,6 @@
+import {incomingQuestion} from '@/lib/whatsapp/sakhi-message';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifySharedWebhookSecret, webhookSecretConfigured } from '@/lib/webhooks/auth';
 
@@ -48,6 +49,15 @@ export async function POST(req: Request) {
       if (!timingSafeEqual(expected, Buffer.from(signature, 'hex'))) return unauthorized();
     }
     const body = JSON.parse(bytes.toString('utf8'));
+    if (body?.topic === 'message.sender.user') {
+      if (!signature) return unauthorized();
+      const question = incomingQuestion(body);
+      if (question && process.env.AISENSY_SAKHI_REPLIES === 'live') {
+        const {queueSakhi,deliverSakhi}=await import('@/lib/whatsapp/sakhi-session');
+        if (await queueSakhi(question)) after(()=>deliverSakhi(question.id));
+      }
+      return NextResponse.json({ok:true});
+    }
     // Existing integrations can also send Meta batches or a single receipt.
     let receipts: any[];
     if (body?.topic !== undefined) {

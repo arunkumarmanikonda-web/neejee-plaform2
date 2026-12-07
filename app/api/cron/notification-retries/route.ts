@@ -13,6 +13,10 @@ export const maxDuration=60;
 export async function GET(request:Request) {
   if (!cronAuthorized(request)) return NextResponse.json({error:'Unauthorized'},{status:401});
   await Promise.all([deliverCheckoutReceipts(),refreshUnconfirmedShipments(),refreshReceiptReports()]);
+  if (process.env.AISENSY_SAKHI_REPLIES==='live') {
+    const {processSakhiQueue}=await import('@/lib/whatsapp/sakhi-session');
+    await processSakhiQueue();
+  }
   const rows = await prisma.notificationDispatch.findMany({
     where:{status:'failed',errorMessage:{in:RETRY_REASONS},nextRetryAt:{lte:new Date()},providerRequestId:null},
     select:{id:true},orderBy:[{nextRetryAt:'asc'},{id:'asc'}],take:8,

@@ -1,3 +1,4 @@
+import {orderItemSummary} from '@/lib/whatsapp/order-summary';
 import { milestonePrefix, milestoneStage, milestonesLive, queueOrderUpdate } from './whatsapp-milestones';
 import { createHash } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
@@ -45,7 +46,7 @@ export async function processCheckoutReceipt(id:string) {
   const row=await prisma.notificationDispatch.findUnique({where:{id}});
   const stage = milestoneStage(row?.templateName || '');
   if(!row || (row.templateName!==TEMPLATE && !stage) || row.status!=='pending' || !row.orderId || (row.nextRetryAt && row.nextRetryAt>new Date())) return;
-  const order=await prisma.order.findUnique({where:{id:row.orderId},select:{id:true,orderNumber:true,paymentMethod:true,paymentStatus:true,status:true,total:true,courier:true,pickupState:true,items:{select:{quantity:true,product:{select:{name:true}}}}}});
+  const order=await prisma.order.findUnique({where:{id:row.orderId},select:{id:true,orderNumber:true,paymentMethod:true,paymentStatus:true,status:true,total:true,courier:true,pickupState:true,items:{select:{quantity:true,product:{select:{name:true,shortName:true}}}}}});
   if(!order) return;
   if (stage === 'paid') {
     const receipt = await prisma.notificationDispatch.findFirst({where:{orderId:order.id,...receiptFilter,channel:'WHATSAPP'},select:{status:true}});
@@ -69,7 +70,7 @@ export async function processCheckoutReceipt(id:string) {
     const customerName=payload?.customerName || 'Customer';
     const variables={customerName,firstName:(/^(customer|guest|user)$/i.test(customerName.trim())?'there':customerName.trim().split(/\s+/)[0]) || 'there',courier:order.courier || 'our courier partner',orderNumber:order.orderNumber,totalRupees:(order.total/100).toLocaleString('en-IN',{maximumFractionDigits:2}),
       trackLink:storeOrigin()+'/help/track?order='+encodeURIComponent(order.orderNumber),paymentMethod:order.paymentMethod==='COD'?'Cash on delivery':'Online (paid)',
-      itemsSummary:order.items.slice(0,3).map(item=>item.quantity+' × '+item.product.name).join(', ').slice(0,350)};
+      itemsSummary:row.channel==='WHATSAPP' ? orderItemSummary(order.items) : order.items.slice(0,3).map(item=>item.quantity+' × '+item.product.name).join(', ').slice(0,350)};
     if(row.channel==='EMAIL') {
       if(!resolveResendKey()){await retry('Email sending key missing');return;}
       const invoiceUrl=storeOrigin()+'/api/orders/'+encodeURIComponent(order.orderNumber)+'/invoice?auto=0&token='+invoiceTokenFor(order.id);
