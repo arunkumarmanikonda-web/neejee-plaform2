@@ -30,7 +30,7 @@ export function ReportControls({canPair}:{canPair:boolean}) {
     {canPair && <details onToggle={e=>{if(!e.currentTarget.open)setToken('');}}><summary>Connect scheduled reports</summary>
       <p className="my-2">In Shiprocket’s Report Scheduler, select Remittance Report and Webhook. Use this URL and the report token.</p>
       <code>https://www.neejee.com/api/webhooks/cod-report</code>
-      <div>{token?<label>Report token <input aria-label="Report token" type="password" readOnly value={token} onFocus={e=>e.target.select()}/></label>:<button className="underline" type="button" onClick={pair}>Show report token</button>}</div>
+      <div>{token?<><label>Report token <input aria-label="Report token" type="password" readOnly value={token} onFocus={e=>e.target.select()}/></label> <button type="button" className="underline" onClick={async()=>{try {await navigator.clipboard.writeText(token);setMessage('Report token copied.');} catch {setMessage('Clipboard access is unavailable. Select the report token to copy it.');}}}>Copy report token</button></>:<button className="underline" type="button" onClick={pair}>Show report token</button>}</div>
     </details>}
     {message && <p role="status">{message}</p>}
   </section>;
