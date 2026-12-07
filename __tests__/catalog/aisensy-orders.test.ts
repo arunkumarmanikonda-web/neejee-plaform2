@@ -4,10 +4,14 @@ import Module from 'node:module';
 
 test('checkout and courier order notifications honour consent, claim each campaign once, and keep the AiSensy reference', async t => {
   const previous = { url: process.env.AISENSY_API_URL, key: process.env.AISENSY_API_KEY, enabled: process.env.WHATSAPP_ENABLED };
+  const previousMilestones = process.env.AISENSY_ORDER_MILESTONES;
+  delete process.env.AISENSY_ORDER_MILESTONES;
   process.env.AISENSY_API_URL = '""';
   process.env.AISENSY_API_KEY = 'fixture';
   delete process.env.WHATSAPP_ENABLED;
   t.after(() => {
+    if (previousMilestones === undefined) delete process.env.AISENSY_ORDER_MILESTONES;
+    else process.env.AISENSY_ORDER_MILESTONES = previousMilestones;
     if (previous.url === undefined) delete process.env.AISENSY_API_URL; else process.env.AISENSY_API_URL = previous.url;
     if (previous.key === undefined) delete process.env.AISENSY_API_KEY; else process.env.AISENSY_API_KEY = previous.key;
     if (previous.enabled === undefined) delete process.env.WHATSAPP_ENABLED; else process.env.WHATSAPP_ENABLED = previous.enabled;
@@ -55,6 +59,10 @@ test('checkout and courier order notifications honour consent, claim each campai
   order.paymentMethod='COD'; order.paymentStatus='PENDING';
   await notify({...args,event:'ORDER_CANCELLED'});
   assert.deepEqual(calls[1].templateParams,['Arun','TEST-ORDER','0','not applicable','not applicable','TEST-ORDER']);
+  process.env.AISENSY_ORDER_MILESTONES = 'live';
+  const delegated = await fireOrderEvent({orderId:order.id,event:'ORDER_PLACED',whatsappForUser:user.id});
+  assert.equal(delegated.skipped,'Handled by the order update queue');
+  assert.equal(calls.length,2);
 });
 
 test('AiSensy distinguishes an empty override from an invalid campaign endpoint', () => {
