@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PublicShopImage } from './PublicShopImage';
 
 export type CraftOption = {id:string; slug:string; name:string; image:string|null};
 
@@ -12,7 +13,7 @@ export function CraftOptions({options,craft,compact,slug}:{options?:CraftOption[
       <li key={option.id}><Link href={'/products/'+encodeURIComponent(option.slug)} prefetch={false}
         className="inline-flex items-center gap-2 border border-mitti/30 rounded-sm p-1 hover:border-madder focus-visible:outline"
         title={option.name} aria-label={option.name}>
-        {option.image && <img src={option.image} width={48} height={56} loading="lazy" decoding="async" alt="" className="h-14 w-12 object-cover" />}
+        {option.image && <PublicShopImage src={option.image} width={48} height={56} sizes="48px" loading="lazy" alt="" className="h-14 w-12 object-cover" />}
         {(!compact || !option.image) && <span className="text-sm px-1">{option.name}</span>}
       </Link></li>)}
       {compact && options.length>shown.length && <li><Link prefetch={false} className="underline text-sm" href={'/products/'+encodeURIComponent(slug)+'#craft-options'}>View all {options.length}</Link></li>}

@@ -1,3 +1,4 @@
+import type { CraftOption } from '@/components/product/CraftOptions';
 import { prisma } from '@/lib/prisma';
 import { resolveMedia } from './media-read';
 import { publicListingStockWhere } from './stock-visibility';
@@ -25,8 +26,8 @@ export async function readCraftEditor(id:string, query:string) {
 
 export async function withCraftOptions<T extends {id:string}>(rows:T[]) {
   const ids = rows.map(row => row.id);
-  const anchors = ids.length ? await prisma.product.findMany({where:{id:{in:ids},craftOptionGroup:{not:null}},
-    select:{craftOptionGroup:true},distinct:['craftOptionGroup']}) : [];
+  const anchors = ids.length ? await prisma.product.findMany({where:{id:{in:ids},craftOptionGroup:{not:null},status:'ACTIVE',takedownAt:null,catalogueExclude:false,category:{active:true,hidden:false}},
+    select:{id:true,craft:true,craftOptionGroup:true}}) : [];
   const groups = [...new Set(anchors.flatMap(row => row.craftOptionGroup ? [row.craftOptionGroup] : []))];
   const peers = groups.length ? await prisma.product.findMany({
     where:{craftOptionGroup:{in:groups},status:'ACTIVE',takedownAt:null,catalogueExclude:false,sellingPrice:{gt:0},
@@ -35,12 +36,18 @@ export async function withCraftOptions<T extends {id:string}>(rows:T[]) {
       variants:{select:{id:true,images:true,inventory:true}}},
     orderBy:[{name:'asc'},{id:'asc'}],
   }) : [];
-  const publicPieces = new Map(peers.map(p => [p.id, {group:p.craftOptionGroup,craft:craftKey(p.craft),
-    option:{id:p.id,name:p.name,slug:p.slug,image:resolveMedia(p).approvedPrimaryImage}}]));
+  const key = (p:{craftOptionGroup:string|null; craft:string|null}) => p.craftOptionGroup+'/'+craftKey(p.craft);
+  const byCraft = new Map<string,CraftOption[]>();
+  for (const peer of peers) {
+    if (!craftKey(peer.craft)) continue;
+    const groupKey = key(peer);
+    const options = byCraft.get(groupKey) || [];
+    options.push({id:peer.id,name:peer.name,slug:peer.slug,image:resolveMedia(peer).approvedPrimaryImage});
+    byCraft.set(groupKey,options);
+  }
+  const anchorsById = new Map(anchors.map(p=>[p.id,key(p)]));
   return rows.map(row => {
-    const anchor = publicPieces.get(row.id);
-    const craftOptions = anchor?.craft ? [...publicPieces.values()].filter(p =>
-      p.group === anchor.group && p.craft === anchor.craft && p.option.id !== row.id).map(p => p.option) : [];
-    return {...row,craftOptions};
+    const options = byCraft.get(anchorsById.get(row.id) || '') || [];
+    return {...row,craftOptions:options.filter(option=>option.id !== row.id)};
   });
 }
