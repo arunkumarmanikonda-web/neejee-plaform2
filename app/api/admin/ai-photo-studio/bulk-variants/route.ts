@@ -47,6 +47,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'At least one variant required' }, { status: 400 });
     }
 
+    const variantIds=variants.map((v:{variantId?:string})=>String(v?.variantId||'')).filter(Boolean);
+    const correction=await prisma.aiPhotoJob.findFirst({where:{productId,id:{startsWith:'correction-'},
+      gallerySpec:{path:['family'],equals:'saree'},OR:[{variantId:null},{variantId:{in:variantIds}}]},select:{id:true}});
+    if (correction) return NextResponse.json({error:'A saree in this batch has a fabric correction. Review it individually in Photo Studio.',jobId:correction.id},{status:409});
+
     // Auto-detect strategy once from the product (shared across all variant jobs)
     let strategy: StrategyKey | null =
       body.strategy && STRATEGIES[body.strategy as StrategyKey]

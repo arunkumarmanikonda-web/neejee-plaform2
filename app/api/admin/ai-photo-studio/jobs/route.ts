@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
   if (g.error) return g.error;
   try {
     const body = await req.json();
-    const productId: string | null = body.productId || null;
+    let productId: string | null = body.productId || null;
     const variantId: string | null = body.variantId || null;   // v23.29 — optional variant scope
     const sourceImageUrls: string[] = Array.isArray(body.sourceImageUrls) ? body.sourceImageUrls : [];
     if (sourceImageUrls.length === 0) {
@@ -71,14 +71,18 @@ export async function POST(req: NextRequest) {
       if (!v || (productId && v.productId !== productId)) {
         return NextResponse.json({ error: 'Variant does not belong to this product' }, { status: 400 });
       }
+      productId=v.productId;
     }
 
     if (productId || variantId) {
       const correction=await prisma.aiPhotoJob.findFirst({
-        where:{productId,variantId,sourceImageUrls:{equals:sourceImageUrls},regenerationFeedback:{not:null}},
+        where:{productId,regenerationFeedback:{not:null},OR:[
+          {variantId,sourceImageUrls:{equals:sourceImageUrls}},
+          {id:{startsWith:'correction-'},OR:variantId?[{variantId:null},{variantId}]:[{variantId:null}],gallerySpec:{path:['family'],equals:'saree'}},
+        ]},
         select:{id:true},orderBy:{createdAt:'desc'},
       });
-      if (correction) return NextResponse.json({error:'These originals have a saved correction. Open the correction in Photo Studio to review one proof before ordering more views.',jobId:correction.id},{status:409});
+      if (correction) return NextResponse.json({error:'This piece has a saved correction. Open its Photo Studio job to review the originals and prepare another view.',jobId:correction.id},{status:409});
     }
 
     // Resolve strategy

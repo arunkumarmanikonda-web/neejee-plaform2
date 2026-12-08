@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import { Loader2, Sparkles, Camera, RefreshCw, Check, X } from 'lucide-react';
+import SourceCropPanel from './capture/SourceCropPanel';
 import GuidedCapture from './capture/GuidedCapture';
 import { uploadCataloguePhoto } from '@/lib/admin/upload-catalogue-photo';
 import { galleryFamily, gallerySize, type FeaturePhoto } from '@/lib/ai-photo-studio/gallery-plan';
@@ -33,7 +34,7 @@ type Variant = {
 };
 
 type Job = {
-  gallerySpec?:{correction?:{targetCount:number;approvedProof?:string}};
+  gallerySpec?:{sourceCrops?:Record<string,{source:string;box:{left:number;top:number;width:number;height:number}}>;family?:string;correction?:{targetCount:number;approvedProof?:string}};
   regenerationFeedback?:string|null;
   galleryReview?:{cover:string|null;items?:{id:string;verdict:string;reason:string}[]};
   id: string;
@@ -150,6 +151,7 @@ function PhotoStudioEditor({ productId, variantId, productName, categoryName, ca
 
   const proofVariant=latestJob?.variants.find(v=>v.id===latestJob.id+'-view-1');
   const blockedProof=!!latestJob?.gallerySpec?.correction && (proofVariant?.decision==='ARCHIVED' || proofVariant?.decision==='REJECTED' || latestJob.galleryReview?.items?.some(v=>v.id===proofVariant?.id && v.verdict==='check'));
+  const correctedSaree=latestJob?.gallerySpec?.family==='saree' && !!latestJob.gallerySpec.correction;
   const sameSources=JSON.stringify(sourceUrls)===JSON.stringify(latestJob?.sourceImageUrls);
   const unchangedFailure=blockedProof && sameSources &&
     (regenFeedback??latestJob?.regenerationFeedback??'').trim().toLowerCase()===(latestJob?.regenerationFeedback??'').trim().toLowerCase();
@@ -466,7 +468,7 @@ function PhotoStudioEditor({ productId, variantId, productName, categoryName, ca
         <section>
           <button
             type="button" onClick={startGeneration}
-            disabled={isCurrentJobRunning || sourceUrls.length === 0 || !!latestJob?.regenerationFeedback && sameSources}
+            disabled={isCurrentJobRunning || sourceUrls.length === 0 || !!latestJob?.regenerationFeedback && (correctedSaree || sameSources)}
             className="btn-primary inline-flex items-center gap-2"
           >
             {isCurrentJobRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
@@ -516,11 +518,14 @@ function PhotoStudioEditor({ productId, variantId, productName, categoryName, ca
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                   {latestJob.variants.filter(v=>v.decision!=='ARCHIVED').map(v => {
                     const sel = selectedVariantIds.has(v.id);
-                    const advice=latestJob.galleryReview?.items?.find(a=>a.id===v.id);
+                    const assessment=latestJob.galleryReview?.items?.find(a=>a.id===v.id);
+                    const advice=correctedSaree && assessment?.verdict==='recommend' ? undefined : assessment;
+                    const crop=latestJob.gallerySpec?.sourceCrops?.[v.id];
+                    const failed=correctedSaree && (v.decision==='REJECTED' || advice?.verdict==='check');
                     return (
                       <div
                         key={v.id}
-                        onClick={() => {if (!(blockedProof && v.id===proofVariant?.id)) toggleVariant(v.id);}}
+                        onClick={() => {if (!failed && !(blockedProof && v.id===proofVariant?.id)) toggleVariant(v.id);}}
                         className={`relative cursor-pointer border-2 ${
                           sel ? 'border-madder' : 'border-mitti/20 hover:border-mitti'
                         }`}
@@ -529,6 +534,14 @@ function PhotoStudioEditor({ productId, variantId, productName, categoryName, ca
                         <div className="absolute top-2 left-2 bg-kohl/80 text-ivory text-[10px] tracking-widest px-2 py-0.5 uppercase">
                           {v.sceneType}
                         </div>
+                        {crop && <details className="p-2 text-xs" onClick={e=>e.stopPropagation()}>
+                          <summary>Compare with the original</summary>
+                          <div className="relative inline-block max-w-full">
+                            <img src={crop.source} alt="Original for this fabric detail" className="block max-h-64 max-w-full w-auto"/>
+                            <div aria-hidden="true" className="absolute border-2 border-white" style={{left:crop.box.left/100+'%',
+                              top:crop.box.top/100+'%',width:crop.box.width/100+'%',height:crop.box.height/100+'%'}}/>
+                          </div>
+                        </details>}
                         {sel && (
                           <div className="absolute top-2 right-2 bg-madder text-ivory p-1 rounded-full">
                             <Check className="w-3 h-3" />
@@ -560,7 +573,7 @@ function PhotoStudioEditor({ productId, variantId, productName, categoryName, ca
                       )}
                     </div>
                     <div className="flex gap-2 flex-wrap">
-                      {latestJob.galleryReview?.items?.some(a=>a.verdict==='recommend') && <button type="button" className="btn-outline text-xs" onClick={()=>setSelectedVariantIds(new Set(latestJob.galleryReview?.items?.filter(a=>a.verdict==='recommend').map(a=>a.id)))}>Select recommended views</button>}
+                      {!correctedSaree && latestJob.galleryReview?.items?.some(a=>a.verdict==='recommend') && <button type="button" className="btn-outline text-xs" onClick={()=>setSelectedVariantIds(new Set(latestJob.galleryReview?.items?.filter(a=>a.verdict==='recommend').map(a=>a.id)))}>Select recommended views</button>}
                       <button
                         type="button"
                         onClick={reapplyApproved}
@@ -598,11 +611,13 @@ function PhotoStudioEditor({ productId, variantId, productName, categoryName, ca
                 </figure>;
               })}</div>
               {blockedProof && <p className="text-sm my-2">Proof failed the fabric check. The remaining views are on hold.</p>}
-              {!blockedProof && remaining>0 && latestJob.status==='COMPLETED' && !latestJob.gallerySpec.correction.approvedProof &&
+              {!correctedSaree && !blockedProof && remaining>0 && latestJob.status==='COMPLETED' && !latestJob.gallerySpec.correction.approvedProof &&
                 <button type="button" disabled={regenerating} className="btn-outline mt-2" onClick={()=>submitCorrection(true)}>
                   Approve this proof and generate {remaining} more views · about {estimatedStudioCost(remaining)}
                 </button>}
             </details>}
+            {correctedSaree && ['COMPLETED','FAILED'].includes(latestJob.status) &&
+              <SourceCropPanel key={latestJob.id} jobId={latestJob.id} sources={sourceUrls} onSaved={loadLatestJob} />}
             {['COMPLETED','FAILED'].includes(latestJob.status) && (
               <div className="mt-4 p-3 bg-amber-50 border border-amber-200">
                 <label className="block text-sm text-amber-900">Correct a detail in the photos
@@ -610,7 +625,7 @@ function PhotoStudioEditor({ productId, variantId, productName, categoryName, ca
                     rows={3} maxLength={2000} placeholder="Describe the detail and where it appears on the original piece."
                     className="mt-1 w-full p-2 text-sm border border-amber-300 bg-white" />
                 </label>
-                <p className="my-2 text-sm">One proof costs about {estimatedStudioCost(1)}. You can compare it with the originals before ordering the remaining views. Reopening the same correction is free.</p>
+                <p className="my-2 text-sm">One proof costs about {estimatedStudioCost(1)}. Compare the proof with the originals before applying it. Reopening the same correction is free.</p>
                 <button type="button" disabled={unchangedFailure || uploading || !sourceUrls.length || regenerating || !(regenFeedback ?? latestJob.regenerationFeedback)?.trim()} onClick={()=>submitCorrection(false)} className="btn-outline">
                   {unchangedFailure ? 'Previous proof withdrawn' : regenerating ? 'Opening proof…' : 'Review one correction proof'}
                 </button>

@@ -141,7 +141,7 @@ export async function advanceGallery(id:string) {
     const variants=await prisma.aiPhotoVariant.findMany({where:{jobId:id}});
     const candidates=ready.flatMap(s=>{const v=variants.find(v=>v.id===s.id);return v?[{id:v.id,url:v.url,label:v.sceneNote||'',sceneType:v.sceneType}]:[];});
     const refs=[...new Set([job.sourceImageUrls[0],...features.map(f=>f.url),...job.sourceImageUrls])].filter(Boolean);
-    const proof=spec.correction && !spec.correction.approvedProof;
+    const proof=spec.correction && (spec.family==='saree' || !spec.correction.approvedProof);
     const review=proof ? {status:'manual',cover:null,items:[]} : candidates.length?await reviewGallery(refs,candidates,shade,features,correction):{status:'unavailable',cover:null,items:[]};
     await prisma.aiPhotoJob.update({where:{id},data:{galleryReview:review,status:failed.length?'FAILED':'COMPLETED',completedAt:new Date(),
       errorMessage:failed.length?ready.length+' of '+states.length+' views saved. '+(failed[0]?.error||'Review missing views.') :null}});
