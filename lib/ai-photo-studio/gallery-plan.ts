@@ -35,7 +35,10 @@ export function referenceDirections(refs:string[], features:FeaturePhoto[]) {
     const label=guidedPhotoLabel(url);
     return label ? ['Reference '+(index+1)+' is the guided '+label+' photograph.'] : [];
   });
-  if (slots.length) slots.push('Capture slots describe the intended view. Use the visible pixels and the individual observations to locate features. A detail photographed in an edge slot may depict the terminal pallu. Blouse trim belongs to the blouse.');
+  if (slots.length) slots.push('Capture slots describe the intended view. Use visible pixels and individual observations to locate features.');
+  if (refs.some(url=>capturedShot(url)?.guide==='saree')) {
+    slots.push('An edge close-up may depict the terminal pallu. Blouse trim belongs to the blouse. Never extend that decoration onto a plain body edge.');
+  }
   const observations=features.flatMap(feature=>{
     const index=refs.indexOf(feature.url);
     if (index<0) return [];
