@@ -138,7 +138,7 @@ export async function advanceGallery(id:string) {
     await prisma.aiPhotoJob.updateMany({where:{id,status:'RUNNING',galleryReview:{equals:Prisma.DbNull}},data:{updatedAt:new Date()}});
     return result(ready.length,failed.length);
   }
-  const claimed=await prisma.aiPhotoJob.updateMany({where:{id,status:'RUNNING',galleryReview:{equals:Prisma.DbNull}},data:{galleryReview:{status:'checking',cover:null,items:[]}}});
+  const claimed=await prisma.aiPhotoJob.updateMany({where:{id,status:'RUNNING',variantCount:job.variantCount,galleryReview:{equals:Prisma.DbNull}},data:{galleryReview:{status:'checking',cover:null,items:[]}}});
   if (claimed.count) {
     const variants=await prisma.aiPhotoVariant.findMany({where:{jobId:id}});
     const candidates=ready.flatMap(s=>{const v=variants.find(v=>v.id===s.id);return v?[{id:v.id,url:v.url,label:v.sceneNote||'',sceneType:v.sceneType}]:[];});

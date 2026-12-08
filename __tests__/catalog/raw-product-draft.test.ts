@@ -95,7 +95,7 @@ test('a banner job renders wide artwork into its inactive banner without changin
     id:jobId,productId:id,sourceImageUrls:['original'],product:{name:'Ceramic lamp'},strategy:'LAMP_ON_CONSOLE',variantCount:1,
   })};
   const tx={aiPhotoJob:jobs,aiPhotoVariant:{createMany:async({data}:any)=>{variant=data[0];}},banner:{updateMany:async(args:any)=>{banner=args;}}};
-  const mocks:Record<string,unknown>={'@/lib/prisma':{prisma:{aiPhotoJob:jobs,$transaction:async(fn:Function)=>fn(tx)}},
+  const mocks:Record<string,unknown>={'@/lib/prisma':{prisma:{cmsPage:{findUnique:async()=>null},aiPhotoJob:jobs,$transaction:async(fn:Function)=>fn(tx)}},
     '@/lib/ai/creative-images':{runCreativeImages:async(req:any)=>{
       assert.equal(req.aspect,'16:9');assert.deepEqual(req.input.image_urls,['original']);assert.match(req.input.prompt,/negative space/i);
       return {ok:true,stored:true,data:{images:[{url}]}};

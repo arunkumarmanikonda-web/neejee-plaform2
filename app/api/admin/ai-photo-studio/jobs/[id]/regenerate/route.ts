@@ -31,7 +31,7 @@ export async function POST(req:NextRequest, props:{params:Promise<{id:string}>})
       if (!prior.correction.approvedProof) {
         if (original.status!=='COMPLETED') return conflict('The correction proof is not ready.');
         const changed=await prisma.$transaction(async tx=>{
-          const proof=await tx.catalogueGalleryShot.findFirst({where:{id:proofId,jobId:id,state:'READY'}});
+          const proof=await tx.aiPhotoVariant.findFirst({where:{id:proofId,jobId:id,decision:{in:['PENDING','APPROVED']}}});
           const held=await tx.catalogueGalleryShot.count({where:{jobId:id,state:'HELD'}});
           if (!proof || held===0 || body.remaining!==held) return false;
           const claim=await tx.aiPhotoJob.updateMany({where:{id,status:'COMPLETED',gallerySpec:{equals:original.gallerySpec as Prisma.InputJsonObject}},
