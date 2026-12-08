@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useClientReady } from '@/lib/use-client-ready';
 import { Camera } from 'lucide-react';
 import CaptureDialog from './CaptureDialog';
-import { guideFor, guideNames, matchesShot, shotFileName, shotsFor, type CaptureView, type Guide } from '@/lib/product-capture/frames';
+import { capturedShot, guideFor, guideNames, matchesShot, shotFileName, shotsFor, type CaptureView, type Guide } from '@/lib/product-capture/frames';
 import css from './capture.module.css';
 
 type Props = {
@@ -12,7 +12,8 @@ type Props = {
 };
 export default function GuidedCapture({ category, images, max = Infinity, disabled, appendOnly, onUse }: Props) {
   const ready = useClientReady();
-  const inferred = guideFor(category);
+  const known=new Set(images.map(url=>capturedShot(url)?.guide).filter((g):g is Guide=>!!g));
+  const inferred = known.size===1 ? [...known][0] : guideFor(category);
   const [override, setOverride] = useState<{base:Guide; guide:Guide} | null>(null);
   const guide = override?.base === inferred ? override.guide : inferred;
   const [open, setOpen] = useState<CaptureView | null>(null);

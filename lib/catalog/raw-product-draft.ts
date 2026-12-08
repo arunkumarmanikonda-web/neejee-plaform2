@@ -1,5 +1,6 @@
 import { shopperCopyGuidance } from './shopper-copy';
 import { listingEditorial } from './listing-editorial';
+import { guidedPhotoLabel } from '../product-capture/frames';
 import { readDirection, type FeaturePhoto } from '../ai-photo-studio/gallery-plan';
 import { groundedRawCopy, groundedRawFacts } from './ground-raw-copy';
 import { copyFields } from './raw-copy-fields';
@@ -85,7 +86,11 @@ export async function draftFromOriginals(notes: string, images: string[], leaves
     const reply=await openaiChat({system,model:'gpt-4.1-mini',jsonMode:true,temperature:0.2,timeoutMs:60000,maxOutputTokens:2200,
       messages:[{role:'user',content:[
         {type:'text',text:JSON.stringify({notes,featurePhotos:options.features?.map(f=>({photo:images.indexOf(f.url)+1,label:f.label,note:f.note})), categories:leaves.map(c=>c.slug)})},
-        ...previews.map(url=>({type:'image_url' as const,image_url:{url,detail:'high' as const}})),
+        ...previews.flatMap((url,i)=>{
+          const label=guidedPhotoLabel(images[i]);
+          const image={type:'image_url' as const,image_url:{url,detail:'high' as const}};
+          return label ? [{type:'text' as const,text:'Photo '+(i+1)+' · '+label+'. Read the visible fabric; a slot name does not establish decoration.'},image] : [image];
+        }),
       ]}]});
     if (reply.ok && reply.json) {
       failure='incomplete_draft';

@@ -5,11 +5,11 @@ function view(id: string, label: string, ratio: number, hint: string, optional =
 }
 const guides = {
   saree: [
-    view('body', 'Open body', wide, 'Spread one full width. Keep both borders and two motif repeats inside the corners.'),
+    view('body', 'Open body', wide, 'Spread one full width. Include both lengthwise edges and the surface between them, even when plain.'),
     view('pallu', 'Open pallu', wide, 'Open the entire pallu. Include the change of pattern and finished edge.'),
-    view('border', 'Border detail', detail, 'Frame the join between body and border. Place a ruler along its width.'),
-    view('blouse', 'Blouse piece', wide, 'Open the included blouse piece and its sleeve border. Skip if sold without one.'),
-    view('drape', 'Worn drape for Aaina', 2 / 3, 'Step back until the shoulder, pleats, open pallu and hem are all inside the frame.', true),
+    view('border', 'Body edge detail', detail, 'Show the lengthwise edge beside the body. If it is plain, photograph the plain finish.'),
+    view('blouse', 'Blouse piece', wide, 'Open the blouse piece and show its actual finish. Skip if sold without one.'),
+    view('drape', 'Drape or fabric layout', 2 / 3, 'Show the whole arrangement and the free end. For a worn photo, include shoulder, pleats and hem.', true),
   ],
   suit: [
     view('set','Complete set',wide,'Lay out every included piece within the corners.'),
@@ -92,6 +92,20 @@ export function matchesShot(url: string, fileName: string) {
   const name = path.split('/').pop() || '';
   return name === fileName || name.endsWith('-' + fileName);
 }
+// Uploaded filenames retain the capture slot, including on private and legacy source URLs.
+export function capturedShot(url:string): {guide:Guide; shot:CaptureView} | undefined {
+  for (const guide of Object.keys(guides) as Guide[]) {
+    for (const shot of guides[guide]) {
+      if (matchesShot(url,shotFileName(guide,shot))) return {guide,shot};
+    }
+  }
+}
+
+export function guidedPhotoLabel(url:string) {
+  const shot=capturedShot(url);
+  return shot ? guideNames[shot.guide]+' · '+shot.shot.label : undefined;
+}
+
 // The live view uses object-fit: cover and a centred object-position.
 export function frameCrop(width: number, height: number, ratio: number) {
   if (!(width > 0 && height > 0 && ratio > 0)) throw new Error('Wait for a camera image.');

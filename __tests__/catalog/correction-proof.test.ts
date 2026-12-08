@@ -46,3 +46,22 @@ test('a missing or failed correction check prevents recommendation and archived 
     assert.deepEqual(recommendedPhotoIds(review,[{id:'p',decision:'ARCHIVED'}]),[]);
   }
 });
+
+test('a guided saree proof edits the photographed arrangement and labels the real attachment order',()=>{
+  const photos=['body','pallu','border','blouse','drape'].map(role=>'/api/admin/raw-photos/products/new/123-neejee-shot-saree-'+role+'.jpg');
+  const notes=photos.map((url,i)=>({url,label:'Other detail',note:['Plain body edge','Terminal stripes','Tassels beside plain cloth','Separate blouse','Laid out'][i]}));
+  const views=buildGallery({...spec,features:notes},'SAREE_ON_MODEL',photos,8);
+  assert.equal(views[0].refs[0],photos[4]);
+  assert.equal(views[0].label,'Fabric placement proof');
+  assert.doesNotMatch(views[0].composition,/standing pose|style the adult model/i);
+  for (const shot of views) {
+    assert.equal(shot.refs.length,5);
+    for (const [i,url] of shot.refs.entries()) {
+      const role=photos.indexOf(url);
+      assert.ok(shot.composition.includes('Reference '+(i+1)+' is the guided Saree · '+['Open body','Open pallu','Body edge detail','Blouse piece','Drape or fabric layout'][role]));
+      assert.ok(shot.composition.includes(notes[role].note));
+    }
+  }
+  const fresh=buildGallery({...spec,correction:undefined,features:notes},'SAREE_ON_MODEL',photos,8);
+  assert.equal(fresh[0].label,'Full drape');
+});

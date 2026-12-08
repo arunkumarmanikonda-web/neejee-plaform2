@@ -1,3 +1,4 @@
+import { capturedShot, guidedPhotoLabel } from '../product-capture/frames';
 import { STRATEGIES, type ScenePreset, type StrategyKey } from './category-strategies';
 
 export const featureTypes = ['Motif or buti', 'Colour', 'Border or edge', 'Texture or finish', 'Construction', 'Included piece', 'Other detail'] as const;
@@ -30,13 +31,22 @@ export function readFeaturePhotos(input:unknown, originals:string[]):FeaturePhot
 }
 
 export function referenceDirections(refs:string[], features:FeaturePhoto[]) {
-  return features.flatMap(feature=>{
+  const slots=refs.flatMap((url,index)=>{
+    const label=guidedPhotoLabel(url);
+    return label ? ['Reference '+(index+1)+' is the guided '+label+' photograph.'] : [];
+  });
+  if (slots.length) slots.push('Capture slots describe the intended view. Use visible pixels and individual observations to locate features.');
+  if (refs.some(url=>capturedShot(url)?.guide==='saree')) {
+    slots.push('An edge close-up may depict the terminal pallu. Blouse trim belongs to the blouse. Never extend that decoration onto a plain body edge.');
+  }
+  const observations=features.flatMap(feature=>{
     const index=refs.indexOf(feature.url);
     if (index<0) return [];
     const rule = feature.label==='Colour' ? 'Match this reference for the body colour, depth and undertone in every view.'
       : feature.label==='Border or edge' ? 'Match this edge only at its photographed location. Keep terminal trim on the end panel and lengthwise trim on the documented side.' : '';
     return ['Reference '+(index+1)+' ('+feature.label+'). '+rule+(feature.note ? ' Merchant observation: '+JSON.stringify(feature.note)+'.' : '')];
-  }).join(' ');
+  });
+  return [...slots,...observations].join(' ');
 }
 
 export function galleryFamily(category:string) {
@@ -108,6 +118,12 @@ export function buildGallery(spec:GallerySpec,strategy:StrategyKey,urls:string[]
   const ordered=[...views.slice(0,core),...views.slice(core).sort((a,b)=>score(b[0])-score(a[0]))].slice(0,count);
   const features=spec.features.filter(f=>urls.includes(f.url));
   const anchors=features.filter(f=>f.label==='Colour' || f.label==='Border or edge');
+  const guided=urls.flatMap(url=>{
+    const source=capturedShot(url);
+    return source ? [{url,...source}] : [];
+  });
+  const fabricBase=spec.family==='saree' && spec.correction
+    ? (guided.find(g=>g.guide==='saree' && g.shot.id==='drape') ?? guided.find(g=>g.guide==='saree' && g.shot.id==='body'))?.url : undefined;
   const preferred=spec.direction.detail.map(i=>urls[i-1]).filter(Boolean);
   return ordered.map(([label,sceneType,composition,focus],index)=>{
     const isRunningBorder=(url:string)=>anchors.some(f=>f.url===url && f.label==='Border or edge' && /^(?:continuous\s+)?(?:runs lengthwise|running border|lengthwise border)\b/i.test(f.note.trim()));
@@ -120,12 +136,17 @@ export function buildGallery(spec:GallerySpec,strategy:StrategyKey,urls:string[]
     const feature=features.find(f=>focus && (f.label+' '+f.note).toLowerCase().includes(focus)) ||
       (focus==='motif'||focus==='texture'?features[index%Math.max(1,features.length)]:undefined);
     const guide=focus && urls.find(u=>u.toLowerCase().includes('-'+focus+'.'));
-    const refs=[...new Set([urls[0],...anchors.map(f=>f.url),feature?.url,guide,...(focus?preferred:[]),...urls].filter((u):u is string=>!!u))].slice(0,8);
+    const proofBase=index===0 ? fabricBase : undefined;
+    if (proofBase) {
+      label='Fabric placement proof';
+      composition='Edit the first photograph in its existing arrangement. Preserve the fabric outline, folds, orientation and visible edges exactly. Keep a laid-out piece laid out. Introduce no model or new drape. Use the other numbered photos to check the body and end-panel junction. Change only the surrounding presentation.';
+    }
+    const refs=[...new Set([proofBase,urls[0],...anchors.map(f=>f.url),feature?.url,guide,...guided.map(g=>g.url),...(focus?preferred:[]),...urls].filter((u):u is string=>!!u))].slice(0,8);
     const featureContext=feature && refs.includes(feature.url) ? 'Reference '+(refs.indexOf(feature.url)+1)+' is the merchant’s feature close-up ('+feature.label+'). Match its visible detail.' : '';
     const styling=sceneType==='detail'?'True-colour neutral daylight, clean tight composition.':looks[look];
     const consistency=spec.family==='unstitched'?'Show fabric lengths only. Keep every cut unstitched.':
       'Use consistent styling across the set. Keep the product unobscured and accessories understated. Never imply a styling prop is included.';
-    return {label,sceneType,aspect:sceneType==='detail'?'1:1':'4:5',composition:[composition,styling,featureContext,referenceDirections(refs,anchors),consistency,
+    return {label,sceneType,aspect:sceneType==='detail'?'1:1':'4:5',composition:[composition,styling,featureContext,referenceDirections(refs,features),consistency,
       'Image one establishes the product identity. A merchant-labelled colour reference takes precedence for shade and depth. Only depict features supported by the originals.'].join(' '),refs,look};
   });
 }
