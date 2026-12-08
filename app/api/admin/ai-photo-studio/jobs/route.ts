@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
       if (!v || (productId && v.productId !== productId)) {
         return NextResponse.json({ error: 'Variant does not belong to this product' }, { status: 400 });
       }
-      productId=variant.productId;
+      productId=v.productId;
     }
 
     if (productId || variantId) {
