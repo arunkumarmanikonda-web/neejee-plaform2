@@ -4,7 +4,7 @@ import { fetchCatalogueUpload, storagePathFromPublicUrl } from '@/lib/storage';
 
 const maxBytes = 15 * 1024 * 1024;
 
-async function preview(url: string) {
+export async function readCataloguePhotoBytes(url: string) {
   const rawPath=rawPhotoPath(url) || studioPreviewPath(url);
   if (!rawPath && !storagePathFromPublicUrl(url)?.startsWith('products/')) throw new Error('invalid_photo');
   const response = rawPath ? await fetchCatalogueUpload('raw/'+rawPath) : await fetch(url, {redirect:'error', cache:'no-store', signal:AbortSignal.timeout(15000)});
@@ -21,7 +21,11 @@ async function preview(url: string) {
       parts.push(chunk.value);
     }
   } finally {reader.releaseLock();}
-  const bytes=await sharp(Buffer.concat(parts),{limitInputPixels:64000000}).rotate()
+  return Buffer.concat(parts);
+}
+
+async function preview(url: string) {
+  const bytes=await sharp(await readCataloguePhotoBytes(url),{limitInputPixels:64000000}).rotate()
     .resize({width:896,height:896,fit:'inside',withoutEnlargement:true}).flatten({background:'#fff'}).jpeg({quality:78}).toBuffer();
   return 'data:image/jpeg;base64,'+bytes.toString('base64');
 }

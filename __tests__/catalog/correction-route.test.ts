@@ -38,6 +38,12 @@ test('older full-batch requests get a single proof; repeats and repeated approva
   saved.galleryReview={status:'manual',items:[{id:approve.proofId,verdict:'check'}]};
   assert.equal((await call(saved.id,approve)).status,409);assert.equal(releases,0);
   saved.galleryReview=null;
+  assert.equal((await call(saved.id,approve)).status,409);
+  assert.equal(advances,1);
+  assert.equal(held,7);
+  assert.equal(releases,0);
+  // Other categories retain their existing proof-release behavior.
+  saved.gallerySpec={...saved.gallerySpec,family:'suit'};
   assert.equal((await call(saved.id,approve)).status,200);
   assert.equal((await call(saved.id,approve)).status,200);
   assert.equal(releases,1);assert.equal(saved.variantCount,8);assert.equal(held,0);

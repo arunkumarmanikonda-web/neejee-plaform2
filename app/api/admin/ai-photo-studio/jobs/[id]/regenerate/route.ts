@@ -28,6 +28,7 @@ export async function POST(req:NextRequest, props:{params:Promise<{id:string}>})
   if (body.action==='advance' || body.action==='approveProof') {
     if (!prior?.correction) return conflict('Choose a correction proof.');
     if (body.action==='approveProof') {
+      if (prior.family==='saree') return conflict('This corrected saree needs individual source-photo review. Create one detail from an original in Photo Studio.');
       const proofId=id+'-view-1';
       if (body.proofId!==proofId) return conflict('Review the saved proof before continuing.');
       if (!prior.correction.approvedProof) {

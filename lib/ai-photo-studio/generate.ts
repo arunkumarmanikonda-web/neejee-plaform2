@@ -284,8 +284,12 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
   const targetProductId = job.productId;
 
   const proofId=job.id+'-view-1';
-  const spec=job.gallerySpec as unknown as {correction?:{approvedProof?:string}}|null;
+  const spec=job.gallerySpec as unknown as {family?:string;correction?:{approvedProof?:string}}|null;
   const review=job.galleryReview as unknown as GalleryReview|null;
+  if (spec?.family==='saree' && spec.correction && job.variants.some(v=>approvedVariantIds.includes(v.id) &&
+      (v.decision==='REJECTED' || review?.items?.some(item=>item.id===v.id && item.verdict==='check')))) {
+    throw Error('A selected saree view failed its fabric check. Choose reviewed views only.');
+  }
   if (spec?.correction && !spec.correction.approvedProof && approvedVariantIds.includes(proofId) &&
       (review?.items?.some(v=>v.id===proofId && v.verdict==='check') || job.variants.some(v=>v.id===proofId && v.decision==='REJECTED'))) {
     throw Error('This proof failed its fabric check and cannot be applied.');
@@ -298,7 +302,10 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
   const sceneOrder: Record<string, number> = { hero: 0, lifestyle: 1, detail: 2, scale: 3 };
   approvedVariants.sort((a, b) => (sceneOrder[a.sceneType] ?? 9) - (sceneOrder[b.sceneType] ?? 9));
 
-  const cover=(job.galleryReview as unknown as GalleryReview | null)?.cover;
+  const priorCover=(job.variantId?job.variant?.images:job.product.images)?.[0];
+  const cover=spec?.family==='saree' && spec.correction
+    ? approvedVariants.find(v=>v.url===priorCover)?.id
+    : review?.cover;
   if (cover) approvedVariants.sort((a,b)=>Number(b.id===cover)-Number(a.id===cover));
   if (approvedVariants.length !== new Set(approvedVariantIds).size) throw new Error('An image does not belong to this photo job.');
   const promoted=await Promise.all(approvedVariants.map(v=>publishStudioPreview(v.url)));
