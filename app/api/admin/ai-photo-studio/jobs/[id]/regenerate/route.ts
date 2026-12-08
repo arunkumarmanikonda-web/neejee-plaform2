@@ -1,52 +1,74 @@
-// /api/admin/ai-photo-studio/jobs/[id]/regenerate
-// POST - create a fresh AiPhotoJob copying source images & options from the
-// original, with optional feedback note. Useful when results were unsatisfactory.
-
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
-import { runAiPhotoJob } from '@/lib/ai-photo-studio/generate';
+import { advanceGallery } from '@/lib/ai-photo-studio/gallery-worker';
+import { correctionJobId } from '@/lib/ai-photo-studio/correction-proof';
+import { galleryFamily, gallerySize, readDirection, readFeaturePhotos, type GallerySpec } from '@/lib/ai-photo-studio/gallery-plan';
+import { intakeJobId } from '@/lib/catalog/creation-intake';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const maxDuration = 300;
+const conflict=(error:string)=>NextResponse.json({error},{status:409});
 
-const ADMIN_ROLES = ['ADMIN', 'SUPER_ADMIN'];
+export async function POST(req:NextRequest, props:{params:Promise<{id:string}>}) {
+  const session=await getSession();
+  if (!session) return NextResponse.json({error:'Unauthorized'},{status:401});
+  if (!['ADMIN','SUPER_ADMIN'].includes(session.role)) return NextResponse.json({error:'Forbidden'},{status:403});
+  const {id}=await props.params;
+  const body=await req.json().catch(()=>null);
+  if (!body) return NextResponse.json({error:'Invalid request.'},{status:400});
+  const original=await prisma.aiPhotoJob.findUnique({where:{id},include:{product:{select:{name:true}}}});
+  if (!original) return NextResponse.json({error:'Photo job not found.'},{status:404});
+  const prior=original.gallerySpec as unknown as GallerySpec|null;
 
-export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ADMIN_ROLES.includes(session.role)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  if (body.action==='advance' || body.action==='approveProof') {
+    if (!prior?.correction) return conflict('Choose a correction proof.');
+    if (body.action==='approveProof') {
+      const proofId=id+'-view-1';
+      if (body.proofId!==proofId) return conflict('Review the saved proof before continuing.');
+      if (!prior.correction.approvedProof) {
+        if (original.status!=='COMPLETED') return conflict('The correction proof is not ready.');
+        const changed=await prisma.$transaction(async tx=>{
+          const proof=await tx.aiPhotoVariant.findFirst({where:{id:proofId,jobId:id,decision:{in:['PENDING','APPROVED']}}});
+          const held=await tx.catalogueGalleryShot.count({where:{jobId:id,state:'HELD'}});
+          if (!proof || held===0 || body.remaining!==held) return false;
+          const claim=await tx.aiPhotoJob.updateMany({where:{id,status:'COMPLETED',gallerySpec:{equals:original.gallerySpec as Prisma.InputJsonObject}},
+            data:{status:'RUNNING',variantCount:held+1,completedAt:null,galleryReview:Prisma.DbNull,
+              gallerySpec:{...prior,correction:{...prior.correction!,approvedProof:proofId}}}});
+          if (!claim.count) return false;
+          await tx.catalogueGalleryShot.updateMany({where:{jobId:id,state:'HELD'},data:{state:'NEW'}});
+          return true;
+        });
+        if (!changed) return conflict('Reload this proof to see its current status and remaining views.');
+      }
+    }
+    await advanceGallery(id);
+    return NextResponse.json({ok:true,jobId:id});
   }
-  try {
-    const body = await req.json();
-    const original = await prisma.aiPhotoJob.findUnique({ where: { id: params.id } });
-    if (!original) return NextResponse.json({ error: 'Original job not found' }, { status: 404 });
 
-    // Allow overriding strategy, model, style etc. — falls back to original values.
-    const newJob = await prisma.aiPhotoJob.create({
-      data: {
-        productId: original.productId,
-        variantId: original.variantId,
-        categorySlug: original.categorySlug,
-        strategy: (body.strategy || original.strategy) as any,
-        sourceImageUrls: original.sourceImageUrls,
-        variantCount: Math.min(Math.max(Number(body.variantCount || original.variantCount), 1), 8),
-        modelArchetype: body.modelArchetype || original.modelArchetype,
-        stylePreset: body.stylePreset || original.stylePreset,
-        addScaleShot: body.addScaleShot ?? original.addScaleShot,
-        regenerationFeedback: body.feedback ? String(body.feedback).slice(0, 2000) : null,
-        requestedByUserId: session.id,
-        status: 'QUEUED',
-      },
-    });
-
-    const result = await runAiPhotoJob(newJob.id);
-    return NextResponse.json({ ok: result.ok, jobId: newJob.id, result });
-  } catch (e: any) {
-    console.error('[ai-photo regenerate]', e);
-    return NextResponse.json({ error: e?.message || 'Failed' }, { status: 500 });
+  const feedback=typeof body.feedback==='string'?body.feedback.trim():'';
+  if (!feedback || feedback.length>2000 || body.action && body.action!=='proof') {
+    return NextResponse.json({error:'Supply a correction of up to 2,000 characters.'},{status:400});
   }
+  if (!original.sourceImageUrls.length) return conflict('Add original photographs before requesting a proof.');
+  let template=prior;
+  if (!template && original.productId) {
+    const intake=await prisma.aiPhotoJob.findUnique({where:{id:intakeJobId(original.productId)},select:{sourceImageUrls:true,gallerySpec:true}});
+    if (intake && JSON.stringify(intake.sourceImageUrls)===JSON.stringify(original.sourceImageUrls)) template=intake.gallerySpec as unknown as GallerySpec|null;
+  }
+  const family=template?.family ?? galleryFamily([original.categorySlug,original.product?.name,original.strategy].join(' '));
+  const targetCount=Math.max(1,Math.min(prior?.correction?.targetCount??original.variantCount, gallerySize(family,4)));
+  const spec:GallerySpec={version:1,family,direction:readDirection(template?.direction),
+    features:readFeaturePhotos(template?.features,original.sourceImageUrls),falOnly:true,correction:{targetCount}};
+  const jobId=correctionJobId(original,feedback,original.strategy,spec,original.modelArchetype,original.stylePreset,original.addScaleShot,id);
+  const inserted=await prisma.aiPhotoJob.createMany({skipDuplicates:true,data:[{
+    id:jobId,productId:original.productId,variantId:original.variantId,categorySlug:original.categorySlug,
+    strategy:original.strategy,sourceImageUrls:original.sourceImageUrls,modelArchetype:original.modelArchetype,
+    stylePreset:original.stylePreset,addScaleShot:original.addScaleShot,regenerationFeedback:feedback,
+    variantCount:1,gallerySpec:spec,requestedByUserId:session.id,status:'QUEUED',
+  }]});
+  if (inserted.count) await advanceGallery(jobId);
+  return NextResponse.json({ok:true,jobId,reused:inserted.count===0});
 }

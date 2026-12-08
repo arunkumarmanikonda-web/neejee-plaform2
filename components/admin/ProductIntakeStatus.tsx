@@ -59,14 +59,14 @@ export function ProductIntakeStatus({productId,openStudio,banner=false,onSelect,
   const completed=job?.status==='COMPLETED';
   return <section className="mt-4 p-4 bg-beige" aria-label={banner ? "Homepage banner" : "Product photography"}>
     <p className="label text-mitti mb-1">{banner ? "Homepage banner" : "Listing photos"}</p>
-    <p className="font-ui text-sm" role="status">{message || (completed ? 'Creative options are ready for review.' :
+    <p className="font-ui text-sm" role="status">{message || (completed && job?.variants.length && job.variants.every(v=>v.decision==='ARCHIVED') ? 'Earlier views were withdrawn. Open Photo Studio to review the correction.' : completed ? 'Creative options are ready for review.' :
       job?.status==='QUEUED' ? 'Product saved. Photography is queued.' : job?.status==='RUNNING' || retrying ? (job?.variants.length || 0)+' of '+(job?.variantCount || 1)+' views saved. Photography and review continue if you close this page.' :
       job?.errorMessage || 'Your original photographs are saved. You can retry the missing views.')}</p>
     {onApply && canReview && job?.gallerySpec!=null && ['QUEUED','RUNNING'].includes(job.status) && <button type="button" className="btn-outline" disabled={scheduled || (job.gallerySpec as {publication?:{status:string}}).publication?.status==='requested'} onClick={publishWhenReady}>
       {scheduled || (job.gallerySpec as {publication?:{status:string}}).publication?.status==='requested' ? 'AI selection scheduled for publication' : 'Publish the AI selection when ready'}
     </button>}
     {job?.galleryReview?.status==='unavailable' && <p className="font-ui text-sm">Visual review unavailable. Inspect the saved images against the originals.</p>}
-    {!!job?.variants.length && <div className="flex gap-2 flex-wrap mt-2">{job.variants.map(v=>{
+    {!!job?.variants.length && <div className="flex gap-2 flex-wrap mt-2">{job.variants.filter(v=>v.decision!=='ARCHIVED').map(v=>{
       const check=job.galleryReview?.items?.find(x=>x.id===v.id);
       return <figure className="w-32" key={v.id}><img loading="lazy" decoding="async" className="w-full h-32 object-contain" src={v.url} alt={v.sceneNote || 'Creative option'}/>
         {onSelect && canReview && <label className="block font-ui text-xs"><input type="checkbox" checked={chosen.includes(v.id)} onChange={e=>onSelect(e.target.checked?[...chosen,v.id]:chosen.filter(id=>id!==v.id))}/> {onApply?'Use in live gallery':'Use on publish'}</label>}

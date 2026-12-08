@@ -15,6 +15,7 @@ import type { Prisma } from '@prisma/client';
 
 import { bannerJobId, draftBannerId, intakeJobId, rawBriefSlug, reviewedImages } from '@/lib/catalog/creation-intake';
 import {providerPhoto,publishStudioPreview} from '@/lib/catalog/raw-photo-storage';
+import { productPhotoCorrection } from './product-correction';
 import { storeStudioImage } from './store-image';
 import { buildGallery, galleryFamily, readDirection } from './gallery-plan';
 import { advanceGallery } from './gallery-worker';
@@ -109,13 +110,14 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
       ].filter(Boolean).join(' / ')} variant${job.variant.colorHex ? ` (approx ${job.variant.colorHex})` : ''}. Reproduce EXACTLY the colour, finish, and material shown in the reference images for this variant. Do NOT shift to a different colour even slightly.`
     : null;
 
+  const correction=job.regenerationFeedback || await productPhotoCorrection(job.productId);
   // Generate all scenes in parallel
   const results = await Promise.all(
     scenes.map(async (scene, index) => {
       const effectiveModel = scene.modelOverride ?? job.modelArchetype ?? 'warm';
       // Merge any per-variant anchor into the regeneration-feedback channel,
       // which buildFullPrompt already weaves into the tail of the prompt.
-      const combinedFeedback = [variantAnchor, (job as any).regenerationFeedback]
+      const combinedFeedback = [correction, variantAnchor]
         .filter(Boolean)
         .join('\n\n');
 
@@ -173,7 +175,7 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
     }
     if (generated.length) await tx.aiPhotoVariant.createMany({data:generated});
     await tx.aiPhotoJob.update({where:{id:jobId},data:{
-      imagePrompt:results[0]?.prompt?.slice(0,4000) || null,
+      imagePrompt:results[0]?.prompt || null,
       status:generated.length ? 'COMPLETED' : 'FAILED', completedAt:new Date(), errorMessage:firstError || null,
     }});
   });
@@ -275,6 +277,7 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
   if (!job.productId || !job.product) throw new Error('Job has no product attached');
   const targetProductId = job.productId;
 
+  if (job.variants.some(v=>v.decision==='ARCHIVED' && approvedVariantIds.includes(v.id))) throw Error('This view was withdrawn. Select a current studio view.');
   const approvedVariants = job.variants.filter(v => approvedVariantIds.includes(v.id));
   if (approvedVariants.length === 0) throw new Error('No variants selected');
 

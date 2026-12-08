@@ -32,6 +32,8 @@ type Variant = {
 };
 
 type Job = {
+  gallerySpec?:{correction?:{targetCount:number;approvedProof?:string}};
+  regenerationFeedback?:string|null;
   galleryReview?:{cover:string|null;items?:{id:string;verdict:string;reason:string}[]};
   id: string;
   strategy: string;
@@ -89,7 +91,7 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
   const [strategyOverride, setStrategyOverride] = useState('');
 
   // Regenerate-with-feedback state
-  const [regenFeedback, setRegenFeedback] = useState('');
+  const [regenFeedback, setRegenFeedback] = useState<string|null>(null);
   const [regenerating, setRegenerating] = useState(false);
   const [reapplying, setReapplying] = useState(false);
 
@@ -110,7 +112,54 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
   }
   useEffect(() => {
     loadLatestJob();
-  }, [productId]);
+    setRegenFeedback(null);
+    setSelectedVariantIds(new Set());
+  }, [productId,variantId]);
+
+  const proofJobId=latestJob?.gallerySpec?.correction && ['QUEUED','RUNNING'].includes(latestJob.status) ? latestJob.id : null;
+  useEffect(()=>{
+    if (!proofJobId) return;
+    let cancelled=false;
+    let timer:ReturnType<typeof setTimeout>;
+    const endpoint='/api/admin/ai-photo-studio/jobs/'+encodeURIComponent(proofJobId);
+    async function refreshProof() {
+      try {
+        await fetch(endpoint+'/regenerate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'advance'})});
+        const response=await fetch(endpoint,{cache:'no-store'});
+        if (response.ok && !cancelled) {
+          const data=await response.json();
+          if (!cancelled) setLatestJob(data.job);
+        }
+      } finally { if (!cancelled) timer=setTimeout(()=>void refreshProof().catch(()=>{}),5000); }
+    }
+    timer=setTimeout(()=>void refreshProof().catch(()=>{}),3000);
+    return ()=>{cancelled=true;clearTimeout(timer);};
+  },[proofJobId]);
+
+  const remaining=(latestJob?.gallerySpec?.correction?.targetCount??1)-1;
+  async function submitCorrection(release:boolean) {
+    if (!latestJob) return;
+    const feedback=(regenFeedback??latestJob.regenerationFeedback??'').trim();
+    const prompt=release ? 'Approve the visible proof and order '+remaining+' more views for about '+estimatedStudioCost(remaining)+'?'
+      : 'Open the saved proof or generate one new proof for about '+estimatedStudioCost(1)+'?';
+    if (!confirm(prompt)) return;
+    setRegenerating(true);
+    try {
+      const url='/api/admin/ai-photo-studio/jobs/';
+      const response=await fetch(url+latestJob.id+'/regenerate',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(release?{action:'approveProof',proofId:latestJob.variants[0]?.id,remaining}:{action:'proof',feedback})});
+      const data=await response.json();
+      if (!response.ok) { alert(data.error||'Could not open the proof.');return; }
+      const detail=await fetch(url+encodeURIComponent(data.jobId),{cache:'no-store'});
+      if (!detail.ok) throw Error();
+      setLatestJob((await detail.json()).job);
+      setRegenFeedback(null);
+      setSelectedVariantIds(new Set());
+    } catch {
+      alert('The response was interrupted. Reopen the same correction to recover its saved status.');
+      await loadLatestJob();
+    } finally {setRegenerating(false);}
+  }
 
   async function uploadRawImage(file: File) {
     setUploading(true);
@@ -257,7 +306,7 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
 
   // (pendingVariants previously here — removed since variants of any decision
   // can now be selected and applied. APPROVED count is computed inline.)
-  const isCurrentJobRunning = latestJob?.status === 'RUNNING' || running;
+  const isCurrentJobRunning = latestJob?.status === 'RUNNING' || latestJob?.status === 'QUEUED' || regenerating || running;
 
   return (
     <div className="border border-mitti/20 bg-ivory">
@@ -397,7 +446,7 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
         {/* Step 3: generate */}
         <section>
           <button
-            onClick={startGeneration}
+            type="button" onClick={startGeneration}
             disabled={isCurrentJobRunning || sourceUrls.length === 0}
             className="btn-primary inline-flex items-center gap-2"
           >
@@ -431,7 +480,7 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
                   {latestJob.status}
                 </span>
               </div>
-              <button onClick={loadLatestJob} className="text-xs underline inline-flex items-center gap-1">
+              <button type="button" onClick={loadLatestJob} className="text-xs underline inline-flex items-center gap-1">
                 <RefreshCw className="w-3 h-3" /> Refresh
               </button>
             </div>
@@ -442,10 +491,11 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
               </div>
             )}
 
-            {latestJob.variants.length > 0 && (
+            {latestJob.variants.length>0 && latestJob.variants.every(v=>v.decision==='ARCHIVED') && <p className="my-2 text-sm">These earlier views were withdrawn. The original photographs are available for a correction proof.</p>}
+            {latestJob.variants.some(v=>v.decision!=='ARCHIVED') && (
               <>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                  {latestJob.variants.map(v => {
+                  {latestJob.variants.filter(v=>v.decision!=='ARCHIVED').map(v => {
                     const sel = selectedVariantIds.has(v.id);
                     const advice=latestJob.galleryReview?.items?.find(a=>a.id===v.id);
                     return (
@@ -456,7 +506,7 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
                           sel ? 'border-madder' : 'border-mitti/20 hover:border-mitti'
                         }`}
                       >
-                        <img src={v.url} alt={v.sceneNote || ''} className="w-full aspect-[4/5] object-cover" />
+                        <img src={v.url} alt={v.sceneNote || ''} className="w-full aspect-[4/5] object-contain" />
                         <div className="absolute top-2 left-2 bg-kohl/80 text-ivory text-[10px] tracking-widest px-2 py-0.5 uppercase">
                           {v.sceneType}
                         </div>
@@ -517,61 +567,28 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
               </>
             )}
 
-            {/* Regenerate-with-feedback */}
-            {latestJob.status === 'COMPLETED' && (
+            {latestJob.gallerySpec?.correction && <details open className="mt-3 p-3 bg-beige/40">
+              <summary>Compare the proof with the original photographs</summary>
+              <p className="text-sm my-2">{latestJob.regenerationFeedback}</p>
+              <div className="flex flex-wrap gap-2">{latestJob.sourceImageUrls.map((url,i)=>
+                <details key={url}><summary className="cursor-pointer">Original {i+1}</summary><img src={url} alt={'Original '+(i+1)} className="max-h-96 object-contain"/></details>
+              )}</div>
+              {remaining>0 && latestJob.status==='COMPLETED' && !latestJob.gallerySpec.correction.approvedProof &&
+                <button type="button" disabled={regenerating} className="btn-outline mt-2" onClick={()=>submitCorrection(true)}>
+                  Approve this proof and generate {remaining} more views · about {estimatedStudioCost(remaining)}
+                </button>}
+            </details>}
+            {['COMPLETED','FAILED'].includes(latestJob.status) && (
               <div className="mt-4 p-3 bg-amber-50 border border-amber-200">
-                <div className="text-xs uppercase text-amber-800 mb-2">Not quite right? Regenerate with feedback</div>
-                <textarea
-                  value={regenFeedback}
-                  onChange={e => setRegenFeedback(e.target.value)}
-                  rows={2}
-                  maxLength={500}
-                  placeholder="Tell the AI what went wrong, e.g. 'The pallu border colour shifted from indigo to navy — keep it true indigo'."
-                  className="w-full p-2 text-sm border border-amber-300 bg-white"
-                />
-                <div className="flex justify-between items-center mt-2">
-                  <span className="text-[10px] text-amber-700">
-                    Estimated cost for this regeneration is {estimatedStudioCost(variantCount)}. Your feedback is added to the original photo instructions.
-                  </span>
-                  <button
-                    onClick={async () => {
-                      if (!latestJob || !regenFeedback.trim()) {
-                        alert('Please describe what to fix.');
-                        return;
-                      }
-                      if (!confirm(`Regenerate ${variantCount} variants for an estimated ${estimatedStudioCost(variantCount)}?`)) return;
-                      setRegenerating(true);
-                      try {
-                        const res = await fetch(`/api/admin/ai-photo-studio/jobs/${latestJob.id}/regenerate`, {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            feedback: regenFeedback,
-                            variantCount,
-                            modelArchetype,
-                            stylePreset,
-                            addScaleShot,
-                            strategy: strategyOverride || undefined,
-                          }),
-                        });
-                        const data = await res.json();
-                        if (!res.ok || !data.ok) {
-                          alert(data.error || data.result?.firstError || 'Regenerate failed');
-                          return;
-                        }
-                        setRegenFeedback('');
-                        loadLatestJob();
-                      } finally {
-                        setRegenerating(false);
-                      }
-                    }}
-                    disabled={regenerating || !regenFeedback.trim()}
-                    className="btn-outline text-xs inline-flex items-center gap-1"
-                  >
-                    {regenerating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                    REGENERATE
-                  </button>
-                </div>
+                <label className="block text-sm text-amber-900">Correct a detail in the photos
+                  <textarea value={regenFeedback ?? latestJob.regenerationFeedback ?? ''} onChange={e=>setRegenFeedback(e.target.value)}
+                    rows={3} maxLength={2000} placeholder="Describe the detail and where it appears on the original piece."
+                    className="mt-1 w-full p-2 text-sm border border-amber-300 bg-white" />
+                </label>
+                <p className="my-2 text-sm">One proof costs about {estimatedStudioCost(1)}. You can compare it with the originals before ordering the remaining views. Reopening the same correction is free.</p>
+                <button type="button" disabled={regenerating || !(regenFeedback ?? latestJob.regenerationFeedback)?.trim()} onClick={()=>submitCorrection(false)} className="btn-outline">
+                  {regenerating ? 'Opening proof…' : 'Review one correction proof'}
+                </button>
               </div>
             )}
 

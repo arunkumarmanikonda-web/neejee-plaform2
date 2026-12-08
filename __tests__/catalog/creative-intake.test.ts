@@ -61,9 +61,9 @@ test('competing workers submit each scene once and failed providers never publis
   const jobs={updateMany:async({where,data}:any)=>{if(status!==where.status)return {count:0};status=data.status;return {count:1};},
     findUnique:async()=>({id:'intake-p1',sourceImageUrls:[photo,openPallu],productId:'p1',strategy:'SAREE_ON_MODEL',variantCount:2,product:{name:'Indigo saree'}}),
     update:async({data}:any)=>{status=data.status;}};
-  const db={aiPhotoJob:jobs,$transaction:async(fn:Function)=>fn({aiPhotoJob:jobs,aiPhotoVariant:{createMany:async({data}:any)=>written.push(...data)}})};
+  const db={cmsPage:{findUnique:async()=>({sections:{photoCorrection:'Keep the plain body edges.'}})},aiPhotoJob:jobs,$transaction:async(fn:Function)=>fn({aiPhotoJob:jobs,aiPhotoVariant:{createMany:async({data}:any)=>written.push(...data)}})};
   mockModules(t,{'@/lib/prisma':{prisma:db},'@/lib/ai':{falRun:async({input}:any)=>{
-    calls++;assert.deepEqual(input.image_urls,[photo,openPallu]);return providerOnline ? {ok:true,data:{images:[{url:'https://v3.fal.media/sku.jpg'}]}} : {ok:false,error:'service unavailable'};
+    calls++;assert.match(input.prompt,/Keep the plain body edges/);assert.deepEqual(input.image_urls,[photo,openPallu]);return providerOnline ? {ok:true,data:{images:[{url:'https://v3.fal.media/sku.jpg'}]}} : {ok:false,error:'service unavailable'};
   }},'@/lib/storage':{uploadFile:async(path:string)=>{assert.ok(providerOnline);stored.push(path);return {url:'https://media.example/'+path};}}});
   const {runAiPhotoJob}=require('../../lib/ai-photo-studio/generate');
   const results=await Promise.all([runAiPhotoJob('intake-p1'),runAiPhotoJob('intake-p1')]);
