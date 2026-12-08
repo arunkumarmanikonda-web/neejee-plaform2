@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
+import { productPhotoGuidance } from '@/lib/ai-photo-studio/product-correction';
 import { runAiPhotoJob } from '@/lib/ai-photo-studio/generate';
 import { detectStrategy, STRATEGIES, type StrategyKey } from '@/lib/ai-photo-studio/category-strategies';
 
@@ -46,7 +47,8 @@ export async function GET(req: NextRequest) {
     },
     take: 100,
   });
-  return NextResponse.json({ jobs });
+  const sourceNotes=productId && jobs[0] ? (await productPhotoGuidance(productId,jobs[0].sourceImageUrls)).features : [];
+  return NextResponse.json({jobs,sourceNotes});
 }
 
 export async function POST(req: NextRequest) {

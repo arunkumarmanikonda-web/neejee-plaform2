@@ -15,9 +15,9 @@ import type { Prisma } from '@prisma/client';
 
 import { bannerJobId, draftBannerId, intakeJobId, rawBriefSlug, reviewedImages } from '@/lib/catalog/creation-intake';
 import {providerPhoto,publishStudioPreview} from '@/lib/catalog/raw-photo-storage';
-import { productPhotoCorrection } from './product-correction';
+import { productPhotoGuidance } from './product-correction';
 import { storeStudioImage } from './store-image';
-import { buildGallery, galleryFamily, readDirection } from './gallery-plan';
+import { buildGallery, galleryFamily, readDirection, referenceDirections } from './gallery-plan';
 import { advanceGallery } from './gallery-worker';
 import type { GalleryReview } from './gallery-review';
 import { prisma } from '@/lib/prisma';
@@ -85,7 +85,9 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
     composition:strategy.scenes[0].composition + '. Wide horizontal campaign photograph. Keep the full product in frame on the right, with quiet negative space at left for the shop headline. No lettering, graphics or watermarks.' };
   const family=galleryFamily([job.categorySlug,job.product?.category?.name,job.product?.name].filter(Boolean).join(' '));
   const extended=family==='unstitched' || job.variantCount>strategy.scenes.length;
-  const extra=extended ? buildGallery({version:1,family,direction:readDirection(null),features:[]},strategy.key,job.sourceImageUrls,job.variantCount,[]).map(r=>({
+  const guidance=await productPhotoGuidance(job.productId,job.sourceImageUrls);
+  const recipes=extended && !isBanner ? buildGallery({version:1,family,direction:readDirection(null),features:guidance.features},strategy.key,job.sourceImageUrls,job.variantCount,[]) : null;
+  const extra=recipes ? recipes.map(r=>({
     sceneType:r.sceneType,sceneNote:r.label,aspectRatio:r.aspect,composition:r.composition,
   })):strategy.scenes;
   const scenes:ScenePreset[] = isBanner ? [wideScene] : extra.slice(0,job.variantCount);
@@ -110,7 +112,8 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
       ].filter(Boolean).join(' / ')} variant${job.variant.colorHex ? ` (approx ${job.variant.colorHex})` : ''}. Reproduce EXACTLY the colour, finish, and material shown in the reference images for this variant. Do NOT shift to a different colour even slightly.`
     : null;
 
-  const correction=job.regenerationFeedback || await productPhotoCorrection(job.productId);
+  const signedBySource=new Map(job.sourceImageUrls.map((url,i)=>[url,providerReferences[i]]));
+  const correction=job.regenerationFeedback || guidance.note;
   // Generate all scenes in parallel
   const results = await Promise.all(
     scenes.map(async (scene, index) => {
@@ -121,8 +124,11 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
         .filter(Boolean)
         .join('\n\n');
 
+      const recipe=scene===strategy.scaleShot?null:recipes?.[index];
+      const images=recipe ? recipe.refs.map(url=>signedBySource.get(url)!) : providerReferences;
+      const composition=recipe ? scene.composition : [scene.composition,referenceDirections(job.sourceImageUrls,guidance.features)].filter(Boolean).join(' ');
       const prompt = buildFullPrompt({
-        composition: scene.composition,
+        composition,
         modelArchetype: effectiveModel,
         stylePreset: job.stylePreset,
         productName: productLabel,
@@ -143,7 +149,7 @@ async function generateClaimedJob(jobId: string): Promise<RunJobResult> {
           input: {
             prompt,
             // Multi-reference: pass ALL source images so the model has full design context
-            image_urls: providerReferences,
+            image_urls: images,
             num_images: 1,
             aspect_ratio: scene.aspectRatio,
             output_format: 'jpeg',
@@ -277,6 +283,13 @@ export async function applyApprovedVariantsToProduct(jobId: string, approvedVari
   if (!job.productId || !job.product) throw new Error('Job has no product attached');
   const targetProductId = job.productId;
 
+  const proofId=job.id+'-view-1';
+  const spec=job.gallerySpec as unknown as {correction?:{approvedProof?:string}}|null;
+  const review=job.galleryReview as unknown as GalleryReview|null;
+  if (spec?.correction && !spec.correction.approvedProof && approvedVariantIds.includes(proofId) &&
+      (review?.items?.some(v=>v.id===proofId && v.verdict==='check') || job.variants.some(v=>v.id===proofId && v.decision==='REJECTED'))) {
+    throw Error('This proof failed its fabric check and cannot be applied.');
+  }
   if (job.variants.some(v=>v.decision==='ARCHIVED' && approvedVariantIds.includes(v.id))) throw Error('This view was withdrawn. Select a current studio view.');
   const approvedVariants = job.variants.filter(v => approvedVariantIds.includes(v.id));
   if (approvedVariants.length === 0) throw new Error('No variants selected');

@@ -8,7 +8,7 @@ import { buildFullPrompt, catalogueShade } from './preserve-prompts';
 import { PHOTO_STUDIO_MODEL } from './model';
 import {providerPhoto,saveStudioPreview} from '@/lib/catalog/raw-photo-storage';
 import { storeStudioImage } from './store-image';
-import { productPhotoCorrection } from './product-correction';
+import { productPhotoGuidance } from './product-correction';
 import { STRATEGIES } from './category-strategies';
 import { planCorrectionShots } from './correction-proof';
 import { reviewGallery } from './gallery-review';
@@ -98,17 +98,16 @@ export async function advanceGallery(id:string) {
   const spec=job.gallerySpec as unknown as GallerySpec;
   const result=(n:number,failed:number)=>({ok:n>0,variantCount:n,failedCount:failed});
   if (!['QUEUED','RUNNING'].includes(job.status)) return result(await prisma.aiPhotoVariant.count({where:{jobId:id}}),0);
+  const guidance=await productPhotoGuidance(job.productId,job.sourceImageUrls);
+  const features=[...guidance.features,...spec.features.filter(f=>!guidance.features.some(g=>g.url===f.url))];
   if (job.status==='QUEUED') {
     const votes=await prisma.aiPhotoVariant.findMany({where:{job:{strategy:job.strategy},decision:{in:['APPROVED','REJECTED']}},orderBy:{decidedAt:'desc'},take:80,
       select:{sceneNote:true,decision:true,job:{select:{stylePreset:true}}}});
-    const recipes=buildGallery(spec,job.strategy,job.sourceImageUrls,spec.correction?.targetCount??job.variantCount,votes.map(v=>({...v,look:v.job.stylePreset||undefined})));
+    const recipes=buildGallery({...spec,features},job.strategy,job.sourceImageUrls,spec.correction?.targetCount??job.variantCount,votes.map(v=>({...v,look:v.job.stylePreset||undefined})));
     const scale=STRATEGIES[job.strategy].scaleShot;
     if (spec.correction && job.addScaleShot && scale && recipes.length>1) {
       const last=recipes[recipes.length-1];
       recipes[recipes.length-1]={...last,label:scale.sceneNote,sceneType:scale.sceneType,aspect:scale.aspectRatio,composition:last.composition+' '+scale.composition};
-    }
-    if (spec.correction && recipes[0] && spec.family==='saree') {
-      recipes[0].composition += ' Show the lengthwise body edge and the free pallu end separately in the same well-lit frame so the editor can compare them.';
     }
     await prisma.$transaction(async tx=>{
       const claim=await tx.aiPhotoJob.updateMany({where:{id,status:'QUEUED'},data:{status:'RUNNING',startedAt:new Date(),stylePreset:spec.correction?job.stylePreset:recipes[0]?.look,errorMessage:null}});
@@ -119,12 +118,11 @@ export async function advanceGallery(id:string) {
   await prisma.catalogueGalleryShot.updateMany({where:{jobId:id,state:'SUBMITTING',updatedAt:{lt:expired()}},data:{state:'UNCERTAIN',error:'Submission interrupted before its receipt was saved.'}});
   const shots=await prisma.catalogueGalleryShot.findMany({where:{jobId:id,state:{in:['NEW','SUBMITTED']}},orderBy:{position:'asc'}});
   const folder=job.productId?'products/'+job.productId+'/creatives':'catalogue-photography';
-  const pieceNote=await productPhotoCorrection(job.productId);
-  const correction=[job.regenerationFeedback,pieceNote].filter(Boolean).join('\n');
+  const correction=[job.regenerationFeedback,guidance.note].filter(Boolean).join('\n');
   await Promise.all(shots.map(async shot=>{
     const recipe=shot.recipe as unknown as GalleryRecipe;
     const prompt=buildFullPrompt({catalogueShade:shade,composition:recipe.composition,productName:job.product?.name,craft:job.product?.craft,
-      strategyKey:job.strategy,modelArchetype:job.modelArchetype,stylePreset:spec.correction?job.stylePreset:'editorial',
+      strategyKey:job.strategy,modelArchetype:recipe.label==='Fabric placement proof'?null:job.modelArchetype,stylePreset:spec.correction?job.stylePreset:'editorial',
       regenerationFeedback:correction});
     if (spec.correction && shot.position===0 && shot.state==='NEW') {
       await prisma.aiPhotoJob.update({where:{id},data:{imagePrompt:prompt}});
@@ -142,9 +140,9 @@ export async function advanceGallery(id:string) {
   if (claimed.count) {
     const variants=await prisma.aiPhotoVariant.findMany({where:{jobId:id}});
     const candidates=ready.flatMap(s=>{const v=variants.find(v=>v.id===s.id);return v?[{id:v.id,url:v.url,label:v.sceneNote||'',sceneType:v.sceneType}]:[];});
-    const refs=[...new Set([job.sourceImageUrls[0],...spec.features.map(f=>f.url),...job.sourceImageUrls])].filter(Boolean);
+    const refs=[...new Set([job.sourceImageUrls[0],...features.map(f=>f.url),...job.sourceImageUrls])].filter(Boolean);
     const proof=spec.correction && !spec.correction.approvedProof;
-    const review=proof ? {status:'manual',cover:null,items:[]} : candidates.length?await reviewGallery(refs,candidates,shade,spec.features,correction):{status:'unavailable',cover:null,items:[]};
+    const review=proof ? {status:'manual',cover:null,items:[]} : candidates.length?await reviewGallery(refs,candidates,shade,features,correction):{status:'unavailable',cover:null,items:[]};
     await prisma.aiPhotoJob.update({where:{id},data:{galleryReview:review,status:failed.length?'FAILED':'COMPLETED',completedAt:new Date(),
       errorMessage:failed.length?ready.length+' of '+states.length+' views saved. '+(failed[0]?.error||'Review missing views.') :null}});
   } else if (job.galleryReview && job.updatedAt < expired()) {

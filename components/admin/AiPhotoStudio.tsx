@@ -8,7 +8,8 @@ import { useEffect, useState } from 'react';
 import { Loader2, Sparkles, Camera, RefreshCw, Check, X } from 'lucide-react';
 import GuidedCapture from './capture/GuidedCapture';
 import { uploadCataloguePhoto } from '@/lib/admin/upload-catalogue-photo';
-import { galleryFamily, gallerySize } from '@/lib/ai-photo-studio/gallery-plan';
+import { galleryFamily, gallerySize, type FeaturePhoto } from '@/lib/ai-photo-studio/gallery-plan';
+import { guidedPhotoLabel } from '@/lib/product-capture/frames';
 import { estimatedStudioCost } from '@/lib/ai-photo-studio/model';
 
 export type AiPhotoStudioProps = {
@@ -80,14 +81,25 @@ const STRATEGY_OPTIONS = [
   { value: 'GENERIC_LIFESTYLE',           label: 'Generic — clean studio + lifestyle' },
 ];
 
-export default function AiPhotoStudio({ productId, variantId, productName, categoryName, categorySlug, initialImages, onApplied }: AiPhotoStudioProps) {
-  const [sourceUrls, setSourceUrls] = useState<string[]>(() => (initialImages || []).filter(url=>!url.includes('/creatives/')).slice(0,10));
+export default function AiPhotoStudio(props:AiPhotoStudioProps) {
+  return <PhotoStudioEditor key={props.productId+'|'+(props.variantId??'product')} {...props}/>;
+}
+function PhotoStudioEditor({ productId, variantId, productName, categoryName, categorySlug, initialImages, onApplied }: AiPhotoStudioProps) {
+  const [latestJob, setLatestJob] = useState<Job | null>(null);
+  const [sourceNotes,setSourceNotes]=useState<FeaturePhoto[]>([]);
+  const [editedSources,setEditedSources]=useState<string[]|null>(null);
+  const savedSources=latestJob?.sourceImageUrls??(initialImages||[]).filter(url=>!url.includes('/creatives/')).slice(0,18);
+  const sourceUrls=editedSources??savedSources;
+  function setSourceUrls(update:(current:string[])=>string[]) {
+    setEditedSources(current=>update(current??savedSources));
+  }
   const [uploading, setUploading] = useState(false);
   const [modelArchetype, setModelArchetype] = useState('mixed');
   const [stylePreset, setStylePreset] = useState('editorial');
   const [addScaleShot, setAddScaleShot] = useState(false);
   const family=galleryFamily([categorySlug,categoryName,productName].filter(Boolean).join(' '));
-  const [variantCount, setVariantCount] = useState(gallerySize(family,sourceUrls.length));
+  const [chosenCount, setVariantCount] = useState<number|null>(null);
+  const variantCount=chosenCount??gallerySize(family,sourceUrls.length);
   const [strategyOverride, setStrategyOverride] = useState('');
 
   // Regenerate-with-feedback state
@@ -96,7 +108,6 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
   const [reapplying, setReapplying] = useState(false);
 
   const [running, setRunning] = useState(false);
-  const [latestJob, setLatestJob] = useState<Job | null>(null);
   const [selectedVariantIds, setSelectedVariantIds] = useState<Set<string>>(new Set());
   const [applying, setApplying] = useState(false);
 
@@ -107,6 +118,7 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
       const data = await res.json();
       if (data.jobs && data.jobs.length > 0) {
         setLatestJob(data.jobs[0]);
+        setSourceNotes(data.sourceNotes??[]);
       }
     } catch {}
   }
@@ -136,6 +148,11 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
     return ()=>{cancelled=true;clearTimeout(timer);};
   },[proofJobId]);
 
+  const proofVariant=latestJob?.variants.find(v=>v.id===latestJob.id+'-view-1');
+  const blockedProof=!!latestJob?.gallerySpec?.correction && (proofVariant?.decision==='ARCHIVED' || proofVariant?.decision==='REJECTED' || latestJob.galleryReview?.items?.some(v=>v.id===proofVariant?.id && v.verdict==='check'));
+  const sameSources=JSON.stringify(sourceUrls)===JSON.stringify(latestJob?.sourceImageUrls);
+  const unchangedFailure=blockedProof && sameSources &&
+    (regenFeedback??latestJob?.regenerationFeedback??'').trim().toLowerCase()===(latestJob?.regenerationFeedback??'').trim().toLowerCase();
   const remaining=(latestJob?.gallerySpec?.correction?.targetCount??1)-1;
   async function submitCorrection(release:boolean) {
     if (!latestJob) return;
@@ -147,12 +164,13 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
     try {
       const url='/api/admin/ai-photo-studio/jobs/';
       const response=await fetch(url+latestJob.id+'/regenerate',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(release?{action:'approveProof',proofId:latestJob.variants[0]?.id,remaining}:{action:'proof',feedback})});
+        body:JSON.stringify(release?{action:'approveProof',proofId:proofVariant?.id,remaining}:{action:'proof',feedback,...(editedSources ? {sourceImageUrls:editedSources} : {})})});
       const data=await response.json();
       if (!response.ok) { alert(data.error||'Could not open the proof.');return; }
       const detail=await fetch(url+encodeURIComponent(data.jobId),{cache:'no-store'});
       if (!detail.ok) throw Error();
       setLatestJob((await detail.json()).job);
+      setEditedSources(null);
       setRegenFeedback(null);
       setSelectedVariantIds(new Set());
     } catch {
@@ -325,9 +343,10 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
           <div className="grid grid-cols-4 gap-2">
             {sourceUrls.map((url, i) => (
               <div key={i} className="relative group">
-                <img src={url} alt="" className="w-full aspect-square object-cover border border-mitti/20" />
+                <img src={url} alt={guidedPhotoLabel(url)??'Source photograph '+(i+1)} className="w-full aspect-square object-cover border border-mitti/20" />
+                <span className="text-xs">{guidedPhotoLabel(url)??'Original '+(i+1)}</span>
                 <button
-                  onClick={() => setSourceUrls(prev => prev.filter((_, idx) => idx !== i))}
+                  type="button" onClick={() => setSourceUrls(prev => prev.filter((_, idx) => idx !== i))}
                   className="absolute top-1 right-1 bg-black/60 text-white p-1 opacity-0 group-hover:opacity-100"
                 >
                   <X className="w-3 h-3" />
@@ -355,12 +374,12 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
               />
             </label>
           </div>
-          <GuidedCapture category={categoryName || productName || ''} images={sourceUrls} max={18} disabled={uploading} onUse={async(file,previous)=>{
+          <GuidedCapture category={[categorySlug,categoryName,productName].filter(Boolean).join(' ')} images={sourceUrls} max={18} disabled={uploading} onUse={async(file,previous)=>{
             const url=await uploadCataloguePhoto(file,'ai-photo-studio/raw');
             setSourceUrls(current=>previous?current.map(u=>u===previous?url:u):[...current,url]);
           }}/>
           <p className="text-[11px] text-charcoal/50 mt-2">
-            Upload private reference photos (max 15 MB each, JPG/PNG/WEBP). The AI uses these as the absolute design reference.
+            {sourceUrls.length} private reference photo{sourceUrls.length===1?'':'s'}. Guided shots carry their capture labels into Photo Studio.
             Good shots: well-lit, in-focus, full product visible, plain background helps.
           </p>
         </section>
@@ -447,7 +466,7 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
         <section>
           <button
             type="button" onClick={startGeneration}
-            disabled={isCurrentJobRunning || sourceUrls.length === 0}
+            disabled={isCurrentJobRunning || sourceUrls.length === 0 || !!latestJob?.regenerationFeedback && sameSources}
             className="btn-primary inline-flex items-center gap-2"
           >
             {isCurrentJobRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
@@ -501,7 +520,7 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
                     return (
                       <div
                         key={v.id}
-                        onClick={() => toggleVariant(v.id)}
+                        onClick={() => {if (!(blockedProof && v.id===proofVariant?.id)) toggleVariant(v.id);}}
                         className={`relative cursor-pointer border-2 ${
                           sel ? 'border-madder' : 'border-mitti/20 hover:border-mitti'
                         }`}
@@ -568,12 +587,18 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
             )}
 
             {latestJob.gallerySpec?.correction && <details open className="mt-3 p-3 bg-beige/40">
-              <summary>Compare the proof with the original photographs</summary>
+              <summary>Guided originals and fabric check</summary>
               <p className="text-sm my-2">{latestJob.regenerationFeedback}</p>
-              <div className="flex flex-wrap gap-2">{latestJob.sourceImageUrls.map((url,i)=>
-                <details key={url}><summary className="cursor-pointer">Original {i+1}</summary><img src={url} alt={'Original '+(i+1)} className="max-h-96 object-contain"/></details>
-              )}</div>
-              {remaining>0 && latestJob.status==='COMPLETED' && !latestJob.gallerySpec.correction.approvedProof &&
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{latestJob.sourceImageUrls.map((url,i)=>{
+                const label=guidedPhotoLabel(url)??'Original '+(i+1);
+                const observation=sourceNotes.find(f=>f.url===url)?.note;
+                return <figure key={url}>
+                  <img src={url} alt={label} className="w-full h-44 object-contain"/>
+                  <figcaption className="text-sm"><strong>{label}</strong>{observation && <p>{observation}</p>}</figcaption>
+                </figure>;
+              })}</div>
+              {blockedProof && <p className="text-sm my-2">Proof failed the fabric check. The remaining views are on hold.</p>}
+              {!blockedProof && remaining>0 && latestJob.status==='COMPLETED' && !latestJob.gallerySpec.correction.approvedProof &&
                 <button type="button" disabled={regenerating} className="btn-outline mt-2" onClick={()=>submitCorrection(true)}>
                   Approve this proof and generate {remaining} more views · about {estimatedStudioCost(remaining)}
                 </button>}
@@ -586,8 +611,8 @@ export default function AiPhotoStudio({ productId, variantId, productName, categ
                     className="mt-1 w-full p-2 text-sm border border-amber-300 bg-white" />
                 </label>
                 <p className="my-2 text-sm">One proof costs about {estimatedStudioCost(1)}. You can compare it with the originals before ordering the remaining views. Reopening the same correction is free.</p>
-                <button type="button" disabled={regenerating || !(regenFeedback ?? latestJob.regenerationFeedback)?.trim()} onClick={()=>submitCorrection(false)} className="btn-outline">
-                  {regenerating ? 'Opening proof…' : 'Review one correction proof'}
+                <button type="button" disabled={unchangedFailure || uploading || !sourceUrls.length || regenerating || !(regenFeedback ?? latestJob.regenerationFeedback)?.trim()} onClick={()=>submitCorrection(false)} className="btn-outline">
+                  {unchangedFailure ? 'Previous proof withdrawn' : regenerating ? 'Opening proof…' : 'Review one correction proof'}
                 </button>
               </div>
             )}
