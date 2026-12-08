@@ -7,7 +7,6 @@ import {rawPhotoPath,studioPreviewPath} from '@/lib/catalog/raw-photo-reference'
 import {saveStudioPreview} from '@/lib/catalog/raw-photo-storage';
 import {cropOriginal,validCropBox} from '@/lib/ai-photo-studio/source-crop';
 import type {GallerySpec} from '@/lib/ai-photo-studio/gallery-plan';
-import {capturedShot} from '@/lib/product-capture/frames';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -35,7 +34,6 @@ export async function POST(req:Request, props:{params:Promise<{id:string}>}) {
     if (prior) return NextResponse.json({ok:true,variantId,decision:prior.decision});
     const jpeg=await cropOriginal(bytes,{left,top,width,height});
     const url=await saveStudioPreview('products/'+job.productId+'/creatives/'+variantId+'.jpg',jpeg);
-    const label=capturedShot(source)?.shot.label??'Fabric';
     const provenance=JSON.stringify({source,box:{left,top,width,height}});
     const view=await prisma.$transaction(async tx=>{
       // Merge by variant ID so concurrent edits keep both original-photo comparisons.
@@ -43,7 +41,7 @@ export async function POST(req:Request, props:{params:Promise<{id:string}>}) {
         coalesce("gallerySpec"->'sourceCrops','{}'::jsonb) || jsonb_build_object(${variantId}::text,${provenance}::jsonb)),
         "updatedAt"=now() WHERE id=${id}`;
       return tx.aiPhotoVariant.upsert({where:{id:variantId},update:{},create:{
-        id:variantId,jobId:id,url,sceneType:'detail',sceneNote:label+' detail',decision:'PENDING',
+        id:variantId,jobId:id,url,sceneType:'detail',sceneNote:'Fabric detail',decision:'PENDING',
       }});
     });
     return NextResponse.json({ok:true,variantId,decision:view.decision});

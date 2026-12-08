@@ -34,7 +34,7 @@ type Variant = {
 };
 
 type Job = {
-  gallerySpec?:{sourceCrops?:Record<string,{source:string;box:{left:number;top:number;width:number;height:number}}> ;family?:string;correction?:{targetCount:number;approvedProof?:string}};
+  gallerySpec?:{sourceCrops?:Record<string,{source:string;box:{left:number;top:number;width:number;height:number}}>;family?:string;correction?:{targetCount:number;approvedProof?:string}};
   regenerationFeedback?:string|null;
   galleryReview?:{cover:string|null;items?:{id:string;verdict:string;reason:string}[]};
   id: string;

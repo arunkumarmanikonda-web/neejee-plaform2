@@ -24,7 +24,7 @@ export default function SourceCropPanel({jobId,sources,onSaved}:{
       if (!res.ok) throw Error(data.error||'Could not save this detail.');
       await onSaved();
       setMessage(data.decision==='REJECTED' || data.decision==='ARCHIVED'?'This crop was previously withdrawn. Choose a different frame.':
-        data.decision==='APPROVED'?'This crop is already approved.':'Private detail saved. Compare it with the original before adding it to the listing.');
+        data.decision==='APPROVED'?'This crop is already approved.':'Private detail saved. Compare it with the original, then select it along with the listing photos you want to keep.');
     } catch(error) {setMessage(error instanceof Error?error.message:'Could not save this detail.');}
     finally {setSaving(false);}
   }
