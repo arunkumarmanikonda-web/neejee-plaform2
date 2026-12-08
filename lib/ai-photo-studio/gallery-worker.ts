@@ -8,6 +8,9 @@ import { buildFullPrompt, catalogueShade } from './preserve-prompts';
 import { PHOTO_STUDIO_MODEL } from './model';
 import {providerPhoto,saveStudioPreview} from '@/lib/catalog/raw-photo-storage';
 import { storeStudioImage } from './store-image';
+import { productPhotoCorrection } from './product-correction';
+import { STRATEGIES } from './category-strategies';
+import { planCorrectionShots } from './correction-proof';
 import { reviewGallery } from './gallery-review';
 
 type Shot = Awaited<ReturnType<typeof prisma.catalogueGalleryShot.findMany>>[number];
@@ -53,7 +56,7 @@ async function advanceShot(shot:Shot, spec:GallerySpec, prompt:string, folder:st
         await prisma.catalogueGalleryShot.update({where:{id:shot.id},data:{state:'FAILED',error:message(e)}});
       }
     } else {
-      const retry=submitted.providerStatus===429 && shot.attempts<2;
+      const retry=!spec.correction && submitted.providerStatus===429 && shot.attempts<2;
       await prisma.catalogueGalleryShot.update({where:{id:shot.id},data:{state:retry?'NEW':submitted.providerStatus===undefined?'UNCERTAIN':'FAILED',
         error:retry?'Provider busy. Waiting to retry.':submitted.providerStatus===undefined?'Submission could not be confirmed.':'Provider declined the request ('+submitted.providerStatus+').'}});
     }
@@ -98,23 +101,37 @@ export async function advanceGallery(id:string) {
   if (job.status==='QUEUED') {
     const votes=await prisma.aiPhotoVariant.findMany({where:{job:{strategy:job.strategy},decision:{in:['APPROVED','REJECTED']}},orderBy:{decidedAt:'desc'},take:80,
       select:{sceneNote:true,decision:true,job:{select:{stylePreset:true}}}});
-    const recipes=buildGallery(spec,job.strategy,job.sourceImageUrls,job.variantCount,votes.map(v=>({...v,look:v.job.stylePreset||undefined})));
+    const recipes=buildGallery(spec,job.strategy,job.sourceImageUrls,spec.correction?.targetCount??job.variantCount,votes.map(v=>({...v,look:v.job.stylePreset||undefined})));
+    const scale=STRATEGIES[job.strategy].scaleShot;
+    if (spec.correction && job.addScaleShot && scale && recipes.length>1) {
+      const last=recipes[recipes.length-1];
+      recipes[recipes.length-1]={...last,label:scale.sceneNote,sceneType:scale.sceneType,aspect:scale.aspectRatio,composition:last.composition+' '+scale.composition};
+    }
+    if (spec.correction && recipes[0] && spec.family==='saree') {
+      recipes[0].composition += ' Show the lengthwise body edge and the free pallu end separately in the same well-lit frame so the editor can compare them.';
+    }
     await prisma.$transaction(async tx=>{
-      const claim=await tx.aiPhotoJob.updateMany({where:{id,status:'QUEUED'},data:{status:'RUNNING',startedAt:new Date(),stylePreset:recipes[0]?.look,errorMessage:null}});
-      if (claim.count) await tx.catalogueGalleryShot.createMany({data:recipes.map((recipe,i)=>({id:id+'-view-'+(i+1),jobId:id,position:i,recipe}))});
+      const claim=await tx.aiPhotoJob.updateMany({where:{id,status:'QUEUED'},data:{status:'RUNNING',startedAt:new Date(),stylePreset:spec.correction?job.stylePreset:recipes[0]?.look,errorMessage:null}});
+      if (claim.count) await tx.catalogueGalleryShot.createMany({data:planCorrectionShots(id,recipes,!!spec.correction)});
     });
   }
   await prisma.catalogueGalleryShot.updateMany({where:{jobId:id,state:'READING',updatedAt:{lt:expired()}},data:{state:'SUBMITTED'}});
   await prisma.catalogueGalleryShot.updateMany({where:{jobId:id,state:'SUBMITTING',updatedAt:{lt:expired()}},data:{state:'UNCERTAIN',error:'Submission interrupted before its receipt was saved.'}});
   const shots=await prisma.catalogueGalleryShot.findMany({where:{jobId:id,state:{in:['NEW','SUBMITTED']}},orderBy:{position:'asc'}});
   const folder=job.productId?'products/'+job.productId+'/creatives':'catalogue-photography';
-  await Promise.all(shots.map(shot=>{
+  const pieceNote=await productPhotoCorrection(job.productId);
+  const correction=[job.regenerationFeedback,pieceNote].filter(Boolean).join('\n');
+  await Promise.all(shots.map(async shot=>{
     const recipe=shot.recipe as unknown as GalleryRecipe;
     const prompt=buildFullPrompt({catalogueShade:shade,composition:recipe.composition,productName:job.product?.name,craft:job.product?.craft,
-      strategyKey:job.strategy,stylePreset:'editorial',regenerationFeedback:[job.variant?.color,job.variant?.material,job.regenerationFeedback].filter(Boolean).join('. ')});
+      strategyKey:job.strategy,modelArchetype:job.modelArchetype,stylePreset:spec.correction?job.stylePreset:'editorial',
+      regenerationFeedback:correction});
+    if (spec.correction && shot.position===0 && shot.state==='NEW') {
+      await prisma.aiPhotoJob.update({where:{id},data:{imagePrompt:prompt}});
+    }
     return advanceShot(shot,spec,prompt,folder);
   }));
-  const states=await prisma.catalogueGalleryShot.findMany({where:{jobId:id},orderBy:{position:'asc'}});
+  const states=await prisma.catalogueGalleryShot.findMany({where:{jobId:id,state:{not:'HELD'}},orderBy:{position:'asc'}});
   const ready=states.filter(s=>s.state==='READY');
   const failed=states.filter(s=>s.state==='FAILED'||s.state==='UNCERTAIN');
   if (!states.length || ready.length+failed.length!==states.length) {
@@ -126,7 +143,8 @@ export async function advanceGallery(id:string) {
     const variants=await prisma.aiPhotoVariant.findMany({where:{jobId:id}});
     const candidates=ready.flatMap(s=>{const v=variants.find(v=>v.id===s.id);return v?[{id:v.id,url:v.url,label:v.sceneNote||'',sceneType:v.sceneType}]:[];});
     const refs=[...new Set([job.sourceImageUrls[0],...spec.features.map(f=>f.url),...job.sourceImageUrls])].filter(Boolean);
-    const review=candidates.length?await reviewGallery(refs,candidates,shade,spec.features):{status:'unavailable',cover:null,items:[]};
+    const proof=spec.correction && !spec.correction.approvedProof;
+    const review=proof ? {status:'manual',cover:null,items:[]} : candidates.length?await reviewGallery(refs,candidates,shade,spec.features,correction):{status:'unavailable',cover:null,items:[]};
     await prisma.aiPhotoJob.update({where:{id},data:{galleryReview:review,status:failed.length?'FAILED':'COMPLETED',completedAt:new Date(),
       errorMessage:failed.length?ready.length+' of '+states.length+' views saved. '+(failed[0]?.error||'Review missing views.') :null}});
   } else if (job.galleryReview && job.updatedAt < expired()) {

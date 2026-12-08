@@ -25,7 +25,7 @@ async function processQueuedPhotos() {
   await prisma.aiPhotoJob.updateMany({where:{...stale,variants:{none:{}}},data:{status:'FAILED',completedAt:new Date(),errorMessage:'Worker interrupted. Retry from the saved product.'}});
   await prisma.aiPhotoJob.updateMany({where:{...stale,variants:{some:{}}},data:{status:'COMPLETED',completedAt:new Date(),errorMessage:'Some options are ready for review.'}});
   const next = await prisma.aiPhotoJob.findMany({
-    where:{OR:[{id:{startsWith:intakePrefix},status:'QUEUED'},{gallerySpec:{not:Prisma.DbNull},status:'RUNNING'}]},
+    where:{OR:[{id:{startsWith:intakePrefix},status:'QUEUED'},{gallerySpec:{not:Prisma.DbNull},status:{in:['QUEUED','RUNNING']}}]},
     orderBy:{updatedAt:'asc'},take:3,select:{id:true},
   });
   return Promise.all(next.map(job=>runAiPhotoJob(job.id)));

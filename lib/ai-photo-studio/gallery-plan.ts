@@ -34,7 +34,7 @@ export function referenceDirections(refs:string[], features:FeaturePhoto[]) {
     const index=refs.indexOf(feature.url);
     if (index<0) return [];
     const rule = feature.label==='Colour' ? 'Match this reference for the body colour, depth and undertone in every view.'
-      : feature.label==='Border or edge' ? 'Reproduce the placement, width, stripe order and motif spacing of this edge in every visible section.' : '';
+      : feature.label==='Border or edge' ? 'Match this edge only at its photographed location. Keep terminal trim on the end panel and lengthwise trim on the documented side.' : '';
     return ['Reference '+(index+1)+' ('+feature.label+'). '+rule+(feature.note ? ' Merchant observation: '+JSON.stringify(feature.note)+'.' : '')];
   }).join(' ');
 }
@@ -50,14 +50,14 @@ export type Family=ReturnType<typeof galleryFamily>;
 export function gallerySize(family:Family, references:number) {
   return (family==='other'?4:6) + (references>=2?1:0) + (references>=4?1:0);
 }
-export type GallerySpec = {version:1; family:Family; direction:Direction; features:FeaturePhoto[]; falOnly?:boolean};
+export type GallerySpec = {version:1; family:Family; direction:Direction; features:FeaturePhoto[]; falOnly?:boolean; correction?:{targetCount:number; approvedProof?:string}};
 export type GalleryRecipe = {label:string; sceneType:ScenePreset['sceneType']; aspect:ScenePreset['aspectRatio']; composition:string; refs:string[]; look:Look};
 type View=[label:string, type:ScenePreset['sceneType'], composition:string, reference?:string];
 
 const saree:View[]=[
   ['Full drape','hero','Full-length three-quarter standing pose with the shoulder, pleats and hem in frame. Style the adult model simply.'],
   ['Pallu spread','detail','Show the photographed pallu spread across an arm with the change of pattern and finished edge clearly visible.','pallu'],
-  ['Border detail','detail','Use a perpendicular close-up of the body meeting its border. Preserve the true border width, stripes and repeats.','border'],
+  ['Body edge detail','detail','Show the body meeting a lengthwise edge in close-up. Copy the photographed finish, including a plain selvedge when present.','border'],
   ['Seated drape','lifestyle','Use a seated editorial pose with the fabric falling naturally over the knee and the pallu visible.'],
   ['Motif close-up','detail','Frame the most distinctive visible pattern at the scale shown in the relevant original. For plain cloth show its surface.','motif'],
   ['Pleats in motion','lifestyle','A measured walking pose seen from the front, with clear pleat fall and an unobstructed hem.'],
@@ -110,9 +110,9 @@ export function buildGallery(spec:GallerySpec,strategy:StrategyKey,urls:string[]
   const anchors=features.filter(f=>f.label==='Colour' || f.label==='Border or edge');
   const preferred=spec.direction.detail.map(i=>urls[i-1]).filter(Boolean);
   return ordered.map(([label,sceneType,composition,focus],index)=>{
-    const isBorder=(url:string)=>anchors.some(f=>f.url===url && f.label==='Border or edge');
+    const isRunningBorder=(url:string)=>anchors.some(f=>f.url===url && f.label==='Border or edge' && /^(?:continuous\s+)?(?:runs lengthwise|running border|lengthwise border)\b/i.test(f.note.trim()));
     const palluRefs=urls.filter(url=>url.toLowerCase().includes('-pallu.'));
-    if (focus==='pallu' && palluRefs.length && palluRefs.every(isBorder)) {
+    if (focus==='pallu' && palluRefs.length && !spec.correction && palluRefs.every(isRunningBorder)) {
       label='Running border along the drape';
       composition='Show the lengthwise border following the drape continuously. Keep the free end folded out of view.';
       focus='border';
@@ -121,7 +121,7 @@ export function buildGallery(spec:GallerySpec,strategy:StrategyKey,urls:string[]
       (focus==='motif'||focus==='texture'?features[index%Math.max(1,features.length)]:undefined);
     const guide=focus && urls.find(u=>u.toLowerCase().includes('-'+focus+'.'));
     const refs=[...new Set([urls[0],...anchors.map(f=>f.url),feature?.url,guide,...(focus?preferred:[]),...urls].filter((u):u is string=>!!u))].slice(0,8);
-    const featureContext=feature ? 'Reference '+(refs.indexOf(feature.url)+1)+' is the merchant’s feature close-up ('+feature.label+'). Match its visible detail.' : '';
+    const featureContext=feature && refs.includes(feature.url) ? 'Reference '+(refs.indexOf(feature.url)+1)+' is the merchant’s feature close-up ('+feature.label+'). Match its visible detail.' : '';
     const styling=sceneType==='detail'?'True-colour neutral daylight, clean tight composition.':looks[look];
     const consistency=spec.family==='unstitched'?'Show fabric lengths only. Keep every cut unstitched.':
       'Use consistent styling across the set. Keep the product unobscured and accessories understated. Never imply a styling prop is included.';

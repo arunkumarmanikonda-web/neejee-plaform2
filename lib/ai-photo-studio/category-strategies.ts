@@ -79,13 +79,13 @@ const SAREE: Strategy = {
     {
       sceneType: 'detail',
       sceneNote: 'Pallu close-up — pleats and motif',
-      composition: `Extreme close-up of the saree pallu, showing the border weave and motif detail, fabric draped softly over a pale wooden surface, ${NEEJEE_AMBIENCE}, macro photography style`,
+      composition: `Extreme close-up of the saree pallu, showing the finish and design visible on the photographed end panel, fabric draped softly over a pale wooden surface, ${NEEJEE_AMBIENCE}, macro photography style`,
       aspectRatio: '1:1',
     },
     {
       sceneType: 'detail',
       sceneNote: 'Weave macro — texture and thread',
-      composition: `Macro photography of the saree fabric weave, showing thread density and silk texture, soft side lighting, plain ivory background, ${NEEJEE_AMBIENCE}, photo-textile quality`,
+      composition: `Macro photography of the saree fabric weave, showing the actual thread density and fabric texture, soft side lighting, plain ivory background, ${NEEJEE_AMBIENCE}, photo-textile quality`,
       aspectRatio: '1:1',
     },
     {

@@ -71,6 +71,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (productId || variantId) {
+      const correction=await prisma.aiPhotoJob.findFirst({
+        where:{productId,variantId,sourceImageUrls:{equals:sourceImageUrls},regenerationFeedback:{not:null}},
+        select:{id:true},orderBy:{createdAt:'desc'},
+      });
+      if (correction) return NextResponse.json({error:'These originals have a saved correction. Open the correction in Photo Studio to review one proof before ordering more views.',jobId:correction.id},{status:409});
+    }
+
     // Resolve strategy
     let strategy: StrategyKey | null = body.strategy && STRATEGIES[body.strategy as StrategyKey]
       ? (body.strategy as StrategyKey)

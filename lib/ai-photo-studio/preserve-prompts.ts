@@ -81,7 +81,7 @@ export const STYLE_PRESETS: Record<string, string> = {
  * most for THIS particular craft type. Keyed by AiPhotoStrategy enum value.
  */
 export const CRITICAL_ELEMENTS: Record<string, string> = {
-  SAREE_ON_MODEL: `For this saree specifically: preserve the EXACT pallu (the decorative end-piece) design, the EXACT border width and motif on both selvedges, the EXACT body buti/repeat pattern density, the EXACT weave technique (zari work, brocade, jamdani, ikat, hand-block etc.), and the EXACT colour gradient if any. The pallu is the saree's signature — it must be reproducible from the reference.`,
+  SAREE_ON_MODEL: `Read the saree body, each lengthwise selvedge and the pallu (terminal end panel) separately in the original photos. Keep plain body edges plain. Copy a running border only where the originals establish one. Keep pallu decoration confined to its photographed location. Match the actual weave, motif spacing and edge finish.`,
   LEHENGA_ON_MODEL: `For this lehenga specifically: preserve the EXACT skirt embroidery placement and density, the EXACT border and hem work, the EXACT choli/blouse design as separate from the skirt, and the EXACT colour combinations. Do not blend or gradient colours that are distinct in the reference.`,
   KURTA_ON_MODEL: `For this kurta specifically: preserve the EXACT neckline cut and embroidery, the EXACT sleeve length and cuff design, the EXACT hem treatment, the EXACT placket/button arrangement, and the EXACT fabric print or weave. Do not lengthen or shorten the kurta.`,
   JEWELLERY_NECKLACE_ON_MODEL: `For this necklace specifically: preserve the EXACT number of stones/beads/elements (count them — if reference has 7 pendants, output has exactly 7), the EXACT stone shapes and settings (round/oval/uncut), the EXACT chain length and link pattern, the EXACT metal finish (yellow gold / rose / antique / silver), and the EXACT clasp design. Do not add or remove a single element.`,
@@ -103,9 +103,9 @@ export const CRITICAL_ELEMENTS: Record<string, string> = {
  * appended so the model knows what to avoid this time.
  */
 export function feedbackTail(note: string): string {
-  const trimmed = note.trim().slice(0, 500);
+  const trimmed = note.trim().slice(0, 2000);
   if (!trimmed) return '';
-  return `\n\nIMPORTANT — PREVIOUS ATTEMPT FAILED with this issue:\n"${trimmed}"\nThis attempt MUST NOT repeat that problem. Take extra care with that specific aspect of the design.`;
+  return `MERCHANT CORRECTION FOR THIS PIECE: ${JSON.stringify(trimmed)}\nUse this observation to read the original photographs. It takes precedence over scene suggestions, product naming and category assumptions. Preserve the corrected detail in every view.`;
 }
 
 /**
@@ -149,6 +149,7 @@ export function buildFullPrompt(args: {
   const feedback = args.regenerationFeedback ? feedbackTail(args.regenerationFeedback) : '';
 
   return [
+    feedback,
     PRESERVE_HEADER,
     '',
     criticalElements ? `CATEGORY-SPECIFIC CRITICAL ELEMENTS:\n${criticalElements}` : '',
@@ -163,7 +164,6 @@ export function buildFullPrompt(args: {
     '',
     NEGATIVE_TAIL,
     args.catalogueShade ? 'Catalogue shade for this colourway: '+JSON.stringify(args.catalogueShade)+'. Match its depth and undertone in neutral light. If camera exposure makes it appear brighter, use the catalogue shade for colour and keep the reference pattern, trim, texture and sheen.' : '',
-    feedback,
   ]
     .filter(s => s !== null && s !== undefined && s !== '')
     .join('\n');
