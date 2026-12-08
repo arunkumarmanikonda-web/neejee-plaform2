@@ -34,7 +34,7 @@ type Variant = {
 };
 
 type Job = {
-  gallerySpec?:{family?:string;correction?:{targetCount:number;approvedProof?:string}};
+  gallerySpec?:{sourceCrops?:Record<string,{source:string;box:{left:number;top:number;width:number;height:number}}> ;family?:string;correction?:{targetCount:number;approvedProof?:string}};
   regenerationFeedback?:string|null;
   galleryReview?:{cover:string|null;items?:{id:string;verdict:string;reason:string}[]};
   id: string;
@@ -520,6 +520,7 @@ function PhotoStudioEditor({ productId, variantId, productName, categoryName, ca
                     const sel = selectedVariantIds.has(v.id);
                     const assessment=latestJob.galleryReview?.items?.find(a=>a.id===v.id);
                     const advice=correctedSaree && assessment?.verdict==='recommend' ? undefined : assessment;
+                    const crop=latestJob.gallerySpec?.sourceCrops?.[v.id];
                     const failed=correctedSaree && (v.decision==='REJECTED' || advice?.verdict==='check');
                     return (
                       <div
@@ -533,6 +534,14 @@ function PhotoStudioEditor({ productId, variantId, productName, categoryName, ca
                         <div className="absolute top-2 left-2 bg-kohl/80 text-ivory text-[10px] tracking-widest px-2 py-0.5 uppercase">
                           {v.sceneType}
                         </div>
+                        {crop && <details className="p-2 text-xs" onClick={e=>e.stopPropagation()}>
+                          <summary>Compare with the original</summary>
+                          <div className="relative inline-block max-w-full">
+                            <img src={crop.source} alt="Original for this fabric detail" className="block max-h-64 max-w-full w-auto"/>
+                            <div aria-hidden="true" className="absolute border-2 border-white" style={{left:crop.box.left/100+'%',
+                              top:crop.box.top/100+'%',width:crop.box.width/100+'%',height:crop.box.height/100+'%'}}/>
+                          </div>
+                        </details>}
                         {sel && (
                           <div className="absolute top-2 right-2 bg-madder text-ivory p-1 rounded-full">
                             <Check className="w-3 h-3" />

@@ -34,6 +34,11 @@ export async function POST(request: Request, props: Context) {
   const job = result.job;
   if (!job) return NextResponse.json({error:'No intake job for this product.'},{status:404});
   const body=await request.json().catch(()=>null);
+  if (body?.publishWhenReady===true || body?.retry===true) {
+    const correction=await prisma.aiPhotoJob.findFirst({where:{productId:params.id,variantId:null,id:{startsWith:'correction-'},
+      gallerySpec:{path:['family'],equals:'saree'}},select:{id:true}});
+    if (correction && job.id===intakeJobId(params.id)) return NextResponse.json({error:'This saree has a fabric correction. Open Photo Studio to review its views individually.'},{status:409});
+  }
   if (body?.publishWhenReady===true) {
     if (!result.canReview) return NextResponse.json({error:'Administrator access required.'},{status:403});
     const product=await prisma.product.findUniqueOrThrow({where:{id:params.id},select:{images:true,cataloguePreferredImage:true,status:true,takedownAt:true,catalogueImageApproved:true}});

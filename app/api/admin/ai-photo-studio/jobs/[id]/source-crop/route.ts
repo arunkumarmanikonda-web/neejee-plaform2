@@ -36,9 +36,16 @@ export async function POST(req:Request, props:{params:Promise<{id:string}>}) {
     const jpeg=await cropOriginal(bytes,{left,top,width,height});
     const url=await saveStudioPreview('products/'+job.productId+'/creatives/'+variantId+'.jpg',jpeg);
     const label=capturedShot(source)?.shot.label??'Fabric';
-    const view=await prisma.aiPhotoVariant.upsert({where:{id:variantId},update:{},create:{
-      id:variantId,jobId:id,url,sceneType:'detail',sceneNote:label+' detail',decision:'PENDING',
-    }});
+    const provenance=JSON.stringify({source,box:{left,top,width,height}});
+    const view=await prisma.$transaction(async tx=>{
+      // Merge by variant ID so concurrent edits keep both original-photo comparisons.
+      await tx.$executeRaw`UPDATE "AiPhotoJob" SET "gallerySpec"=jsonb_set("gallerySpec",'{sourceCrops}',
+        coalesce("gallerySpec"->'sourceCrops','{}'::jsonb) || jsonb_build_object(${variantId}::text,${provenance}::jsonb)),
+        "updatedAt"=now() WHERE id=${id}`;
+      return tx.aiPhotoVariant.upsert({where:{id:variantId},update:{},create:{
+        id:variantId,jobId:id,url,sceneType:'detail',sceneNote:label+' detail',decision:'PENDING',
+      }});
+    });
     return NextResponse.json({ok:true,variantId,decision:view.decision});
   } catch {
     return fail('The detail could not be saved. Check the source and crop, then try again.',422);
