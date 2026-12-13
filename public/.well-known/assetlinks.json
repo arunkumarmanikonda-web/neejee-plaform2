@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.neejee.mobile",
+      "sha256_cert_fingerprints": ["3C:AC:4C:D9:6D:11:52:00:A8:03:94:DB:92:84:DD:44:F6:E0:B9:32:3A:E1:06:85:FA:46:85:E8:6E:CE:32:00"]
+    }
+  }
+]
