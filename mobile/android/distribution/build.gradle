@@ -14,10 +14,10 @@ android {
     }
     sourceSets {
         main {
-            manifest.srcFile '../../build/android-store/input/AndroidManifest.xml'
-            java.srcDirs = ['../src']
-            res.srcDirs = ['../res', '../../build/android-store/input/res']
-            assets.srcDirs = ['../../build/android-store/input/assets']
+            manifest.srcFile 'src/main/AndroidManifest.xml'
+            java.srcDirs = ['src/main/java', '../src']
+            java.exclude '**/Home.java', '**/ShopSearch.java'
+            res.srcDirs = ['src/main/res', '../res', '../../build/android-store/input/res']
         }
     }
 }
@@ -25,6 +25,7 @@ android {
 layout.buildDirectory.set(file('../../build/android-store/gradle'))
 
 dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
 }

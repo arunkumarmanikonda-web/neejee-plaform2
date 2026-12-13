@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { reviewCookie } from '@/lib/collection-review';
 import { CollectionCheckout } from '@/components/checkout/CollectionCheckout';
+import { AndroidWebsiteCheckout } from '@/components/checkout/AndroidWebsiteCheckout';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -9,6 +10,6 @@ export const metadata: Metadata = {
 };
 
 export default async function CheckoutLayout({ children }: { children: React.ReactNode }) {
-  if ((await cookies()).get(reviewCookie)?.value === '1') return <CollectionCheckout/>;
-  return <>{children}</>;
+  const preview = (await cookies()).get(reviewCookie)?.value === '1';
+  return <AndroidWebsiteCheckout>{preview ? <CollectionCheckout/> : children}</AndroidWebsiteCheckout>;
 }

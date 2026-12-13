@@ -2,6 +2,7 @@
 // Soft install prompt — shows a non-intrusive banner once the browser dispatches
 // the beforeinstallprompt event. Dismissable for 30 days.
 import { useEffect, useState } from 'react';
+import { androidContext } from '@/lib/android-storefront';
 import { X, Download } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -18,6 +19,12 @@ export function InstallPrompt() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    // Cancel the browser's own installation offer as well as the site's banner.
+    if (androidContext() || /^android-app:\/\/com\.neejee\.mobile(?:\/|$)/.test(document.referrer)) {
+      const suppress = (event: Event) => event.preventDefault();
+      window.addEventListener('beforeinstallprompt', suppress);
+      return () => window.removeEventListener('beforeinstallprompt', suppress);
+    }
     try {
       const dismissed = localStorage.getItem(DISMISS_KEY);
       if (dismissed && Date.now() - parseInt(dismissed) < DISMISS_TTL) return;
