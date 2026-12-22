@@ -6,8 +6,8 @@ repo_dir=$(cd "$mobile_dir/.." && pwd)
 input="$mobile_dir/build/android-store/input"
 output="$mobile_dir/build/Neejee-Android-unsigned.aab"
 app_id=${NEEJEE_APP_ID:-com.neejee.mobile}
-build_number=${NEEJEE_BUILD_NUMBER:-2}
-version=${NEEJEE_VERSION:-1.0.1}
+build_number=${NEEJEE_BUILD_NUMBER:-3}
+version=${NEEJEE_VERSION:-1.0.2}
 if [[ ! "$app_id" =~ ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$ || "$app_id" == *.preview ]]; then
     echo 'A production Android application ID is required.' >&2
     exit 2

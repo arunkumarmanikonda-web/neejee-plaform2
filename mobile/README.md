@@ -21,7 +21,7 @@ The application ID and bundle ID are both com.neejee.mobile.preview for testing.
 
 ## Store preparation
 
-The Android bundle and iOS device archive use the live Neejee storefront. The default candidate ID is `com.neejee.mobile` and the default Android version is 1.0.1 (build 2) and the default iOS version is 1.0 (build 1). Set `NEEJEE_APP_ID`, `NEEJEE_BUILD_NUMBER` and `NEEJEE_VERSION` to match the records in Oye Imagine Private Limited’s own developer accounts before signing. Keep the existing store identity and upload key when updating an existing listing.
+The Android bundle and iOS device archive use the live Neejee storefront. The default candidate ID is `com.neejee.mobile` and the default Android version is 1.0.2 (build 3) and the default iOS version is 1.0 (build 1). Set `NEEJEE_APP_ID`, `NEEJEE_BUILD_NUMBER` and `NEEJEE_VERSION` to match the records in Oye Imagine Private Limited’s own developer accounts before signing. Keep the existing store identity and upload key when updating an existing listing.
 
 - Android requires Gradle 8.13, JDK 17 or 21 and Android SDK 36. Run `bash mobile/android/build-bundle.sh`. Sign `mobile/build/Neejee-Android-unsigned.aab` with the merchant’s registered Play upload key before uploading it to the internal test track.
 - iPhone and iPad require Xcode 26 or later with the iOS 26 SDK or later. Run `bash mobile/ios/build-archive.sh` to produce `mobile/build/Neejee.xcarchive` for physical devices. For a signed archive, set `NEEJEE_APPLE_TEAM_ID` to the registered team ID on a Mac with its signing identity and profile. Open the signed archive in Xcode Organizer to validate and distribute it to TestFlight.
