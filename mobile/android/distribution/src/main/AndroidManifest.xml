@@ -3,6 +3,11 @@
     <application android:label="Neejee" android:theme="@style/Neejee" android:icon="@drawable/app_icon"
         android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true">
         <meta-data android:name="asset_statements" android:resource="@string/store_association"/>
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+            android:exported="false">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
+                android:value="https://www.neejee.com"/>
+        </activity>
         <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
             android:exported="false" android:alwaysRetainTaskState="true">
             <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL"

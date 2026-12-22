@@ -9,6 +9,8 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import com.google.androidbrowserhelper.trusted.LauncherActivity;
+import com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity;
+import org.robolectric.RuntimeEnvironment;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -18,6 +20,20 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
 public class StoreEntryActivityTest {
+    @Test public void browserHelperCanToggleSiteSettingsOnLaunch() throws Exception {
+        android.app.Application app = RuntimeEnvironment.getApplication();
+        ComponentName settings = new ComponentName(app, ManageDataLauncherActivity.class);
+        PackageManager packages = app.getPackageManager();
+        ActivityInfo info = packages.getActivityInfo(settings, PackageManager.GET_META_DATA);
+        assertEquals("https://www.neejee.com",
+                info.metaData.getString("android.support.customtabs.trusted.MANAGE_SPACE_URL"));
+        for (int state : new int[]{PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED}) {
+            packages.setComponentEnabledSetting(settings, state, PackageManager.DONT_KILL_APP);
+            assertEquals(state, packages.getComponentEnabledSetting(settings));
+        }
+    }
+
     @Test public void opensTheConfiguredStoreFromTheExistingLauncherAlias() throws Exception {
         Intent incoming = new Intent(Intent.ACTION_MAIN)
                 .setComponent(new ComponentName("com.neejee.mobile", "com.neejee.mobile.Home"))
